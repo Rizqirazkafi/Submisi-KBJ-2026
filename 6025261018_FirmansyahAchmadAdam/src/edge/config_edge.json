@@ -1,0 +1,18 @@
+{
+  "cloud_base": "http://127.0.0.1:8000",
+  "interval_sec": 1.0,
+  "mode": "adaptive",
+  "weights": {
+    "motion": 0.30,
+    "quality": 0.15,
+    "age": 0.20,
+    "feedback": 0.25,
+    "cost": 0.10
+  },
+  "thresholds": {
+    "SKIP": 0.20,
+    "LOW": 0.45,
+    "MEDIUM": 0.70
+  },
+  "force_interval_s": 5.0
+}

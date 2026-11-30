@@ -1,0 +1,17 @@
+pair,metric,col,obs,rel,p
+AITS-Edge vs Fixed,Payload (B),total_bytes,-1316212.8333333333,-80.41378502769632,0.0004
+AITS-Edge vs Fixed,Decision Acc.,decision_accuracy,0.6909722222222223,285.9195402298852,0.0004
+AITS-Edge vs Fixed,Event Recall,event_recall,-0.16666666666666666,-16.666666666666664,0.00695
+AITS-Edge vs Fixed,RTT p95 (ms),rtt_p95_ms,-37.773666666666664,-6.513804097432302,0.04625
+AITS-Edge vs Motion,Payload (B),total_bytes,-911139.6666666666,-73.97254342514526,0.0004
+AITS-Edge vs Motion,Decision Acc.,decision_accuracy,0.07152777777777776,8.306451612903224,0.0004
+AITS-Edge vs Motion,Event Recall,event_recall,-0.16666666666666666,-16.666666666666664,0.00695
+AITS-Edge vs Motion,RTT p95 (ms),rtt_p95_ms,-314.223875,-36.69330777530735,0.14595
+AITS-Edge vs No-FB,Payload (B),total_bytes,154377.66666666666,92.88137360780621,0.0004
+AITS-Edge vs No-FB,Decision Acc.,decision_accuracy,0.2263888888888889,32.055063913470995,0.0004
+AITS-Edge vs No-FB,Event Recall,event_recall,0.22916666666666666,37.93103448275862,0.0172
+AITS-Edge vs No-FB,RTT p95 (ms),rtt_p95_ms,-116.4364166666662,-17.680334925411266,0.1991
+Motion vs Fixed,Payload (B),total_bytes,-405073.1666666667,-24.747871863799283,0.0004
+Motion vs Fixed,Decision Acc.,decision_accuracy,0.6194444444444445,256.3218390804598,0.0004
+Motion vs Fixed,Event Recall,event_recall,0.0,0.0,1.0
+Motion vs Fixed,RTT p95 (ms),rtt_p95_ms,276.45020833333336,47.67190105393564,0.22085

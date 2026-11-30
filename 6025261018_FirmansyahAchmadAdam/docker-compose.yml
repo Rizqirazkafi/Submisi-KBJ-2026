@@ -1,0 +1,32 @@
+services:
+  cloud:
+    build: .
+    container_name: aits-edge-cloud
+    ports:
+      - "8000:8000"
+    command: ["uvicorn", "cloud.server:app", "--host", "0.0.0.0", "--port", "8000"]
+
+  proxy:
+    build: .
+    container_name: aits-edge-netem-proxy
+    depends_on:
+      - cloud
+    ports:
+      - "8010:8010"
+    command:
+      [
+        "python",
+        "tools/netem_proxy.py",
+        "--host",
+        "0.0.0.0",
+        "--listen",
+        "8010",
+        "--upstream",
+        "http://cloud:8000",
+        "--bandwidth-kbps",
+        "512",
+        "--delay-ms",
+        "40",
+        "--jitter-ms",
+        "10"
+      ]
