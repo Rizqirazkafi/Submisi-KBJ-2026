@@ -1,0 +1,309 @@
+\documentclass[conference]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{textcomp}
+\usepackage{xcolor}
+
+\begin{document}
+
+\title{AITS-Edge: Utility-Aware Adaptive Image Transmission with Closed-Loop Detection Feedback for Edge-Cloud Object Detection}
+
+\author{
+\IEEEauthorblockN{Firmansyah Achmad Adam}
+\IEEEauthorblockA{Department of Informatics, Faculty of Intelligent Electrical and Informatics Technology\\
+Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia\\
+Email: adamfirman078@gmail.com}
+}
+
+\maketitle
+
+\begin{abstract}
+Edge-cloud visual monitoring pipelines often suffer bandwidth saturation and high tail latency when streaming full-resolution frames over constrained wireless links. Building on our earlier evaluation of static MJPEG streaming versus periodic HTTP snapshots on unconstrained Wi-Fi, this paper presents and evaluates AITS-Edge, a utility-aware adaptive image transmission controller. AITS-Edge combines five normalized signals (motion, sharpness, frame age, cloud detection feedback, and round-trip network cost) into a linear utility score mapped onto four transmission tiers (SKIP, LOW, MEDIUM, HIGH), paired with an anti-starvation timer and single-clock edge latency logging. Across 272 experimental runs (32,640 frame decisions) spanning four network profiles (Normal, 120 ms Delay, 512 kbps Limited, and 5\% Loss), 1-core CPU pinning, and three additional video stress traces, AITS-Edge reaches 93.3\% decision accuracy (compared with 24.2\% for Fixed and 86.1\% for Motion-Only) while cutting payload volume by 80.4\% against Fixed and 74.0\% against Motion-Only on the 48-run main benchmark (p = 0.0004). Under 512 kbps throttling, AITS-Edge lowers 95th-percentile RTT from 1,840.7 ms (30.0\% deadline misses) to 575.6 ms (2.4\% misses). Removing server feedback drops event recall to 60.4\% (vs. 83.3\% with feedback enabled). Three limitations also appear in the measurements: (1) lower event recall than Motion-Only (83.3\% vs. 100.0\%, p = 0.0070) under baseline thresholds, (2) high-resolution byte inflation when lowering the HIGH threshold to 0.18 on 1-core runs, and (3) lower accuracy under sinusoidal lighting changes.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Adaptive image transmission, closed-loop feedback, edge-cloud computing, tail latency, utility-aware networking, waste object detection.
+\end{IEEEkeywords}
+
+\section{Introduction}
+Automated visual monitoring helps municipal waste systems detect and sort organic and inorganic waste before bins overflow \cite{b1,b2,b22}. Because low-power field cameras and single-board computers cannot run modern deep neural network (DNN) detectors at steady frame rates, deployments typically offload inference to an edge or cloud server \cite{b3,b4,b26}.
+
+In our earlier work \cite{b5}, we compared continuous MJPEG streaming against periodic HTTP POST JPEG snapshots on a Raspberry Pi 5 running YOLOv8n inference over an unconstrained 20 Mbps Wi-Fi link. Continuous requests reduced server warm-up jitter (median end-to-end latency 641--662 ms), while changing resolution between 320p and 640p had little latency impact because bandwidth was never saturated. Those tests left an open networking question: when links face packet loss, delay, or tight bandwidth caps, fixed open-loop uploads fill the uplink with redundant idle frames \cite{b5,b6}.
+
+Motion-triggered gating cuts some idle traffic by thresholding pixel differences between frames \cite{b7,b8}. However, motion gating controls only when to transmit, not payload size: brief motion or sensor noise still triggers high-resolution uploads, which build long queues on narrow links \cite{b9}. Most rule-based edge transmitters also work open-loop and ignore whether the cloud detector has lost confidence \cite{b10}.
+
+This paper describes AITS-Edge, a utility-based closed-loop controller for adaptive frame transmission. Across 272 controlled runs (32,640 frame decisions), the work covers four parts: a five-component linear utility function mapped onto four discrete transmission tiers (SKIP, LOW, MEDIUM, HIGH) with an anti-starvation timer; a single-clock edge latency protocol that avoids cross-host clock drift; paired ablation experiments across four network profiles and a 1-core CPU pinning setup; and multi-trace stress tests covering sparse, dense, and changing-light scenes.
+
+\section{Related Work}
+Edge-cloud visual analytics systems balance inference quality against link usage in two main ways \cite{b2,b11}. Compression approaches such as Video Coding for Machines (VCM), region-of-interest offloading, and semantic wireless compression remove spatial redundancy before upload \cite{b12,b13,b23,b24,b25}. Multi-frame codecs (such as H.264/H.265) or neural encoders still add heavy compute and thermal load on small IoT CPUs \cite{b14}, so periodic JPEG snapshot offloading remains common for event monitoring \cite{b5}.
+
+Adaptive controller studies use reinforcement learning (such as Deep Q-Networks) or difficulty discriminators to select frame quality dynamically \cite{b15,b16,b17}. While effective on mobile GPUs, on-device neural policies add runtime latency that competes for single-core edge CPU budgets \cite{b18}. Heuristic utility policies run in constant time \cite{b19}, yet most stay open-loop without detector confidence feedback. Beyond byte reduction, our evaluation checks decision accuracy against ground-truth activity, event recall, tail latency, and paired ablation tests \cite{b20,b21}.
+
+\section{System Architecture and Formulation}
+\subsection{Closed-Loop Edge--Cloud Pipeline}
+As illustrated in Fig.~\ref{fig:arch}, the edge client samples video at $0.5\text{ s}$ intervals ($120\text{ frames/run}$), normalizes each frame to a $640\times360$ grayscale canvas, evaluates scalar utility $U_t$, and dispatches discrete JPEG tiers over an HTTP proxy (\texttt{netem\_proxy.py}) to a FastAPI YOLOv8 server returning closed-loop JSON metadata.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig1_architecture.png}
+\caption{Closed-loop AITS-Edge architecture with HTTP netem emulation proxy and single-clock edge RTT timer.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Five-Component Utility Function}
+For frame $t$, utility $U_t \in [0, 1]$ aggregates five normalized signals:
+\begin{equation}
+U_t = \mathrm{clip}_{[0,1]}\!\left(w_m M_t + w_q Q_t + w_a A_t + w_f F_t - w_c C_t\right)
+\end{equation}
+with weights $(w_m, w_q, w_a, w_f, w_c) = (0.35, 0.15, 0.15, 0.25, 0.10)$, motion threshold $\theta_m = 8.0$, Laplacian variance reference $Q_{\text{ref}} = 3400.0$, staleness horizon $5.0\text{ s}$, and RTT reference $500.0\text{ ms}$.
+
+\subsection{Feedback Need and Confidence Normalization}
+Server detection feedback $F_t$ normalizes detector confidence against empirical peak $\text{conf}_{\text{ref}} = 0.63$:
+\begin{equation}
+F_t = \begin{cases}
+0.50, & \text{cold start} \\
+0.60, & n_{\text{obj}} = 0 \\
+\mathrm{clip}_{[0,1]}(1 - \max\text{conf}/0.63), & n_{\text{obj}} > 0
+\end{cases}
+\end{equation}
+with escalation boosts to $\ge 0.80$ on class transitions and $\ge 0.90$ on explicit server refresh alerts ($\text{REFRESH\_CONF} = 0.27$).
+
+\subsection{Action Quantization and Anti-Starvation}
+\begin{equation}
+a_t = \begin{cases}
+\text{MEDIUM}, & \tau_t - \tau_{\text{last}} > 5.0\text{ s} \\
+\text{SKIP}, & U_t < \theta_S \\
+\text{LOW}, & \theta_S \le U_t < \theta_L \\
+\text{MEDIUM}, & \theta_L \le U_t < \theta_M \\
+\text{HIGH}, & U_t \ge \theta_M
+\end{cases}
+\end{equation}
+
+\begin{table}[t]
+\centering
+\caption{System Parameters and Calibration Settings}
+\scriptsize
+\begin{tabular}{@{}lll@{}}
+\toprule
+\textbf{Component} & \textbf{Configuration / Value} & \textbf{Basis} \\
+\midrule
+Edge Hardware & x86 laptop (unpinned 48r; 1-core pinned 224r) & --pin-cpu 1 / taskset \\
+Cloud Backend & FastAPI + es-yolov8.pt (IoU 0.50) & conf 0.10 $\to$ 0.02 \\
+Frame Sampling & 120 frames/run, interval 0.5 s, DL 1000 ms & 60 s trace replay \\
+Analysis Size & 640$\times$360 grayscale canonical matrix & Laplacian + abs diff \\
+Motion / Sharpness & motion\_thr = 8.0; quality\_ref = 3400.0 & trace\_cal / 15 imgs \\
+Feedback Norm. & conf\_ref = 0.63; REFRESH\_CONF = 0.27 & calibrate.py (p75) \\
+Utility Weights & wm=0.35, wq=0.15, wa=0.15, wf=0.25, wc=0.10 & Proposal \S5.1 weights \\
+Thresholds (Main) & SKIP<0.16, LOW<0.19, MED<0.36, $\ge$0.36 HIGH & calibrate\_policy.py \\
+Thresholds (Nov5) & SKIP<0.15, LOW<0.16, MED<0.18, $\ge$0.18 HIGH & tune\_event\_recall.py \\
+Netem Profiles & Normal; Delay 120$\pm$40; BW 512k; Loss 5\% & netem\_proxy.py \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Experimental Methodology}
+Single-clock monotonic RTT timers eliminate cross-host clock skew. Decision accuracy ($\text{DA}$), active event recall ($\text{ER}$), and $1000\text{ ms}$ deadline-miss rate ($\text{DMR}$) are evaluated over identical $120$-frame sequences across four network profiles (Normal, Delay $120\pm40\text{ ms}$, Limited $512\text{ kbps}$, and Loss $5\%$) with two-sided paired sign-flip permutation testing ($20{,}000$ resamples, $\alpha = 0.05$):
+\begin{align}
+\text{DA} &= \frac{N_{\text{idle}\to\text{SKIP/LOW}} + N_{\text{act}\to\text{MED/HIGH}}}{N_{\text{frames}}} \\
+\text{ER} &= \frac{|\{s \in \mathcal{S}_{\text{act}} : \exists\, t \in s,\, a_t \in \{\text{MED, HIGH}\}\}|}{|\mathcal{S}_{\text{act}}|} \\
+\text{DMR} &= \frac{1}{N_{\text{sent}}}\sum_{t \in \text{sent}} \mathbb{I}[\text{e2e\_ms}_t > 1000\text{ ms}]
+\end{align}
+
+\section{Results and Discussion}
+\subsection{RQ1 \& RQ3: Main 48-Run Benchmark and Latency Stability}
+Table II lists all 16 arm-by-network cells from the 48-run main benchmark (3 repetitions per cell, 5,760 frame decisions). Across the four networks, AITS-Edge sends 36.2$\pm$1.9\% of frames totaling 313.1$\pm$16.5 KB per run, cutting data volume by 80.4\% against Fixed (1,598.4 KB, p = 0.0004) and 74.0\% against Motion-Only (1,202.9 KB, p = 0.0004, Table III). Decision accuracy increases from 24.2\% for Fixed (reflecting wasted idle uploads rather than detector errors) and 86.1\% for Motion-Only to 93.3$\pm$1.8\% for AITS-Edge.
+
+\begin{table*}[t]
+\centering
+\caption{Main 48-Run Benchmark Across Four Network Profiles (Mean of 3 Repetitions/Cell, Thresholds 0.16 / 0.19 / 0.36)}
+\footnotesize
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+\textbf{Net} & \textbf{Arm} & \textbf{Sent (\%)} & \textbf{Data (KB)} & \textbf{Acc (\%)} & \textbf{Rec (\%)} & \textbf{p95 (ms)} & \textbf{Miss (\%)} \\
+\midrule
+Normal & Fixed & 100.0 & 1,598.4 & 24.2 & 100.0 & 473.6 & 0.0 \\
+ & Motion & 32.2 & 1,197.3 & 86.1 & 100.0 & 427.7 & 0.0 \\
+ & No-FB & 11.1 & 160.2 & 70.6 & 50.0 & 442.3 & 0.0 \\
+ & AITS-Edge & 38.9 & 335.6 & 94.7 & 91.7 & 421.8 & 0.0 \\
+Delay & Fixed & 100.0 & 1,598.4 & 24.2 & 100.0 & 646.3 & 0.0 \\
+ & Motion & 32.5 & 1,203.9 & 86.7 & 100.0 & 648.2 & 0.0 \\
+ & No-FB & 10.8 & 166.0 & 70.8 & 75.0 & 633.8 & 0.0 \\
+ & AITS-Edge & 35.0 & 304.8 & 92.8 & 75.0 & 636.4 & 0.0 \\
+Limited & Fixed & 100.0 & 1,598.4 & 24.2 & 100.0 & 680.6 & 0.0 \\
+ & Motion & 33.3 & 1,206.2 & 85.0 & 100.0 & 1,840.7 & 30.0 \\
+ & No-FB & 10.8 & 164.7 & 70.6 & 66.7 & 1,079.2 & 7.7 \\
+ & AITS-Edge & 34.7 & 303.7 & 92.8 & 83.3 & 575.6 & 2.4 \\
+Loss & Fixed & 100.0 & 1,598.4 & 24.2 & 100.0 & 519.1 & 0.0 \\
+ & Motion & 32.5 & 1,203.9 & 86.7 & 100.0 & 508.8 & 0.0 \\
+ & No-FB & 10.6 & 158.2 & 70.6 & 50.0 & 479.0 & 0.0 \\
+ & AITS-Edge & 36.1 & 308.2 & 92.8 & 83.3 & 534.6 & 0.0 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+Fig. 2 shows the main networking effect under the 512 kbps limit (Limited). Motion-Only sends ~12 HIGH 1280p frames per run whenever pixel differences trigger (SKIP/LOW/MED/HIGH mix = 80.8/4.5/22.7/12.0). Those ~86 KB bursts fill the 512 kbps proxy queue and push RTT p95 to 1,840.7 ms with a 30.0\% deadline-miss rate. AITS-Edge limits HIGH uploads to frame 1 (action mix 76.6/18.0/24.4/1.0, mean 7.2 KB per sent frame), keeping RTT p95 at 575.6 ms with 2.4\% misses while maintaining 92.8\% accuracy on Delay, Limited, and Loss (94.7\% on Normal).
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig2_main_tradeoff.png}
+\caption{Main 48-run benchmark: (a) p95 RTT latency vs. 1,000 ms deadline; (b) payload vs. decision accuracy Pareto plane.}
+\end{figure}
+
+\subsection{RQ2: Closed-Loop Feedback Ablation and Recall Trade-Off}
+Fig. 3(b) and Table III measure the effect of cloud detection feedback. Without feedback (No-FB), transmitted volume falls to 162.3 KB (10.8\% sent), mostly from 9.8 forced anti-starvation frames per run. Active-segment accuracy drops to 8.3\% and Event Recall falls to 60.4\% (50.0\% on Normal and Loss). Enabling server feedback raises active accuracy to 79.9\% and Event Recall by +22.9 percentage points to 83.3\% (p = 0.0172), at +92.9\% more bytes than No-FB (still -80.4\% below Fixed).
+
+One clear trade-off remains: Motion-Only achieves 100.0\% Event Recall across all networks, while AITS-Edge reaches 83.3\% (-16.7 pp, p = 0.0070). Under the \{0.16, 0.19, 0.36\} thresholds, AITS-Edge saves bandwidth and lowers 512 kbps tail latency while accepting lower aggregate recall than unconditional HIGH-tier motion triggers.
+
+\begin{table}[t]
+\centering
+\caption{Paired Sign-Flip Permutation Tests (48 Runs, $N=12$ Pairs)}
+\scriptsize
+\begin{tabular}{@{}lllr@{}}
+\toprule
+\textbf{Comparison} & \textbf{Metric} & \textbf{Mean Diff} & \textbf{$p$-val} \\
+\midrule
+AITS-Edge vs Fixed & Payload (B) & -1,285.4 KB (-80.4\%) & <0.0005 \\
+AITS-Edge vs Fixed & Decision Acc. & +69.1 pp & <0.0005 \\
+AITS-Edge vs Fixed & Event Recall & -16.7 pp & 0.0069 \\
+AITS-Edge vs Fixed & RTT p95 (ms) & -37.8 ms (-6.5\%) & 0.0462 \\
+AITS-Edge vs Motion & Payload (B) & -889.8 KB (-74.0\%) & <0.0005 \\
+AITS-Edge vs Motion & Decision Acc. & +7.2 pp & <0.0005 \\
+AITS-Edge vs Motion & Event Recall & -16.7 pp & 0.0069 \\
+AITS-Edge vs Motion & RTT p95 (ms) & -314.2 ms (-36.7\%) & 0.1459 \\
+AITS-Edge vs No-FB & Payload (B) & +150.8 KB (+92.9\%) & <0.0005 \\
+AITS-Edge vs No-FB & Decision Acc. & +22.6 pp & <0.0005 \\
+AITS-Edge vs No-FB & Event Recall & +22.9 pp & 0.0172 \\
+AITS-Edge vs No-FB & RTT p95 (ms) & -116.4 ms (-17.7\%) & 0.1991 \\
+Motion vs Fixed & Payload (B) & -395.6 KB (-24.7\%) & <0.0005 \\
+Motion vs Fixed & Decision Acc. & +61.9 pp & <0.0005 \\
+Motion vs Fixed & RTT p95 (ms) & +276.5 ms (+47.7\%) & 0.2208 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Hardware Pinning (80 Runs) and Threshold Sensitivity Split}
+To test CPU-constrained execution, we ran 80 trials pinned to 1 CPU core (experiment\_pi, Table IV). Because threshold calibration was updated partway through the test campaign, 30 runs on Oct 28 used \{0.16, 0.19, 0.36\}, whereas the remaining 50 runs on Nov 5 used \{0.15, 0.16, 0.18\} (with cloud conf = 0.02) to target $\ge$90\% Event Recall. Separating the two dates shows two clear effects:
+
+1) Single-Core Compute Bottleneck (Table VII): Under 1-core co-located execution, mean encode time grows from 7.5 ms to 33.4 ms and co-scheduled server inference more than doubles from 56.0 ms to 118.4 ms. As a result, even Fixed misses 54.7\% of 1,000 ms deadlines on Normal, so a hard 1 s latency target cannot be met on this single-core tier.
+
+2) HIGH-Band Inflation: Although Nov 5 tuning raised AITS-Edge Event Recall across experiment\_pi to 98.8\% (100\% on Delay, Limited, and Loss; 95\% on Normal), narrowing the MEDIUM band to [0.16, 0.18) pushed 29--35 frames/run (mean 32.3) into 1280p HIGH (~86 KB each, Fig. 3(a)). Payloads on Nov 5 runs rose to 2,598--3,028 KB (+89.4\% above Fixed 640p at 512 kbps), showing that setting the HIGH threshold below ~0.30 loses bandwidth protection.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig3_ablation_singlecore.png}
+\caption{(a) Mean frame tier counts comparing baseline thresholds vs. Nov 5 HIGH-band inflation; (b) feedback ablation across networks.}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Unpinned vs. 1-Core Hardware Profile Split (128 Runs)}
+\scriptsize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Profile / Arm} & \textbf{Sent\%} & \textbf{KB} & \textbf{Acc\%} & \textbf{Rec\% / Miss\%} \\
+\midrule
+Main 48r: Fixed & 100.0 & 1,598 & 24.2 & 100.0 / 0.0 \\
+Main 48r: Motion & 32.6 & 1,203 & 86.1 & 100.0 / 7.5 \\
+Main 48r: No-FB & 10.8 & 162 & 70.6 & 60.4 / 1.9 \\
+Main 48r: AITS-Edge & 36.2 & 313 & 93.3 & 83.3 / 0.6 \\
+1C-Oct28 30r: Fixed & 100.0 & 1,598 & 24.2 & 100.0 / 64.7 \\
+1C-Oct28 30r: Motion & 33.2 & 1,206 & 85.2 & 100.0 / 57.5 \\
+1C-Oct28 30r: No-FB & 11.5 & 170 & 69.2 & 57.1 / 45.6 \\
+1C-Oct28 30r: AITS-Edge & 37.0 & 321 & 94.1 & 96.9 / 75.1 \\
+1C-Nov5 50r: Fixed & 100.0 & 1,598 & 24.2 & 100.0 / 2.7 \\
+1C-Nov5 50r: Motion & 32.9 & 2,601 & 89.6 & 100.0 / 30.6 \\
+1C-Nov5 50r: No-FB & 11.3 & 247 & 71.3 & 84.6 / 5.5 \\
+1C-Nov5 50r: AITS-Edge & 38.8 & 2,842 & 90.3 & 100.0 / 34.7 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Multi-Trace Generalization and Dynamic Lighting Negative Result}
+Using the Nov 5 policy on 1-core CPU across 144 stress runs (48 runs per trace, Table V and Fig. 4), trace\_sparse (10.8\% active) shows steady savings while keeping recall intact: AITS-Edge reaches 89.5\% pooled accuracy (up to 95.8\% on Delay) and 100.0\% Event Recall (-14.8\% bytes vs. Fixed, p = 0.0004), while No-FB drops to 75.0\% pooled recall (50.0\% on Delay and Loss). On trace\_dense (50.8\% active), frequent event transitions lower AITS-Edge pooled recall to 80.6\% (66.7--88.9\%) due to feedback lag between segments.
+
+In contrast, trace\_dynamic\_light ($\pm$12\% sinusoidal brightness oscillation) produces a negative result. Global luminance shifts raise grayscale pixel differencing M\_t during idle periods, pushing AITS-Edge transmission to 72.4\% (5,495 KB or 5.37 MB per run) and dropping accuracy to 65.8\%, which is lower than both Motion-Only (71.5\%, p = 0.0004) and No-FB (78.9\%, p = 0.0004). Handling outdoor daylight shifts requires a normalized SSIM, gradient, or histogram-equalized change metric.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{fig4_multitrace.png}
+\caption{Multi-trace generalization (N=144 runs): (a) decision accuracy; (b) payload volume showing dynamic lighting failure case.}
+\end{figure}
+
+\begin{table}[t]
+\centering
+\caption{Cross-Trace Generalization (144 Runs Pooled)}
+\scriptsize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Trace / Arm} & \textbf{Sent\%} & \textbf{Data (KB)} & \textbf{Acc\%} & \textbf{Rec\%} \\
+\midrule
+Sparse: Fixed & 100.0 & 1,586 & 10.8 & 100.0 \\
+Sparse: Motion & 19.4 & 1,266 & 88.1 & 100.0 \\
+Sparse: No-FB & 15.2 & 743 & 85.2 & 75.0 \\
+Sparse: AITS-Edge & 26.2 & 1,352 & 89.5 & 100.0 \\
+Dense: Fixed & 100.0 & 1,613 & 50.8 & 100.0 \\
+Dense: Motion & 28.7 & 2,216 & 65.8 & 87.5 \\
+Dense: No-FB & 11.9 & 332 & 52.6 & 94.4 \\
+Dense: AITS-Edge & 36.7 & 2,086 & 63.5 & 80.6 \\
+DynLight: Fixed & 100.0 & 1,608 & 29.2 & 100.0 \\
+DynLight: Motion & 55.2 & 5,174 & 71.5 & 100.0 \\
+DynLight: No-FB & 22.6 & 1,395 & 78.9 & 89.6 \\
+DynLight: AITS-Edge & 72.4 & 5,495 & 65.8 & 100.0 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Detector Sensitivity Calibration and Component Overhead}
+Frame-level testing on 15 labeled images (Table VI, tools/eval\_frame\_level.py) showed that default YOLOv8 filtering (conf = 0.10) misses 11 of 15 targets (recall 26.7\%, F1 42.1\%), leaving cloud feedback starved. Lowering confidence to conf = 0.02 raised recall to 86.7\% (13/15, F1 92.9\%) at 100.0\% precision; the remaining two misses stem from detector limits rather than transmission policy. Table VII confirms that local grayscale utility scoring adds 3.8 ms mean encode time on unpinned runs (7.5 ms vs. 3.7 ms) and 8.9 ms on pinned 1-core runs (33.4 ms vs. 24.6 ms).
+
+\begin{table}[t]
+\centering
+\caption{YOLOv8 Frame-Level Calibration (15 GT Images, IoU=0.50)}
+\scriptsize
+\begin{tabular}{@{}lcrrr@{}}
+\toprule
+\textbf{Conf} & \textbf{TP/FN/FP} & \textbf{Prec\%} & \textbf{Rec\%} & \textbf{F1\%} \\
+\midrule
+0.02 & 13 / 2 / 0 & 100.0 & 86.7 & 92.9 \\
+0.10 & 4 / 11 / 0 & 100.0 & 26.7 & 42.1 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\centering
+\caption{Edge and Cloud Compute Breakdown (Sent Frames)}
+\scriptsize
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Profile / Arm} & \textbf{Enc} & \textbf{Inf} & \textbf{RTT} & \textbf{E2E} \\
+\midrule
+Unpinned: Fixed & 3.7 & 55.5 & 516.8 & 520.5 \\
+Unpinned: Motion & 7.8 & 56.9 & 583.2 & 591.0 \\
+Unpinned: No-FB & 8.0 & 56.8 & 504.7 & 512.7 \\
+Unpinned: AITS-Edge & 7.5 & 56.0 & 491.2 & 498.7 \\
+1-Core: Fixed & 24.6 & 115.1 & 929.4 & 953.9 \\
+1-Core: Motion & 31.4 & 109.8 & 1132.9 & 1164.3 \\
+1-Core: No-FB & 31.0 & 85.6 & 892.5 & 923.4 \\
+1-Core: AITS-Edge & 33.4 & 118.4 & 1143.9 & 1177.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Threats to Validity}
+Construct validity: decision accuracy measures transport suitability rather than bounding-box mAP, and frame-level detector ground truth relies on convergent pseudo-labeling that should undergo manual audit before production use. Internal validity: application-layer HTTP emulation captures payload queueing and RTT behavior but does not model kernel TCP congestion-window dynamics present in tc/netem. External validity: synthetic traced videos isolate motion patterns cleanly, while outdoor camera shake, weather, and real ARM SoC thermal throttling require field testing on physical Raspberry Pi nodes.
+
+\section{Conclusion and Future Work}
+Combining five-component edge utility scoring with lightweight cloud detection feedback reduces data volume by 80.4\% against static offloading and 74.0\% against motion-only gating on the 48-run benchmark, while bringing 512 kbps 95th-percentile RTT down from 1,840.7 ms to 575.6 ms at 93.3\% decision accuracy. Ablation confirms that server feedback prevents event starvation (83.3\% vs. 60.4\% recall). Separating the Oct 28 and Nov 5 1-core runs shows that pushing the HIGH threshold too low causes payload inflation, and dynamic lighting tests expose the sensitivity of raw pixel differencing. Future work will tie HIGH-tier selection to congestion cost, replace pixel differencing with illumination-invariant gradient features, and validate the controller on ARM hardware over cellular networks.
+
+\section*{Acknowledgment}
+This work was supported by the Network-Based Computing (KBJ) Laboratory, Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia.
+
+\bibliographystyle{IEEEtran}
+\bibliography{article}
+
+\end{document}
