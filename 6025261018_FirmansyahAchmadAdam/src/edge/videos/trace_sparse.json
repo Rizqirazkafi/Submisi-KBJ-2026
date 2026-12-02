@@ -1,0 +1,86 @@
+{
+  "name": "trace_sparse",
+  "video": "trace_sparse.mp4",
+  "fps": 30,
+  "width": 1280,
+  "height": 720,
+  "frames": 4410,
+  "duration_s": 147.0,
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 21.93,
+      "state": "idle"
+    },
+    {
+      "start": 21.93,
+      "end": 25.72,
+      "state": "active"
+    },
+    {
+      "start": 25.72,
+      "end": 43.043,
+      "state": "idle"
+    },
+    {
+      "start": 43.043,
+      "end": 45.939,
+      "state": "active"
+    },
+    {
+      "start": 45.939,
+      "end": 66.736,
+      "state": "idle"
+    },
+    {
+      "start": 66.736,
+      "end": 71.175,
+      "state": "active"
+    },
+    {
+      "start": 71.175,
+      "end": 88.735,
+      "state": "idle"
+    },
+    {
+      "start": 88.735,
+      "end": 92.937,
+      "state": "active"
+    },
+    {
+      "start": 92.937,
+      "end": 105.406,
+      "state": "idle"
+    },
+    {
+      "start": 105.406,
+      "end": 108.962,
+      "state": "active"
+    },
+    {
+      "start": 108.962,
+      "end": 123.582,
+      "state": "idle"
+    },
+    {
+      "start": 123.582,
+      "end": 127.07,
+      "state": "active"
+    },
+    {
+      "start": 127.07,
+      "end": 147.017,
+      "state": "idle"
+    }
+  ],
+  "expected_action": {
+    "idle": [
+      "SKIP",
+      "LOW"
+    ],
+    "active": [
+      "MEDIUM",
+      "HIGH"
+    ]
+  }
+}
