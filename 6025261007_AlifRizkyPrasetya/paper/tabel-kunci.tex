@@ -1,0 +1,20 @@
+\begin{table}[htbp]
+\centering
+\caption{Best and worst generator--seed pairs.}
+\label{tab:keys}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}c l r r r r@{}}
+\toprule
+Rank & Generator & Seed & Diff.\ ($10^{-3}$~dB) & SD ($10^{-3}$~dB) & In best 10\% (\%)\\
+\midrule
+1 & \textit{random} (MT19937) & 554403 & $+0.228$ & 2.489 & 11.2\\
+2 & NumPy RandomState (MT19937) & 819216 & $+0.204$ & 2.313 & 10.6\\
+3 & NumPy Philox & 267661 & $+0.189$ & 2.444 & 11.8\\
+4 & \textit{random} (MT19937) & 1 & $+0.171$ & 2.318 & 8.6\\
+5 & NumPy PCG64 & 115642 & $+0.158$ & 2.363 & 11.1\\
+\multicolumn{6}{c}{$\vdots$}\\
+139 & NumPy Philox & 884842 & $-0.168$ & 1.488 & 9.9\\
+140 & NumPy PCG64DXSM & 1 & $-0.169$ & 1.674 & 7.9\\
+\bottomrule
+\end{tabular}
+\end{table}

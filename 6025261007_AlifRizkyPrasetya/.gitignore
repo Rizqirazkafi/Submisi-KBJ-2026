@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+.ipynb_checkpoints/
+*.aux
+*.log
+*.blg
+*.bbl
+*.synctex.gz
+.DS_Store
+*:Zone.Identifier
+src/factorial_*.csv
