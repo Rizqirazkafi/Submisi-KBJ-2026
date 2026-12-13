@@ -1,0 +1,538 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[a4paper,margin=2.5cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{placeins}
+\usepackage{float}
+\renewcommand{\topfraction}{0.9}\renewcommand{\bottomfraction}{0.8}\renewcommand{\textfraction}{0.07}
+\renewcommand{\floatpagefraction}{0.85}
+\usepackage[font=small,labelfont=bf,justification=centering]{caption}
+\captionsetup[figure]{name=Fig.}
+\usepackage{url}
+\usepackage[numbers,sort&compress]{natbib}
+\setlength{\bibsep}{3pt}
+\usepackage[hidelinks]{hyperref}
+\newcommand{\st}[1]{\mathit{stego}_{#1}}
+\newcommand{\stp}[1]{\mathit{stego}'_{#1}}
+
+\title{Keyed Permutation Encryption for Imperceptible Quadristego Image Steganography}
+\author{Alif Rizky Prasetya}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Reversible data hiding (RDH) hides secret data in a cover image so that both the data and the original image can be recovered
+exactly. A good RDH method must also be imperceptible: the stego images should look the same as the cover. IRJT-Secure is
+a recent RDH method that hides data in four stego images. It then encrypts the four images by adding random key bits ($+1$). But this
+encryption changes about half of all pixels, also pixels that carry no data. So the peak signal-to-noise ratio (PSNR) cannot go
+above about 51~dB, even for a small payload. This paper replaces the $+1$ encryption with a keyed permutation. At every pixel, the four stego values are put in a
+new order chosen by a secret key. No new value is added. The study focuses only on imperceptibility; robustness and security
+against steganalysis are outside its scope. The permutation keeps the mean squared error of the stego images
+unchanged for any key. The data and the cover image are still recovered exactly. The method was tested on four standard images and four
+medical DICOM images, with payloads of 1--100~kb and embedding parameters $k=1$--5. It gave a higher PSNR than IRJT-Secure in every case, by 0.81 to
+29.56~dB, and an SSIM of at least 0.98. A full-factorial analysis with 224,000 runs covered 7 seeded random generators and 20 seeds. The payload size and $k$ explained more than 99\% of the variance of PSNR, and the generator and the seed
+had no measurable effect. The DICOM images have a lower PSNR at large $k$, mainly because the skipped dark background still gives the base value $g$ in the original code.
+
+\medskip\noindent{\sloppy\textbf{Keywords:} reversible data hiding, Quadristego, keyed permutation, imperceptibility, pseudo-random number generator\par}
+\end{abstract}
+
+%% =====================================================================
+\section{Introduction}\label{sec:intro}
+Cryptography makes data unreadable, but encrypted data is easy to notice. Steganography instead hides data inside a cover
+medium, such as an image, so that its existence stays hidden~\cite{dhawan2021,ghoul2023}. When the cover image must
+also be recovered without any change, as in medicine and the military, this is called reversible data hiding
+(RDH)~\cite{tian2003,ni2006}.
+
+Some RDH methods use more than one stego image, and the data can only be extracted when all stego images are available.
+Dual-image methods use two images~\cite{lu2015,yao2017,shastri2019}, and later methods use three~\cite{xie2020,sahu2021,chen2021}.
+IRJT-Secure~\cite{irjt} uses four. It compresses the data with Huffman coding and hides it with a center-folding method called
+Quadristego. Then it encrypts the stego images by adding random key bits ($+1$).
+
+This encryption step has a cost. This is the first problem. The $+1$ key is added to about half of all pixels, also to pixels that carry no data. As a result,
+the peak signal-to-noise ratio (PSNR) reported for IRJT-Secure stays near 51~dB, even for a payload of 1~kb~\cite{irjt}. The
+embedding itself changes only the pixels that carry data. So, for small payloads, the encryption may cause more distortion than the embedding. Second,
+it is not known which factors control imperceptibility in this scheme. Possible factors are the random generator and the seed of
+the key, the payload size, the embedding parameter $k$, and the message content. Third, IRJT-Secure was tested only on four natural images.
+Medical images, such as DICOM images, look different: a DICOM image has a large dark background and a narrow histogram. So it is not
+known how such images behave as containers for the stego images.
+
+To solve the first problem, this paper proposes a keyed permutation. Instead of adding a key, it changes the order of the four stego
+values of every pixel. A secret key chooses one of 24 possible orders. The values themselves are not changed, and
+the receiver can restore the order before extraction.
+
+This paper focuses only on imperceptibility, that is, how similar the stego images are to the cover image. IRJT-Secure~\cite{irjt}
+was also evaluated for robustness against JPEG compression and for security against steganalysis; these aspects are outside the
+scope of this paper. The embedding is not changed, so the capacity stays the same.
+
+The contributions of this paper are as follows:
+\begin{enumerate}
+  \item A keyed permutation encryption for multi-image RDH that replaces the $+1$ key of IRJT-Secure. An
+  analytical study shows how it affects the distortion and the reversibility of the stego images.
+  \item An experimental analysis of the factors that may control imperceptibility in this scheme. The factors are the random generator, the
+  seed, the payload size, the embedding parameter $k$, and the message content.
+  \item An analysis of the cover type, which compares standard SIPI images and medical DICOM images as containers for the
+  cover and the stego images.
+\end{enumerate}
+
+The paper continues as follows. Section~\ref{sec:related} reviews related work. Section~\ref{sec:method}
+explains the keyed permutation and its properties. Section~\ref{sec:resdisc} reports the experiments and compares the
+method with IRJT-Secure, and Section~\ref{sec:concl} concludes the paper.
+
+%% =====================================================================
+\section{Related Work}\label{sec:related}
+Early RDH methods use one stego image. Difference expansion~\cite{tian2003} and histogram shifting~\cite{ni2006} hide data in small
+changes of pixel values and can restore the cover exactly. Simple methods such as least significant bit (LSB) substitution~\cite{chan2004} and pixel-value
+differencing~\cite{wu2003} give a high capacity, but these methods are not reversible.
+
+Dual-image RDH spreads the data over two stego images. Lu et al.~\cite{lu2015} proposed the center-folding strategy, which makes the
+secret symbols smaller and shares the symbols between two images. Many methods improved this idea. Examples are shiftable pixel
+coordinates~\cite{yao2017}, dynamic encoding~\cite{chi2018}, multiple folding zones~\cite{lu2019}, and trinary
+assignment~\cite{shastri2019}. Other methods use most significant bits with center shifting~\cite{solak2022}, directional pixel value
+ordering~\cite{meikap2021}, triangular order coding~\cite{lee2024}, or Huffman coding with a weighted matrix~\cite{abdelsalam2024}.
+These works mainly try to improve the balance between capacity and image quality.
+
+Other methods use more images. Xie et al.~\cite{xie2020} use three stego images with pixel value ordering. Sahu
+et al.~\cite{sahu2021} use three shadow images with a change of at most $\pm1$. Chen and Chang~\cite{chen2021} permute three shadow
+pixel pairs between three images to hide an extra digit. IRJT-Secure~\cite{irjt} uses four stego images and adds an encryption step.
+
+Security in steganography is often improved by randomization and encryption~\cite{ghoul2023}. Kordov and Zhelezov~\cite{kordov2021}
+use a pseudo-random generator to choose the pixel order and to encrypt the message. These methods require a key space of at least
+$2^{100}$. Dsa and Patro~\cite{dsa2026} combine Huffman coding with chaotic permutations and XOR. These methods permute positions or
+bits inside one image. In the works reviewed here, the order of the values across several stego images has not been used as an
+encryption key that keeps the imperceptibility unchanged.
+
+%% =====================================================================
+\section{Proposed Method}\label{sec:method}
+The proposed method keeps the main parts of IRJT-Secure~\cite{irjt}: Huffman coding, the ABCD data structure, and Quadristego
+embedding into four stego images. Only the encryption step is changed. IRJT-Secure adds random key bits ($+1$) to the stego images.
+The proposed method does not add anything. Instead, it changes the order of the four stego values at every pixel with a secret key.
+Figure~\ref{fig:flow} shows the whole process. The left part is embedding, the middle part is the new encryption and decryption, and
+the right part is extraction. The yellow blocks are the steps added to IRJT-Secure. Equations (\ref{eq:g})--(\ref{eq:bound}) and (\ref{eq:c})--(\ref{eq:s}) come from~\cite{irjt}.
+Equations (\ref{eq:enc}), (\ref{eq:dec}), (\ref{eq:sum}), and (\ref{eq:err}) are new in this work.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/flowchart.pdf}
+  \caption{Flowchart of the proposed method.}
+  \label{fig:flow}
+\end{figure}
+
+\subsection{Data embedding}\label{sec:embed}
+Embedding is the same as in IRJT-Secure~\cite{irjt}. The secret data is changed into hexadecimal form and compressed with Huffman
+coding. The compressed data and the Huffman dictionary are put into one bit string with four parts, called ABCD. The parts are the length of the
+dictionary (A), the dictionary (B), the length of the compressed data (C), and the compressed data (D). The bit string is cut into
+groups of $k+1$ bits, and each group becomes a decimal symbol $s$. A base value $g$ is taken from the upper $k$ bits of the cover
+pixel $c$ with (\ref{eq:g}), and the base difference $d$ is calculated with (\ref{eq:d})~\cite{irjt}.
+\begin{gather}
+  g = \left\lfloor \frac{c}{2^{8-k}} \right\rfloor \label{eq:g}\\
+  d = s - g - 2^{k-1} \label{eq:d}
+\end{gather}
+Next, $d$ is split into $d_1$ and $d_2$ with (\ref{eq:d12}), and then into four small parts $d_3$ to $d_6$ with (\ref{eq:d36}).
+Each part is added to the same cover pixel, which gives four stego images (\ref{eq:stego})~\cite{irjt}. Because $d$ is shared by
+four images, each image changes only by about a quarter of $d$.
+\begin{gather}
+  d_1 = \left\lfloor \frac{d}{2} \right\rfloor, \qquad d_2 = \left\lfloor \frac{d}{-2} \right\rfloor \label{eq:d12}\\
+  d_3 = \left\lfloor \frac{d_1}{2} \right\rfloor,\quad d_4 = \left\lfloor \frac{d_2}{2} \right\rfloor,\quad
+  d_5 = \left\lceil \frac{d_1}{2} \right\rceil,\quad d_6 = \left\lceil \frac{d_2}{2} \right\rceil \label{eq:d36}\\
+  \begin{bmatrix} \st{1}\\ \st{2}\\ \st{3}\\ \st{4} \end{bmatrix} = c +
+  \begin{bmatrix} d_3\\ d_4\\ d_5\\ d_6 \end{bmatrix} \label{eq:stego}
+\end{gather}
+To avoid boundary problems, the same rule as in IRJT-Secure~\cite{irjt} is used. A cover pixel carries data only when
+(\ref{eq:bound}) is true.
+\begin{equation}
+  3\times2^{k-2} < c < 256-3\times2^{k-2} \label{eq:bound}
+\end{equation}
+For example, at $k=5$ only the values 25 to 231 are used, and the values 0--24 and 232--255 are skipped. With this rule, no stego
+value goes below 0 or above 255. A skipped pixel is not changed in any of the four stego images, and the next symbol goes to the
+next pixel inside the range. At extraction, the same rule shows which pixels carry data, so no extra information is needed.
+In the original code, the $g$ of the $i$-th symbol is taken from the $i$-th pixel in raster
+order. But the symbol is added to the $i$-th pixel that is not skipped. Section~\ref{sec:cover} discusses the effect of this.
+
+\subsection{Keyed permutation encryption}
+After embedding, every pixel position $p$ has four values, one in each stego image: $\st{1}(p)$ to $\st{4}(p)$. The encryption
+moves these four values between the four images. It does not create new values. Four values can be put in $4! = 24$ different
+orders. These orders are numbered $\pi_1$ to $\pi_{24}$ in lexicographic order, from $\pi_1=(1,2,3,4)$ to $\pi_{24}=(4,3,2,1)$.
+This list is public. Only the choice of order at each pixel is secret.
+
+The key $K=(K_1,K_2,\ldots,K_N)$ has one number $K_p\in\{1,\ldots,24\}$ for every pixel, where $N=512\times512$. The key is made
+with the Python \textit{random} module, which uses the Mersenne Twister generator MT19937~\cite{mt,pyrandom}. The generator is
+started with a seed, and one number is drawn for every pixel in raster order, also for pixels that carry no data. In this work,
+the seed is 554403; Section~\ref{sec:factors} explains how this generator and seed were chosen. The seed works like a password: the receiver needs the same generator and the same seed to make the same key.
+
+At pixel $p$, the order $\pi=\pi_{K_p}$ is used to rearrange the four values with (\ref{eq:enc}). Equation (\ref{eq:enc}) means
+that the new value of image $x$ is taken from image $\pi(x)$. Each image gets exactly one of the four values, so no value is lost
+or repeated.
+\begin{equation}
+  \stp{x}(p) = \st{\pi(x)}(p), \qquad x = 1,2,3,4 \label{eq:enc}
+\end{equation}
+Table~\ref{tab:example} shows an example for one pixel with $k=3$, $c=100$, and $s=12$. Equations
+(\ref{eq:g})--(\ref{eq:stego}) give the values 101, 98, 101, and 99. If $K_p=11$, then $\pi=(2,4,1,3)$, and the
+new values are 98, 99, 101, and 101. The same four numbers are still there; only the places of the values have changed. If a pixel
+carries no data, its four values are all equal to $c$, so the permutation does not change it.
+
+\input{tabel-contoh.tex}
+
+\subsection{Decryption and data extraction}
+The receiver makes the same key from the same generator and seed and puts every value back in its original image with
+(\ref{eq:dec}). Equation (\ref{eq:dec}) is the reverse of (\ref{eq:enc}). In the example of Table~\ref{tab:example}, the values go
+back to 101, 98, 101, and 99.
+\begin{equation}
+  \st{\pi(x)}(p) = \stp{x}(p), \qquad x = 1,2,3,4 \label{eq:dec}
+\end{equation}
+After that, extraction is the same as in~\cite{irjt}. The cover pixel is found as the rounded-up mean of the four values
+(\ref{eq:c}), and $g$ is calculated again with (\ref{eq:g}). The parts $d_3$ to $d_6$ are the differences between the stego values
+and the cover (\ref{eq:d36r}). These differences give $d_1$, $d_2$ (\ref{eq:d12r}) and $d$ (\ref{eq:dr}), and the symbol $s$ is found with
+(\ref{eq:s})~\cite{irjt}. Finally, the symbols are changed back to bits, the ABCD structure is read, and Huffman decoding gives the
+original secret data. The cover image is also recovered exactly, so the method is reversible.
+\begin{gather}
+  c = \left\lceil \frac{\st{1}+\st{2}+\st{3}+\st{4}}{4} \right\rceil \label{eq:c}\\
+  \begin{bmatrix} d_3\\ d_4\\ d_5\\ d_6 \end{bmatrix} =
+  \begin{bmatrix} \st{1}\\ \st{2}\\ \st{3}\\ \st{4} \end{bmatrix} - c \label{eq:d36r}\\
+  d_1 = d_3 + d_5, \qquad d_2 = d_4 + d_6 \label{eq:d12r}\\
+  d = d_1 - d_2 \label{eq:dr}\\
+  s = g + d + 2^{k-1} \label{eq:s}
+\end{gather}
+
+\subsection{Properties of the permutation}
+A permutation only moves the four values inside one pixel. So the sum of the four values (\ref{eq:sum}) and the total squared
+error to the cover (\ref{eq:err}) do not change.
+\begin{gather}
+  \sum_{x=1}^{4} \stp{x} = \sum_{x=1}^{4} \st{x} \label{eq:sum}\\
+  \sum_{x=1}^{4} \left(\stp{x} - c\right)^2 = \sum_{x=1}^{4} \left(\st{x} - c\right)^2 \label{eq:err}
+\end{gather}
+Equation (\ref{eq:sum}) means that (\ref{eq:c}) still gives the exact cover after encryption, so extraction works in the same way
+as in~\cite{irjt}. Equation (\ref{eq:err}) means that the mean MSE of the four images is the same before and after encryption, for
+any key, image, $k$, or payload. This is different from IRJT-Secure. There, a key bit of 1 is added to about half of all pixels,
+also to pixels without data. This gives an expected MSE of about 0.5, which is a PSNR of about $10\log_{10}(255^2/0.5)\approx51$~dB,
+even for a small payload. This matches the values reported in~\cite{irjt}. The permutation has no such limit.
+One limit remains: the permutation hides which image holds which value, but not the sum of the four values (\ref{eq:sum}). Someone
+who has all four images can still find the cover with (\ref{eq:c}). Also, the message is not encrypted with a cipher, so its content
+is protected only by the secret order.
+
+%% =====================================================================
+\section{Results and Discussion}\label{sec:resdisc}
+This section has six parts. Section~\ref{sec:data} describes the data, the metrics, and the environment.
+Section~\ref{sec:results} shows the results of the proposed method with one key (\textit{random}, seed 554403).
+Section~\ref{sec:factors} checks whether the generator, the seed, the message content, the image, the payload size, or $k$ changes
+the results (second contribution). Section~\ref{sec:cover} compares the SIPI and DICOM covers (third contribution).
+Section~\ref{sec:bench} compares the proposed method with IRJT-Secure~\cite{irjt}, and Section~\ref{sec:disc} discusses the results.
+
+\subsection{Dataset, evaluation metrics, and environment}\label{sec:data}
+Eight $512\times512$ grayscale cover images are used. Four are the SIPI images used in~\cite{irjt}: Baboon, Peppers, Barbara, and
+Goldhill~\cite{sipi}. The other four are medical images in DICOM (Digital Imaging and Communications in Medicine) format from The Cancer Imaging Archive
+(TCIA)~\cite{tcia}. A chest computed tomography (CT) image and a chest X-ray come from LIDC-IDRI~\cite{lidc}. An abdomen CT image
+comes from Pancreas-CT~\cite{pancreas}, and a brain magnetic resonance imaging (MRI) image comes from UPENN-GBM~\cite{upenn}. Each DICOM image was scaled to 8 bits (min--max) and resized to $512\times512$.
+
+Two groups of secret data are used. Sections~\ref{sec:results} and~\ref{sec:bench} use the 11 files of random bits from the
+IRJT-Secure repository~\cite{irjtcode}, as in~\cite{irjt}. The sizes are 1, 10, 20, \ldots, 100~kb (1~kb $=$ 1000 bits).
+Section~\ref{sec:factors} uses 10 messages for each of four sizes (1, 10, 50, and 100~kb). Five messages are files of random bits, and one of these files is
+the original file of~\cite{irjtcode}. The other five are texts made of lorem ipsum words, stored as 8-bit ASCII. All five values of $k$
+(1--5) are tested.
+
+Imperceptibility is measured with PSNR (\ref{eq:psnr}), the mean squared error (MSE) (\ref{eq:mse}), and the structural
+similarity index measure (SSIM) (\ref{eq:ssim}), the same metrics as in~\cite{irjt}. The JPEG and steganalysis tests of~\cite{irjt} are not repeated, because robustness and security are
+outside the scope of this paper (Section~\ref{sec:intro}). Here, $c$ is the cover, and $y$ is a stego image of size $h\times w$. The symbols $\mu$ and $\sigma^2$ are the mean and variance,
+$\sigma_{cy}$ is the covariance, and $C_1$, $C_2$ are small constants~\cite{ssim}. As in~\cite{irjt}, each metric is calculated
+after encryption for each of the four stego images, and the mean of the four is reported. Section~\ref{sec:factors} uses only
+PSNR and MSE, because SSIM is too slow for 224,000 runs. In every run, the extracted message and the recovered cover are also
+compared with the originals bit by bit.
+\begin{gather}
+  \mathrm{PSNR} = 10\log_{10}\frac{255^2}{\mathrm{MSE}} \label{eq:psnr}\\
+  \mathrm{MSE} = \frac{1}{h\times w}\sum_{i=1}^{h}\sum_{j=1}^{w}\left(c_{i,j}-y_{i,j}\right)^2 \label{eq:mse}\\
+  \mathrm{SSIM}(c,y) = \frac{(2\mu_c\mu_y + C_1)(2\sigma_{cy} + C_2)}{(\mu_c^2+\mu_y^2+C_1)(\sigma_c^2+\sigma_y^2+C_2)} \label{eq:ssim}
+\end{gather}
+The experiments ran on a laptop with an Intel Core i7-13650HX processor (14 cores, 20 threads) and about 12~GB of memory. The system was
+Ubuntu 24.04.5 LTS in the Windows Subsystem for Linux (WSL2). Only the CPU was used. The software was Python 3.12.3 with NumPy 2.5.4,
+OpenCV 5.0.0, scikit-image 0.26.0, pandas 3.0.6, and Matplotlib 3.11.2. The results in Sections~\ref{sec:results}
+and~\ref{sec:bench} come from the original IRJT-Secure notebook~\cite{irjtcode} and from a copy of it. In the copy, only the encryption
+and decryption cells are replaced. Section~\ref{sec:factors} uses a NumPy version of the same equations, because it has 224,000 runs.
+For the same key, it gives exactly the same values as the notebook.
+
+\subsection{Experimental results}\label{sec:results}
+This section uses one key: \textit{random} (MT19937) with seed 554403. Every combination of the 8 images, 5 values of $k$, and
+11 payload sizes was run, which gives 440 runs. In all 440 runs, the secret data and the cover image were recovered exactly. This key was chosen in Section~\ref{sec:factors},
+but the choice has almost no effect on the results. With any of the other 139 keys of Section~\ref{sec:factors}, the PSNR of a run
+changed on average by only 0.001~dB and at most by 0.06~dB. The MSE did not change at all.
+
+Tables~\ref{tab:psnr}--\ref{tab:ssim} list the PSNR, MSE, and SSIM, and Figs.~\ref{fig:psnr}--\ref{fig:mse} show the same values as curves,
+in the same form as~\cite{irjt}. In each figure, the line is the mean over $k=1$--5, and the band goes from the lowest to the
+highest value over $k$. The PSNR goes down when the payload or $k$ goes up. At 1~kb, the PSNR is between 63.47 and
+80.71~dB, and at 100~kb it is between 44.38 and 61.35~dB. The MSE grows from 0.0006 to 2.370, and the
+SSIM stays at or above 0.9796 in every run. The SIPI and DICOM images give similar curves. On average, the PSNR of the DICOM
+images is 0.85~dB lower; Section~\ref{sec:cover} explains why.
+
+\input{tabel-psnr.tex}
+\input{tabel-mse.tex}
+\input{tabel-ssim.tex}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/b2-psnr.pdf}
+  \caption{PSNR vs payload size for each image.}
+  \label{fig:psnr}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/b2-ssim.pdf}
+  \caption{SSIM vs payload size for each image.}
+  \label{fig:ssim}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/b2-mse.pdf}
+  \caption{MSE vs payload size for each image.}
+  \label{fig:mse}
+\end{figure}
+
+Figures~\ref{fig:histb} and~\ref{fig:histc} show the cover, the four encrypted stego images, and the histograms of all five images. The images are Baboon and
+the chest CT image, with $k=1$ and a payload of 100~kb. For the chest CT image, the y-axis of the histograms is cut, because
+the many black background pixels (value 0) would hide the rest. The number of these pixels is written in each plot. The stego images look the same as the cover, and the histograms keep the same shape.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/b2-hist-baboon.pdf}
+  \caption{Cover, encrypted stego images, and histograms (Baboon).}
+  \label{fig:histb}
+\end{figure}
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/b2-hist-ct-chest.pdf}
+  \caption{Cover, encrypted stego images, and histograms (CT-Chest).}
+  \label{fig:histc}
+\end{figure}
+
+\FloatBarrier
+\subsection{Effect of generator, seed, payload, \texorpdfstring{$k$}{k}, image, and message}\label{sec:factors}
+This section is about the second contribution. It checks which factors change the imperceptibility of the proposed method. All combinations of 7 random generators,
+20 seeds, 8 images, 4 payload sizes (1, 10, 50, and 100~kb), 10 messages, and 5 values of $k$ were run. This gives 224,000 runs.
+
+Table~\ref{tab:gens} lists the seven generators. These are the seeded generators that Python and NumPy provide~\cite{pyrandom,numpy}, and the
+original notebook uses \textit{random}.
+Three of the generators use the same algorithm, MT19937~\cite{mt}. But each one turns the seed into a starting state in its own way, so the
+same seed gives a different key in each generator. The other generators use different algorithms. Generators that cannot be seeded, such as
+the \textit{secrets} module of Python, were not used. With these generators, the same key could not be made again, and the experiments could not be
+repeated.
+
+\begin{table}[H]
+\centering
+\caption{Random generators used in Section~\ref{sec:factors}.}
+\label{tab:gens}
+\small
+\begin{tabular}{@{}l l l c@{}}
+\toprule
+Generator & Library & Algorithm & Seed\\
+\midrule
+\textit{random} & Python & MT19937 (Mersenne Twister) & yes\\
+RandomState & NumPy (old interface) & MT19937 & yes\\
+MT19937 & NumPy & MT19937 with a different way of seeding & yes\\
+PCG64 & NumPy (default) & Permuted congruential generator, 128-bit state & yes\\
+PCG64DXSM & NumPy & PCG64 with a stronger output function & yes\\
+Philox & NumPy & Counter-based generator~\cite{philox} & yes\\
+SFC64 & NumPy & Small fast chaotic generator, 256-bit state & yes\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The 20 seeds are of two kinds. Five are popular seeds that are often used in example code: 0, 1, 2, 42, and 1234. The other 15
+were drawn at random between 1 and 1,000,000: 39608, 115642, 158837, 219818, 267661, 272940, 320732, 477956,
+505759, 507898, 554403, 582822, 819216, 884842, and 974224.
+For IRJT-Secure, the key bits were made with the same generator and seed, so that both methods were compared with the same keys.
+
+In all runs, the data and
+the cover were recovered exactly. The MSE after encryption was exactly the same as before encryption, as (\ref{eq:err}) predicts
+(Fig.~\ref{fig:mseun}). The figure has one point for each of the 1,600 configurations, with the largest MSE over the 140 keys. Every
+point lies on the diagonal, and the largest difference is 0.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.5\textwidth]{gambar/mse-unchanged.pdf}
+  \caption{MSE after permutation vs MSE before encryption.}
+  \label{fig:mseun}
+\end{figure}
+
+Table~\ref{tab:factor} shows how much each factor changes the PSNR. For each factor, the PSNR of the 224,000 runs is averaged
+over all other factors. The table shows the levels with the lowest and the highest mean PSNR and the difference between these two levels.
+It also shows the share of the variance ($\eta^2$). Generators other than \textit{random} are from NumPy. The payload size and $k$ change the mean PSNR by about 19 and
+16~dB. Together, these two factors explain more than 99\% of the variance. The cover image changes it by 1.45~dB; the medical
+images have a slightly lower PSNR (Section~\ref{sec:cover}). The message content changes it by 0.68~dB, because text
+compresses better than random bits. The generator and the seed change the mean PSNR by only 0.0001~dB, so the choice of key has no measurable
+effect.
+
+\input{tabel-faktor.tex}
+
+Next, the image, the payload, the message, and $k$ were fixed, and only the key was changed. The standard deviation (SD) of the
+PSNR over the 140 keys is only
+0.0008~dB on average and 0.0103~dB at most. It is largest at $k=1$ (0.0022~dB on average) and almost 0 at $k=5$ (0.0001~dB).
+This follows the averaging effect of the PSNR explained in Section~\ref{sec:disc}.
+
+Table~\ref{tab:keys} explains the choice of the key in Section~\ref{sec:results}. It shows the five best and the two worst of
+the 140 generator--seed pairs. For each pair, ``Diff.'' is the mean difference between its PSNR and the mean PSNR of all keys in
+the same configuration. ``SD'' is the standard deviation of this difference over the 1,600 configurations. The last column
+shows in how many configurations the pair was among the best 10\% of keys (the top 14). A pair without any real advantage would
+reach about 10\%. The pair \textit{random} (MT19937) with seed
+554403 had the highest mean PSNR of all 140 generator--seed pairs, so it was used in Section~\ref{sec:results}. It is also the
+generator of the original notebook, so no extra library is needed. But the advantage of this pair is only $0.23\times10^{-3}$~dB. This is about ten times smaller than the SD of the pair
+($2.49\times10^{-3}$~dB). So in some configurations the pair is a little better, and in others it is a little worse. It was
+among the best 10\% of keys in only 11.2\% of the configurations, close to the 10\% expected by chance. So any other generator and
+seed would give almost the same results.
+
+\input{tabel-kunci.tex}
+
+\FloatBarrier
+\subsection{Effect of the cover type: SIPI and DICOM images}\label{sec:cover}
+This section is about the third contribution. It compares the four SIPI images and the four
+DICOM images as containers for the cover and the stego images. Figure~\ref{fig:covex} shows all eight covers with
+the histogram of each image. The SIPI images are in the top half, and the DICOM images are in the bottom half. Table~\ref{tab:cover} lists three values for
+each image. The first is the share of black pixels (value 0). The second is the share of pixels that are skipped at $k=5$, because
+the values are too close to 0 or 255. The third is the mean PSNR of the 55 runs of the image in Section~\ref{sec:results}.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/cover-examples.pdf}
+  \caption{Cover images and histograms (top: SIPI, bottom: DICOM).}
+  \label{fig:covex}
+\end{figure}
+
+\input{tabel-cover.tex}
+
+Each histogram in Fig.~\ref{fig:covex} shows how many pixels of the cover have each gray value, from 0 (black) on the left to
+255 (white) on the right. The gray areas at both ends are the values that are too close to 0 or 255 to carry data at $k=5$
+(0--24 and 232--255). So the more of a histogram lies inside the gray areas, the more pixels of that image are skipped. This share is written above
+each histogram. When a dark peak is much higher than the rest, the y-axis is cut. The height of the peak is then written in the
+plot.
+
+The SIPI images are natural photos that fill the whole frame, so the histograms are wide and lie almost completely between the
+gray areas. Baboon is covered with fur, and its histogram is one wide hill, with most values between 33 and 202. Peppers has
+dark shadows between the peppers, which give a small peak near 15. This is why it has the most skipped pixels of the SIPI images
+(6.2\%). Barbara has several peaks, which come from her clothes, the tablecloth, and the background, but almost no pixels in the
+gray areas (0.1\%). Goldhill shows a village under a bright sky. The sky gives a narrow peak near 229, at the edge of the
+right gray area (1.5\% skipped).
+
+The DICOM images show one body part on a dark background, so the histograms look different. CT-Chest has a round body
+inside black air, and 21\% of its pixels are exactly 0. The other pixels form two narrow groups near 82 and near 155, one for soft tissue
+and one for brighter structures. XRay-Chest has a black area around the body, and 25\% of its pixels are 0. The other pixels are spread
+widely, with a high peak near 205 from the dense, bright parts. In CT-Abdomen, the background is not exactly black but almost
+black. So only 0.8\% of the pixels are 0, but a large peak lies between 1 and 10. There is also a narrow peak near 125 for soft
+tissue, and 57.3\% of the pixels are skipped. MRI-Brain is the darkest image, and half of its pixels are 3 or less. The brain tissue forms
+one narrow peak near 45, and almost no pixel is brighter than 107. So 60.6\% of its pixels are skipped. CT-Abdomen also shows that
+the number of black pixels alone does not describe a cover. The number of pixels close to 0 matters more (Table~\ref{tab:cover}).
+
+The dark background affects the embedding in two ways. First, it lowers the capacity. Pixels that are too close to 0 or 255 are
+skipped, because these pixels cannot carry data. This is the same rule as in IRJT-Secure~\cite{irjt}, given by (\ref{eq:bound}) in Section~\ref{sec:embed}. At $k=5$, the SIPI images skip at most 6.2\% of the pixels, but the DICOM images skip
+21.3\% to 60.6\% (Table~\ref{tab:cover}). So a DICOM image can hold less data. Second, it lowers the PSNR at large $k$.
+In the original code, the base value $g$ of the $i$-th symbol is taken from the $i$-th pixel of the image, even when that pixel is
+skipped (Section~\ref{sec:embed}). In a DICOM image, many of these pixels are black background with $g=0$. A dark $g$
+gives a larger difference $d$ in (\ref{eq:d}) than a middle gray value. A larger $d$ means a larger change in the stego pixels.
+
+In the runs of Section~\ref{sec:results}, the effect on the PSNR depends on $k$. At $k=1$, the two groups have almost the same PSNR (0.05~dB apart). The reason is that $g$ can only
+be 0 or 1, and both values give the same size of $d$. When $k$ grows, $g$ has more possible values, so a dark $g$ matters more, and the gap
+grows to 1.41~dB at $k=5$. On average, the DICOM images are 0.85~dB lower. The SSIM of both groups is still at least 0.98
+(Table~\ref{tab:ssim}), so the stego images of both groups look the same as the covers.
+
+
+\FloatBarrier
+\subsection{Comparison with IRJT-Secure}\label{sec:bench}
+IRJT-Secure~\cite{irjt} is the best baseline, because it uses the same embedding and is different only in the encryption step. Both
+methods were run with the original notebooks on the same 8 images, 5 values of $k$, and 11 payload sizes. The proposed method gave a
+higher PSNR in 440 of 440 runs. The gain is largest for 1~kb at $k=1$ (29.56~dB) and smallest for 100~kb at $k=5$
+(0.81~dB). The same result was found in the 224,000 runs of Section~\ref{sec:factors}: the proposed method was better in
+all 224,000 runs. Table~\ref{tab:bench} shows the mean PSNR, MSE, and SSIM for each $k$, over the 8 images and 11 payloads.
+Figure~\ref{fig:bench} shows the mean PSNR of the 8 images against the payload size for $k=1$, 3, and 5. The band goes from the
+lowest to the highest image.
+
+\input{tabel-benchmark.tex}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=\textwidth]{gambar/benchmark.pdf}
+  \caption{Mean PSNR of IRJT-Secure~\cite{irjt} and the proposed method.}
+  \label{fig:bench}
+\end{figure}
+
+The PSNR of IRJT-Secure stays near 51~dB for small payloads, because the $+1$ key changes about half of all pixels. The PSNR of the
+proposed method starts much higher and goes down only because of the embedded data. For large payloads and large $k$, the curves
+come closer, because the error from embedding becomes larger than the error from the $+1$ key.
+
+\FloatBarrier
+\subsection{Discussion}\label{sec:disc}
+This paper targets only imperceptibility, and Section~\ref{sec:intro} described three problems about it. The first problem was
+that the encryption of IRJT-Secure lowers the imperceptibility. The results show that the proposed method solves this problem. The permutation never changed the MSE (Fig.~\ref{fig:mseun}), as (\ref{eq:err}) predicts, so the encryption adds no
+distortion. The limit of about 51~dB of
+IRJT-Secure is removed. The PSNR was higher than that of IRJT-Secure in every test, by 0.81 to 29.56~dB
+(Section~\ref{sec:bench}). The gain is largest for small payloads, where the $+1$ key of IRJT-Secure causes most of the error.
+The method is also still reversible: all runs recovered the data and the cover image.
+
+One effect needs to be explained. Although the MSE is the same, the mean PSNR after the permutation is often lower than before
+encryption. In the runs of Section~\ref{sec:factors}, it was on average 3.30~dB lower at $k=1$ (at most 8.93~dB). It was 0.12~dB lower at
+$k=2$ and less than 0.1~dB lower for $k\geq3$. The reason is the way the PSNR is averaged. Before encryption, the changes are not
+spread evenly over the four images, so some images have few changes and a high PSNR. The permutation spreads the changes
+evenly over the four images. Because the PSNR uses a logarithm, the mean of the four PSNR values goes down, while the mean MSE stays
+the same. So the drop is not extra distortion, but a result of averaging PSNR values. This is why the MSE is the main measure of
+distortion in this paper.
+
+The second problem was that it was not known which factors control imperceptibility: the random generator, the seed, the
+message, the payload size, or $k$.
+Section~\ref{sec:factors} shows that the generator and the seed have no practical effect. The best generator--seed pair was only about
+$0.23\times10^{-3}$~dB better than the average key. The payload size and $k$ explain almost all of the change in PSNR. The message
+content has a small effect, because text compresses better than random bits.
+
+The third problem was that it was not known how medical images behave as containers. Section~\ref{sec:cover} shows that the
+PSNR of the DICOM images is on average only 0.85~dB lower than that of the SIPI images, and the SSIM is at least 0.98. So the method
+also keeps a high imperceptibility for medical images. The cover type matters mainly through the dark background. It lowers the
+capacity, because up to 60.6\% of the pixels are skipped at $k=5$. It also makes $d$ larger at large $k$, because $g$ is taken from the
+pixels in raster order. So the gap in PSNR grows from 0.05~dB at $k=1$ to 1.41~dB at $k=5$. Taking $g$ from the pixel that carries
+the symbol would reduce this effect without changing the permutation.
+
+Although the generator does not affect imperceptibility, it does affect security. If the seed is a number between 1 and 1,000,000, an
+attacker can try all seeds. So the real key space is only about $2^{20}$, much less than the $2^{100}$ that is often
+required~\cite{kordov2021}. The MT19937 generator is also not designed for cryptography~\cite{mt}. For this reason, the seed in this
+paper is given only so that the experiments can be repeated. For real use, the key should be derived from a strong password with a secure method. Because the generator and the seed had no
+measurable effect in Section~\ref{sec:factors}, this is not expected to change the imperceptibility.
+
+The method also has limits. All four stego images are still needed for extraction, as in~\cite{irjt}. The permutation does not hide
+the sum of the four values (\ref{eq:sum}), so the message should be encrypted before embedding if its content must be secret. Finally,
+robustness against JPEG compression and security against steganalysis, which were studied for IRJT-Secure~\cite{irjt}, were not
+studied here, because this paper only targets imperceptibility. The results should therefore not be read as a claim of higher
+robustness or higher security.
+
+%% =====================================================================
+\FloatBarrier
+\section{Conclusion}\label{sec:concl}
+This paper studied the imperceptibility of IRJT-Secure. It replaced the $+1$ encryption with a keyed permutation of the four stego
+values at every pixel. The three contributions of Section~\ref{sec:intro} were reached as follows. First, it was proved that the permutation keeps the MSE of the stego images
+unchanged for any key. The experiments confirmed this in every run. So the 51~dB limit of IRJT-Secure comes from the $+1$
+encryption. The proposed method removes this limit. It gave a higher PSNR in all 440 tests with the original notebooks and in all
+224,000 runs of the large analysis. It also still recovers the data and the cover image exactly. Second, the full-factorial analysis used
+7 generators, 20 seeds, 8 images, 10 messages, 4 payload sizes, and 5 values of $k$. The payload size and $k$ explained
+more than 99\% of the variance of PSNR. The generator and the seed had no measurable effect,
+and the message content had only a small effect. Third, the analysis of the cover type showed that the PSNR of the medical DICOM images stays
+close to that of the SIPI images. It is only 0.85~dB lower on average. The two groups differ mainly in the dark background of the DICOM images. This background lowers
+the capacity. At large $k$, it also lowers the PSNR, because the skipped background pixels still give $g$ in the original embedding.
+
+Robustness and security were outside the scope of this paper and are left for future work. The key will be derived from a password with a secure method. The message will also be encrypted with a
+modern cipher before embedding, so that both the order and the content are protected. Next, the method will be tested against strong
+steganalysis tools, such as SRM with an ensemble classifier and deep learning detectors. Other future topics are robustness to
+compression and to the loss of one stego image. A fair comparison with dual-image methods at the same embedding rate and tests on a
+larger set of medical images are also planned.
+
+\bigskip\noindent\textbf{CRediT authorship contribution statement.} Alif Rizky Prasetya: Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation,
+Writing -- original draft, Writing -- review \& editing, Visualization.
+
+\medskip\noindent\textbf{Declaration of generative AI.}
+A Gen AI tool helped with writing, translation, and running the many test scenarios. The author checked all
+content and results and takes full responsibility for this paper.
+
+\medskip\noindent\textbf{Data availability.}
+The source code, the cover images, the payloads, and the results of this study are available in the Submisi-KBJ-2026 repository
+(\url{https://github.com/Rizqirazkafi/Submisi-KBJ-2026/tree/main/6025261007_AlifRizkyPrasetya}). The original IRJT-Secure code is available at~\cite{irjtcode}. The SIPI
+images are from the USC-SIPI image database~\cite{sipi}. The medical images are public data from The Cancer Imaging
+Archive~\cite{tcia}: LIDC-IDRI~\cite{lidc}, Pancreas-CT~\cite{pancreas}, and UPENN-GBM~\cite{upenn}.
+
+\bibliographystyle{unsrtnat}
+\bibliography{article}
+\end{document}

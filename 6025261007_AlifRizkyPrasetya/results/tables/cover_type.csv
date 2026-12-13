@@ -1,0 +1,9 @@
+image,type,black_pixels_percent,skipped_pixels_k1_percent,skipped_pixels_k5_percent,mean_PSNR_proposed
+Baboon,SIPI,0.0134,0.0187,0.4623,59.9499
+Peppers,SIPI,0.0008,0.0023,6.1909,59.9001
+Barbara,SIPI,0.0,0.0,0.0557,59.9259
+Goldhill,SIPI,0.0,0.0,1.4515,59.1618
+CT-Chest,DICOM,21.2753,21.2757,21.2898,58.9431
+XRay-Chest,DICOM,25.309,25.7866,35.3699,59.248
+CT-Abdomen,DICOM,0.7984,7.8114,57.2834,58.6696
+MRI-Brain,DICOM,14.2406,34.8644,60.6094,58.6596

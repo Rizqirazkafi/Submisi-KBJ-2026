@@ -1,0 +1,18 @@
+\begin{table}[htbp]
+\centering
+\caption{Effect of each factor on the PSNR.}
+\label{tab:factor}
+\small\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}l c l l r r@{}}
+\toprule
+Factor & Levels & Lowest (dB) & Highest (dB) & Diff.\ (dB) & $\eta^2$ (\%)\\
+\midrule
+Payload size & 4 & 100 kb (54.821) & 1 kb (73.834) & 19.01 & 60.55\\
+$k$ & 5 & $k=5$ (53.699) & $k=1$ (69.666) & 15.97 & 38.79\\
+Cover image & 8 & MRI-Brain (62.013) & Baboon (63.462) & 1.45 & 0.38\\
+Message & 10 & binary-2 (62.438) & text-3 (63.122) & 0.68 & 0.11\\
+Generator & 7 & PCG64DXSM (62.779) & MT19937 (62.779) & 0.0001 & 0.00\\
+Seed & 20 & 974224 (62.779) & 819216 (62.779) & 0.0001 & 0.00\\
+\bottomrule
+\end{tabular}
+\end{table}
