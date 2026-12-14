@@ -1,0 +1,6 @@
+family,shortcut_only,all,no_shortcut,sender_history_only
+ConstPos,1.0,1.0,1.0,0.974
+ConstOffset,1.0,1.0,0.941,0.625
+RandPos,1.0,1.0,1.0,0.997
+RandOffset,0.979,1.0,0.998,0.997
+EventualStop,0.909,0.993,0.984,0.96

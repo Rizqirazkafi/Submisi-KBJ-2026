@@ -1,0 +1,17 @@
+\adjustbox{max width=\linewidth}{%
+\begin{tabular}{lrrrr}
+\toprule
+ & \multicolumn{2}{c}{Original data (10 seeds)} & \multicolumn{2}{c}{De-duplicated data (5 seeds)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+Scope & A$\to$B & A$\to$C & A$\to$B & A$\to$C\\
+\midrule
+VeReMi & 0.264 (5/5; 0.0625) & 0.453 (5/5; 0.0625) & 0.251 (5/5; 0.0625) & 0.440 (5/5; 0.0625)\\
+CICIDS-2017 & 0.021 (3/5; 0.500) & 0.124 (5/5; 0.0625) & $-$0.048 (2/5; 0.688) & $-$0.060 (1/5; 0.250)\\
+CSE-CIC-IDS2018 & 0.017 (2/4; 0.875) & 0.045 (3/4; 0.625) & $-$0.005 (2/4; 1.000) & 0.013 (3/4; 0.750)\\
+UNSW-NB15 & $-$0.004 (2/5; 0.562) & $-$0.011 (2/5; 0.438) & 0.033 (3/5; 0.625) & 0.069 (4/5; 0.125)\\
+\midrule
+All 19 families & 0.078 (12/19; 0.015) & 0.158 (15/19; 0.002) & 0.061 (12/19; 0.161) & 0.121 (13/19; 0.033)\\
+Datasets differ ($p$) & $<$0.001 & $<$0.001 & 0.021 & $<$0.001\\
+\bottomrule
+\end{tabular}
+}

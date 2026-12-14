@@ -1,0 +1,25 @@
+\begin{tabular}{llrrlrlc}
+\toprule
+Dataset & Hidden family & Unknown (\%) & Range (\%) & Main destination & Share (\%) & Nearest known class & Match\\
+\midrule
+CICIDS-2017 & Bot & 0.1 & 0.0--0.5 & Normal & 99.8 & Normal (100.0) & \checkmark\\
+ & Brute Force & 3.2 & 0.0--17.0 & Normal & 96.5 & Normal (87.9) & \checkmark\\
+ & DoS/DDoS & 11.0 & 0.2--36.1 & Normal & 84.2 & Normal (98.4) & \checkmark\\
+ & PortScan & 0.2 & 0.0--0.5 & Normal & 99.7 & Normal (99.6) & \checkmark\\
+ & Web Attack & 41.1 & 0.3--85.5 & Normal & 36.6 & PortScan (80.9) & \\
+CSE-CIC-IDS2018 & Bot & 45.4 & 25.0--60.3 & Web Attack & 43.2 & Normal (47.8) & \\
+ & Brute Force & 2.5 & 0.0--24.1 & DoS/DDoS & 75.0 & DoS/DDoS (50.4) & \checkmark\\
+ & DoS/DDoS & 18.1 & 8.2--27.1 & Normal & 41.4 & Normal (39.0) & \checkmark\\
+ & Web Attack & 7.5 & 1.7--20.9 & Normal & 58.6 & Infiltration (49.7) & \\
+UNSW-NB15 & DoS & 1.2 & 0.9--1.9 & Exploits & 94.8 & Analysis (57.0) & \\
+ & Exploits & 6.2 & 4.1--11.0 & DoS & 65.6 & DoS (34.5) & \checkmark\\
+ & Fuzzers & 8.5 & 6.7--9.9 & Normal & 77.7 & Normal (68.1) & \checkmark\\
+ & Generic & 79.7 & 0.1--97.9 & DoS & 9.9 & Exploits (96.3) & \\
+ & Reconnaissance & 1.6 & 0.3--6.6 & Exploits & 53.2 & Shellcode (38.8) & \\
+VeReMi & ConstOffset & 35.8 & 32.7--37.7 & Normal & 56.5 & Normal (56.2) & \checkmark\\
+ & ConstPos & 2.1 & 1.6--2.7 & EventualStop & 85.5 & EventualStop (84.9) & \checkmark\\
+ & EventualStop & 3.7 & 3.0--4.2 & ConstPos & 75.7 & ConstPos (77.9) & \checkmark\\
+ & RandOffset & 4.9 & 1.4--13.7 & RandPos & 72.5 & ConstOffset (36.7) & \\
+ & RandPos & 0.2 & 0.1--0.4 & RandOffset & 92.6 & RandOffset (92.6) & \checkmark\\
+\bottomrule
+\end{tabular}
