@@ -1,0 +1,4 @@
+feature_set,hidden_family,arm_name,zdr_strict,zdr_lenient,auroc,rk_fur,fur_attacks,macro_f1_open,macro_f1_closed,fpr_normal_test,tau
+A,Web Attack,masv_smote,0.056,0.0936,0.1897,0.0839,0.0523,0.6414,0.6502,0.0101,0.0377
+A,Web Attack,none,0.9385,0.9385,0.9911,0.4497,0.2144,0.7138,0.8533,0.0102,0.0003
+A,Web Attack,smote,0.0394,0.8716,0.4055,0.2416,0.067,0.7055,0.7097,0.01,0.0235

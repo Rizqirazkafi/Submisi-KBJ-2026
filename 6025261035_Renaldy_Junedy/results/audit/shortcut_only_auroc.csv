@@ -1,0 +1,7 @@
+family,n_family,auroc_all_shortcuts,auroc_Destination Port,auroc_Init_Win_bytes_forward,auroc_Init_Win_bytes_backward
+DoS/DDoS,189885,0.9992,0.9483,0.961,0.8982
+PortScan,79398,0.9966,0.9748,0.9575,0.9764
+Brute Force,6916,0.9999,0.9974,0.9685,0.9604
+Web Attack,1090,0.9983,0.9483,0.9505,0.9936
+Bot,976,0.9999,0.9945,0.6396,0.9744
+Infiltration,18,1.0,1.0,0.9819,0.9609

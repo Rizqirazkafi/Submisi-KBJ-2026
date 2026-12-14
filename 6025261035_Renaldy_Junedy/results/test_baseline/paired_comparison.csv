@@ -1,0 +1,6 @@
+compare,metric,n_pairs,mean_diff,ci_low,ci_high,better_in,wilcoxon_p,direction
+masv_smote - smote,zdr_strict,1,0.0165,0.0165,0.0165,1,,higher is better
+masv_smote - smote,auroc,1,-0.2158,-0.2158,-0.2158,0,,higher is better
+masv_smote - smote,rk_fur,1,-0.1577,-0.1577,-0.1577,1,,lower is better
+masv_smote - smote,fur_attacks,1,-0.0146,-0.0146,-0.0146,1,,lower is better
+masv_smote - smote,macro_f1_open,1,-0.0642,-0.0642,-0.0642,0,,higher is better

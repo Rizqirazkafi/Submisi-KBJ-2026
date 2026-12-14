@@ -1,0 +1,58 @@
+{
+  "data": "D:\\Renaldy Junedy\\Kuliah\\ITS\\Semester 1\\Paper\\Vanets\\Research\\Data\\UNSW\\UNSW_NB15_training-set.csv",
+  "label_col": "Label",
+  "out": "p8_unsw_fresh",
+  "seeds": [
+    45,
+    46,
+    47,
+    48,
+    49,
+    50,
+    51,
+    52,
+    53,
+    54
+  ],
+  "dataset": "unsw",
+  "min_class_rows": 20,
+  "rare_family": null,
+  "rare_frac": 0.02,
+  "families": [
+    "Analysis",
+    "Backdoor",
+    "Shellcode",
+    "Worms"
+  ],
+  "arms": [
+    "energy",
+    "mahalogit",
+    "knn",
+    "a"
+  ],
+  "feature_sets": [
+    "B"
+  ],
+  "fprs": [
+    0.01,
+    0.005,
+    0.05
+  ],
+  "masv_mode": "standard",
+  "pu_mix": "plain",
+  "pu_exclude_normal": false,
+  "score": "maxknown",
+  "target": 10000,
+  "k": 5,
+  "top_pct": 0.2,
+  "n_pseudo": 10000,
+  "lam_lo": 0.3,
+  "lam_hi": 0.7,
+  "pool_cap": 50000,
+  "shap_sample": 20000,
+  "gate_fit_cap": 100000,
+  "knn_ref": 30000,
+  "knn_k": 5,
+  "boot": 1000,
+  "sd_p": 0.5
+}

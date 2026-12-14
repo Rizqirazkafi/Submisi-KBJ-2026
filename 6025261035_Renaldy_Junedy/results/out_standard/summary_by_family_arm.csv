@@ -1,0 +1,21 @@
+feature_set,hidden_family,arm_name,zdr_strict,zdr_lenient,auroc,rk_fur,macro_f1_open,macro_f1_closed,fpr_normal_test
+A,Bot,masv_smote,0.0089,0.0089,0.6202,0.2139,0.8795,0.9564,0.0099
+A,Bot,openset_masv_smote,0.2466,0.2466,0.792,0.1677,0.914,0.9743,0.0101
+A,Brute Force,masv_smote,0.1966,0.2007,0.6705,0.2096,0.7128,0.7531,0.0101
+A,Brute Force,openset_masv_smote,0.4039,0.4041,0.9586,0.1595,0.8868,0.8726,0.01
+A,DoS/DDoS,masv_smote,0.2944,0.2945,0.7366,0.3584,0.7684,0.9004,0.0102
+A,DoS/DDoS,openset_masv_smote,0.078,0.0966,0.63,0.1771,0.8392,0.8434,0.0101
+A,PortScan,masv_smote,0.0254,0.0274,0.6777,0.3317,0.7165,0.766,0.01
+A,PortScan,openset_masv_smote,0.0135,0.0161,0.7778,0.1803,0.6287,0.6066,0.0101
+A,Web Attack,masv_smote,0.0942,0.1217,0.5194,0.1823,0.6106,0.6269,0.0101
+A,Web Attack,openset_masv_smote,0.4682,0.485,0.772,0.2349,0.6752,0.6817,0.0103
+B,Bot,masv_smote,0.0212,0.0212,0.7394,0.1225,0.8667,0.9382,0.0101
+B,Bot,openset_masv_smote,0.0161,0.0174,0.7753,0.1275,0.9055,0.9299,0.0101
+B,Brute Force,masv_smote,0.2477,0.3578,0.6741,0.1493,0.7086,0.7257,0.0102
+B,Brute Force,openset_masv_smote,0.2201,0.2203,0.8066,0.1493,0.8158,0.795,0.0102
+B,DoS/DDoS,masv_smote,0.1195,0.1207,0.7628,0.2997,0.7928,0.8595,0.0101
+B,DoS/DDoS,openset_masv_smote,0.1317,0.1754,0.6311,0.1611,0.77,0.8008,0.01
+B,PortScan,masv_smote,0.0025,0.0029,0.8329,0.2843,0.7742,0.7798,0.0099
+B,PortScan,openset_masv_smote,0.0025,0.0029,0.6465,0.3451,0.7885,0.8051,0.0097
+B,Web Attack,masv_smote,0.5927,0.596,0.7916,0.3725,0.8221,0.8333,0.0099
+B,Web Attack,openset_masv_smote,0.5728,0.6199,0.7226,0.3311,0.8262,0.8366,0.01

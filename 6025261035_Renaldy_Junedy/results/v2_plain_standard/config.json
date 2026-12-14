@@ -1,0 +1,44 @@
+{
+  "data": "../results/cicids2017_cleaned_numericable.csv",
+  "label_col": "Label",
+  "out": "v2_plain_standard",
+  "seeds": [
+    42,
+    43,
+    44
+  ],
+  "families": [
+    "DoS/DDoS",
+    "PortScan",
+    "Brute Force",
+    "Web Attack",
+    "Bot"
+  ],
+  "arms": [
+    "a",
+    "b",
+    "c",
+    "d"
+  ],
+  "feature_sets": [
+    "A",
+    "B"
+  ],
+  "setb_drop": [
+    "Destination Port"
+  ],
+  "masv_mode": "standard",
+  "target": 10000,
+  "k": 5,
+  "top_pct": 0.2,
+  "n_pseudo": 10000,
+  "lam_lo": 0.3,
+  "lam_hi": 0.7,
+  "pool_cap": 50000,
+  "pu_mix": "plain",
+  "pu_exclude_normal": false,
+  "score": "maxknown",
+  "fpr": 0.01,
+  "shap_sample": 20000,
+  "boot": 1000
+}
