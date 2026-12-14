@@ -9,12 +9,34 @@ Code, configuration and per-run results for the paper by **Renaldy Junedy**
 
 ---
 
-## In one sentence
+## Abstract
 
-When an attack family is hidden from training, an intrusion detector usually still calls it *malicious*,
-but it rarely recognises it as *unknown*: most of that traffic is labelled as an attack class the model
-already knows. A binary "detected" rate alone therefore overstates the evidence that a detector
-recognises new attacks.
+Intrusion detection systems (IDS) are often credited with detecting zero
+day attacks because an attack family hidden during training is still labelled
+malicious at test time. Such a binary result does not show whether the
+detector recognises the traffic as new, which is what an open-set detector
+should do. This study audits the distinction with a family-level protocol:
+each of 19 attack families in CICIDS-2017, CSE-CIC-IDS2018, UNSW-NB15
+and the vehicular VeReMi dataset is held out in turn, suspected shortcut
+features are removed in two steps, seven unknown-scores are compared at a
+1% false-alarm rate set on validation normal traffic, and every claim is tested
+across families rather than across random seeds. Three findings hold over 10
+seeds, three feature sets and de-duplicated data. First, a binary detection
+rate overstates the recognition of unseen families as unknown about fourfold:
+with the Energy score, 61.7% of hidden-family traffic is called malicious but
+only 14.4% is flagged as unknown (a gap of 47.4 percentage points), and
+18 of 19 families are flagged less than half of the time. Second, hidden
+attacks are mostly labelled as the most similar known class; the nearest
+known class predicts the main destination in 12 of 19 families against about
+3 expected by chance. Third, dependence on shortcut features differs sharply
+between datasets and is almost entirely a VeReMi effect once duplicate rows
+are removed. No alternative score is significantly better than Energy across
+families, and a pre-specified test on 19 further units did not confirm the
+best-looking alternative. These results hold for one classifier family and one
+main operating point. The protocol, WHERE (Where Hidden attacks End
+up: a REporting protocol), is released with code as a reporting standard for
+unseen-attack claims.
+
 
 ## The WHERE protocol
 
