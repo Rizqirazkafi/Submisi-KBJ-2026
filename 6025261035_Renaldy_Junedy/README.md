@@ -50,7 +50,7 @@ unseen-attack claims.
 
 All claims are tested across attack families (19 units), not across seeds.
 
-![WHERE protocol](figures/fig_protocol.png)
+![WHERE protocol](paper/fig_protocol.png)
 
 ## Setup at a glance
 
@@ -186,14 +186,13 @@ Detected = 1 − `to_Normal`; Flagged unknown = `to_Unknown`; Gap = Detected −
 }
 ```
 
-## LICENSE
+## License
 
-  1. Source code (everything in src/ and results/): MIT License
-  2. Paper (everything in paper/: article.tex, article.bib, article.docx,
-     article.pdf and the figures): Creative Commons Attribution-NonCommercial-
-     NoDerivatives 4.0 International (CC BY-NC-ND 4.0)
+- Source code (`src/`, `results/`): MIT License
+- Paper (`paper/`): CC BY-NC-ND 4.0
+- Datasets are not included and keep the licenses of their original providers (see `datasets.md`).
 
-     [Uploading LICENSE…]()
+The full text is in the [`LICENSE`](LICENSE) file.
 
 
 ## Acknowledgements
