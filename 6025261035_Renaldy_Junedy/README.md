@@ -186,6 +186,15 @@ Detected = 1 − `to_Normal`; Flagged unknown = `to_Unknown`; Gap = Detected −
 }
 ```
 
+## LICENSE
+
+  1. Source code (everything in src/ and results/): MIT License
+  2. Paper (everything in paper/: article.tex, article.bib, article.docx,
+     article.pdf and the figures): Creative Commons Attribution-NonCommercial-
+     NoDerivatives 4.0 International (CC BY-NC-ND 4.0)
+
+     [Uploading LICENSE…]()
+
 
 ## Acknowledgements
 
