@@ -36,7 +36,7 @@ LAMBDAS_10 = [
 DATASETS = [
     {
         "name": "usc_sipi_5",
-        "image_dir": ROOT_DIR / "MAF_PPVO",
+        "image_dir": ROOT_DIR / "data" / "standard5",
         "images": ["Airplane.bmp", "Baboon.bmp", "Barbara.bmp", "Boat.bmp", "Peppers.bmp"],
         "color_mode": "grayscale_8bit_bmp",
         "h1_dir": ROOT_DIR / "results" / "proposed",

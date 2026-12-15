@@ -43,7 +43,7 @@ def main():
     
     for payload in TEST_PAYLOADS:
         for img_idx, img_name in enumerate(IMAGES):
-            img_path = ROOT_DIR / "MAF_PPVO" / img_name
+            img_path = ROOT_DIR / "data" / "standard5" / img_name
             I = imread_double(img_path)
             for seed in SEEDS:
                 msg = generate_msg(payload, seed, img_idx)

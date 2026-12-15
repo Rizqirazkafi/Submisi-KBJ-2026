@@ -1,6 +1,7 @@
 # Reproduction Guide (`src/`)
 
-This directory contains the self-contained Python implementation of the MAF-PPVO baseline, fusion-weight rules (`Rule A`, `Rule B`, `Rule C`), inter-layer `(n, t)` search strategies (`V0`, `H1a`, `H1b`, pilot `H1c`), in-band border-pixel side-information auditing, and dataset/analysis scripts.
+This directory contains an **independent Python/Numba reimplementation** inspired by the MAF-PPVO methodology of Mao et al. (2027), together with our fusion-weight rules (`Rule A`, `Rule B`, `Rule C`), inter-layer `(n, t)` search strategies (`V0`, `H1a`, `H1b`, pilot `H1c`), in-band border-pixel side-information auditing, and dataset/analysis scripts. Original author MATLAB scripts are not included in this repository; for the original MATLAB implementation, please refer to the upstream repository at:
+https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding
 
 ## 1. Environment Setup
 

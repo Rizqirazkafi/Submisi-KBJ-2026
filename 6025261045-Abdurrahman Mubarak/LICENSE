@@ -5,8 +5,11 @@ This repository contains two categories of artifacts governed by separate licens
 1. **Software Source Code (`src/` and figure generation scripts in `paper/latex/figures/*.py`)**: Licensed under the **MIT License** (see Part A below).
 2. **Research Manuscript, Figures, Documentation, and Experimental Results (`paper/`, `results/`, `README.md`, `datasets.md`)**: Licensed under the **Creative Commons Attribution 4.0 International License (CC BY 4.0)** (see Part B below).
 
-**Third-Party Attribution:**
-The baseline MAF-PPVO algorithmic structure, reference MATLAB files in `src/MAF_PPVO/`, and the five standard benchmark grayscale BMP images (`Airplane.bmp`, `Baboon.bmp`, `Barbara.bmp`, `Boat.bmp`, `Peppers.bmp`) originate from the public reference implementation accompanying N. Mao, W. Liang, Z. Fu, Y. Yang, and Z. Yan, "PPVO based on multi-attribute fusion context selection for reversible data hiding," *Expert Systems with Applications*, vol. 334, p. 134584, 2027, doi: 10.1016/j.eswa.2026.134584. Their inclusion here is solely for reproducible academic benchmarking.
+**Implementation Scope & Third-Party Attribution:**
+This repository is an independent reimplementation in Python/Numba inspired by the MAF-PPVO methodology of N. Mao, W. Liang, Z. Fu, Y. Yang, and Z. Yan, "PPVO based on multi-attribute fusion context selection for reversible data hiding," *Expert Systems with Applications*, vol. 334, p. 134584, 2027, doi: 10.1016/j.eswa.2026.134584. Original MATLAB scripts by the authors are not redistributed here; readers needing the original MATLAB implementation should visit the official author repository on GitHub:
+https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding
+
+The five standard benchmark grayscale BMP images in `src/data/standard5/` (`Airplane.bmp`, `Baboon.bmp`, `Barbara.bmp`, `Boat.bmp`, `Peppers.bmp`) originate from the public reference archive accompanying Mao et al. (2027) and are included solely for reproducible academic benchmarking.
 
 ---
 

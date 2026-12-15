@@ -20,7 +20,7 @@ from run_experiments import load_matlab_test_multi_msgs
 
 def main():
     golden_dir = ROOT_DIR / "tests" / "golden"
-    code_dir = ROOT_DIR / "MAF_PPVO"
+    code_dir = ROOT_DIR / "data" / "standard5"
     
     stego_mat_path = golden_dir / "golden_full_stego.mat"
     pvo_perf_path = code_dir / "PVOperformance.mat"

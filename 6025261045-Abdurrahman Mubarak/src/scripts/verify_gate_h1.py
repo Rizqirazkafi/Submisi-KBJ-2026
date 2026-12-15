@@ -28,7 +28,7 @@ from run_experiments import load_matlab_test_multi_msgs
 
 GOLDEN_STEGO_MAT = ROOT_DIR / "tests" / "golden" / "golden_full_stego.mat"
 GOLDEN_MSGS_MAT = ROOT_DIR / "tests" / "golden" / "golden_rng_msgs.mat"
-IMAGES_DIR = ROOT_DIR / "MAF_PPVO"
+IMAGES_DIR = ROOT_DIR / "data" / "standard5"
 
 golden = sio.loadmat(str(GOLDEN_STEGO_MAT))
 rng_msgs = sio.loadmat(str(GOLDEN_MSGS_MAT))

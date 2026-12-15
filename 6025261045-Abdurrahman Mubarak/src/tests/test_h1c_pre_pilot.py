@@ -30,7 +30,7 @@ from run_proposed_h1 import (
 )
 
 GOLDEN_DIR = ROOT_DIR / "tests" / "golden"
-IMAGES_DIR = ROOT_DIR / "MAF_PPVO"
+IMAGES_DIR = ROOT_DIR / "data" / "standard5"
 RESULTS_DIR = ROOT_DIR / "results" / "proposed"
 
 

@@ -139,8 +139,13 @@ def test_level3_reference_numbers_readme_patch(
 
 
 def test_level3_pvo_performance_mat_reference() -> None:
-    """Level 3: Verify exact match against `MAF_PPVO/PVOperformance.mat` (Barbara.bmp, 10,000 bits)."""
-    pvo_rec = scipy.io.loadmat(DEFAULT_CODE_DIR / "PVOperformance.mat")["results"][0, 0].reshape(-1)
+    """Level 3: Verify exact match against recorded MATLAB R2025b reference (Barbara.bmp, 10,000 bits)."""
+    # Recorded baseline reference values for Barbara.bmp (10,000 bits, MATLAB rng(0)):
+    ref_cap = 9996
+    ref_ssim = 0.9995010364628041
+    ref_psnr = 61.92801495445916
+    ref_n_star = 32
+
     rng_data = scipy.io.loadmat(GOLDEN_DIR / "golden_rng_msgs.mat")
     msg_single = [m.reshape(-1) for m in rng_data["msgs_single_10k"][0]]
 
@@ -149,10 +154,10 @@ def test_level3_pvo_performance_mat_reference() -> None:
     X, bits = extract_data(stego, side)
     sent = np.concatenate([lyr.bits for lyr in side.layer])
 
-    assert int(perf[0, 0]) == int(pvo_rec[2]) == 9996
-    assert np.isclose(perf[1, 0], pvo_rec[3], rtol=1e-14, atol=1e-14)
-    assert np.isclose(perf[2, 0], pvo_rec[4], rtol=1e-14, atol=1e-14)
-    assert int(perf[3, 0]) == int(pvo_rec[5]) == 32
+    assert int(perf[0, 0]) == ref_cap == 9996
+    assert np.isclose(perf[1, 0], ref_ssim, rtol=1e-14, atol=1e-14)
+    assert np.isclose(perf[2, 0], ref_psnr, rtol=1e-14, atol=1e-14)
+    assert int(perf[3, 0]) == ref_n_star == 32
     assert np.array_equal(X, I_barb)
     assert np.array_equal(bits, sent)
 

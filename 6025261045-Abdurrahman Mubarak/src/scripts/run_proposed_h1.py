@@ -286,7 +286,7 @@ def main():
 
     out_dir = Path(args.out)
     out_dir.mkdir(parents=True, exist_ok=True)
-    images_dir = ROOT_DIR / "MAF_PPVO"
+    images_dir = ROOT_DIR / "data" / "standard5"
     golden_dir = ROOT_DIR / "tests" / "golden"
 
     golden_msgs = load_golden_messages(golden_dir)

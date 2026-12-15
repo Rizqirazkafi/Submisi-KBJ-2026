@@ -16,6 +16,14 @@ Reversible data hiding, pixel value ordering, multi-attribute fusion, context we
 
 ---
 
+## Implementation Scope & Reference Repository
+
+This repository is an **independent reimplementation in Python/Numba** inspired by the MAF-PPVO methodology of Mao et al. (*Expert Systems with Applications*, vol. 334, p. 134584, 2027). The original authors' MATLAB source code is not included or redistributed in this repository; readers who require the original MATLAB scripts should refer directly to the authors' GitHub repository:
+
+- **Original MATLAB Reference Code (mnx-ss):** https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding
+
+---
+
 ## Repository Structure
 
 ```text
@@ -41,11 +49,10 @@ Reversible data hiding, pixel value ordering, multi-attribute fusion, context we
 │   ├── figures/                   # Rendered 250-DPI PNG previews of all 8 manuscript figures
 │   └── logs/                      # Raw execution, benchmark timing, and pytest logs
 └── src/
-    ├── maf_ppvo/              # Core reversible Python implementation (exact match on golden MATLAB cases)
+    ├── maf_ppvo/              # Independent Python/Numba reimplementation of MAF-PPVO & extensions
     ├── scripts/               # Experiment runners, statistical aggregators, and audit scripts
-    ├── tests/                 # Unit, reversibility, and MATLAB golden-reference tests
-    ├── MAF_PPVO/              # Baseline reference MATLAB implementation & Standard-5 BMP images
-    ├── data/                  # Confirm-3 & Kodak-24 datasets with SOURCES.md provenance manifests
+    ├── tests/                 # Unit, reversibility, and numerical regression tests
+    ├── data/                  # Standard-5 BMPs, Confirm-3 (USC-SIPI), & Kodak-24 datasets + manifests
     ├── reproduce.md           # Step-by-step setup and reproduction commands
     ├── run_experiments.py     # Main experiment runner entry point
     ├── pyproject.toml         # Package metadata
@@ -80,7 +87,7 @@ python paper/latex/figures/reproduce_figures.py
 
 - **Source Code** (`src/` and `paper/latex/figures/*.py`): **MIT License**.
 - **Paper, Figures, Results & Documentation** (`paper/`, `results/`, `README.md`, `datasets.md`): **Creative Commons Attribution 4.0 International (CC BY 4.0)**.
-- **Third-Party Reference Code & Standard-5 BMPs** (`src/MAF_PPVO/`): Originated from Mao et al. (*Expert Systems with Applications*, vol. 334, p. 134584, 2027) and retained solely for academic reproducibility.
+- **Standard-5 Benchmark Images (`src/data/standard5/`) & Upstream Reference**: The five standard grayscale BMPs originate from Mao et al. (2027) and are included solely for reproducible academic benchmarking. For the authors' original MATLAB implementation, see [mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding](https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding).
 
 See [`LICENSE`](LICENSE) for the complete license texts.
 

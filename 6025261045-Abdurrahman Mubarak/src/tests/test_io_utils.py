@@ -13,7 +13,7 @@ from maf_ppvo.io_utils import (
 )
 
 GOLDEN_DIR = Path(__file__).resolve().parent / "golden"
-CODE_DIR = Path(__file__).resolve().parent.parent / "MAF_PPVO"
+CODE_DIR = Path(__file__).resolve().parent.parent / "data" / "standard5"
 
 
 def test_matlab_round():

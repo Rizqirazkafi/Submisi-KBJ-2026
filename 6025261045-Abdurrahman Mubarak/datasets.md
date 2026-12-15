@@ -2,7 +2,7 @@
 
 This repository evaluates **32 8-bit grayscale test images** across three disjoint subsets, partitioned prior to running the main 3x3 factorial experiments:
 
-1. **Standard-5 (`src/MAF_PPVO/`)** — 5 standard `512 x 512` 8-bit grayscale BMP images (`262,144` pixels each).
+1. **Standard-5 (`src/data/standard5/`)** — 5 standard `512 x 512` 8-bit grayscale BMP images (`262,144` pixels each).
 2. **Confirm-3 (`src/data/confirm/`)** — 3 confirmatory `512 x 512` 8-bit grayscale images from the USC-SIPI Image Database, converted from TIFF to lossless 8-bit BMP.
 3. **Kodak-24 (`src/data/kodak/`)** — 24 images from the Kodak Lossless True Color Image Suite (`768 x 512` landscape or `512 x 768` portrait, `393,216` pixels each), converted on-load to 8-bit grayscale.
 
@@ -10,9 +10,9 @@ Together, **Confirm-3 + Kodak-24** form the **External-27** held-out subset used
 
 ---
 
-## 1. Standard-5 (`src/MAF_PPVO/`)
+## 1. Standard-5 (`src/data/standard5/`)
 
-- **Source:** Bundled workspace copies in the public reference package of N. Mao et al., *"PPVO based on multi-attribute fusion context selection for reversible data hiding,"* *Expert Systems with Applications*, vol. 334, p. 134584, 2027 (upstream USC-SIPI / standard grayscale conversions, e.g., `Airplane`, `Baboon`, `Peppers`, `Boat`, `Barbara`, are not separately documented in the reference repository).
+- **Source:** Standard grayscale test images obtained from the public reference repository of N. Mao et al., *"PPVO based on multi-attribute fusion context selection for reversible data hiding,"* *Expert Systems with Applications*, vol. 334, p. 134584, 2027 ([GitHub: mnx-ss](https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding); upstream USC-SIPI / standard grayscale conversions, e.g., `Airplane`, `Baboon`, `Peppers`, `Boat`, `Barbara`, are not separately documented in the reference repository).
 - **Format:** `512 x 512` 8-bit grayscale (`mode=L`, `263,222` bytes per BMP).
 - **Omitted images from baseline literature:** *Elaine* is no longer distributed by USC-SIPI (withdrawn from the online Miscellaneous volume), and *Lake* was not included in the workspace reference copy.
 

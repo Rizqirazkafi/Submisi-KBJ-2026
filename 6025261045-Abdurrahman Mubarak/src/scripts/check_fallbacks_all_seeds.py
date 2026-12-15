@@ -67,7 +67,7 @@ def main():
             tracking_select.current_payload = p
             for img_name in IMAGES:
                 tracking_select.current_image = img_name
-                I = imread_double(ROOT_DIR / "MAF_PPVO" / img_name)
+                I = imread_double(ROOT_DIR / "data" / "standard5" / img_name)
                 for s in SEEDS:
                     tracking_select.current_seed = s
                     tracking_select.current_layer = 1

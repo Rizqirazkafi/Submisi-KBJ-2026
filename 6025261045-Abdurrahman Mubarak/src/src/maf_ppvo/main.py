@@ -18,7 +18,7 @@ from maf_ppvo.extract import extract_data
 from maf_ppvo.io_utils import imread_double
 
 
-DEFAULT_CODE_DIR = Path(__file__).resolve().parent.parent.parent / "MAF_PPVO"
+DEFAULT_CODE_DIR = Path(__file__).resolve().parent.parent.parent / "data" / "standard5"
 DEFAULT_IMAGES = (
     "Airplane.bmp",
     "Baboon.bmp",

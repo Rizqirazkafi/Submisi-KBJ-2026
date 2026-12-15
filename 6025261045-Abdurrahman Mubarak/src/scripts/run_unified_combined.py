@@ -119,7 +119,7 @@ def load_dataset_images() -> List[Tuple[str, Path, str]]:
     """Return all 32 images as (dataset, path, name) preserving canonical order."""
     items: List[Tuple[str, Path, str]] = []
     for name in DEFAULT_IMAGES:
-        items.append(("usc_sipi_5", ROOT_DIR / "MAF_PPVO" / name, name))
+        items.append(("usc_sipi_5", ROOT_DIR / "data" / "standard5" / name, name))
     for name in CONFIRM_IMAGES:
         items.append(("usc_sipi_confirm_3", ROOT_DIR / "data" / "confirm" / name, name))
     kodak_dir = ROOT_DIR / "data" / "kodak"
