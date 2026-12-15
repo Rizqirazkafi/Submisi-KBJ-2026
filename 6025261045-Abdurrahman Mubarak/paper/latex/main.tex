@@ -1,0 +1,871 @@
+\documentclass[journal]{IEEEtran}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{xcolor}
+\usepackage{microtype}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+\setlength{\emergencystretch}{1.5em}
+\setlength{\textfloatsep}{7pt plus 1.5pt minus 2pt}
+\setlength{\dbltextfloatsep}{7pt plus 1.5pt minus 2pt}
+\setlength{\floatsep}{6pt plus 1.5pt minus 2pt}
+\setlength{\intextsep}{6pt plus 1.5pt minus 2pt}
+
+\newcolumntype{Y}{>{\centering\arraybackslash}X}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\makeatletter
+\newcounter{algorithm}
+\renewcommand{\thealgorithm}{\arabic{algorithm}}
+\newcommand{\fps@algorithm}{tbp}
+\newcommand{\ftype@algorithm}{4}
+\newcommand{\ext@algorithm}{loa}
+\newcommand{\fnum@algorithm}{\textbf{Algorithm~\thealgorithm}}
+\newenvironment{algorithm}[1][tbp]{\@float{algorithm}[#1]}{\end@float}
+\makeatother
+
+\title{How Much Adaptivity Does MAF-PPVO Need? Analysis of Multi-Attribute Fusion Weights and Inter-Layer Parameters with Side-Information Auditing}
+
+\author{
+    Abdurrahman~Mubarak%
+    \thanks{A.~Mubarak is with the Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia (e-mail: 6025261045@student.its.ac.id).}%
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Reversible data hiding (RDH) embeds a secret message into an image while allowing bit-identical recovery of the original cover image and message. MAF-PPVO, a recent pixel-value-ordering scheme, selects prediction contexts by ranking neighboring pixels with three fusion weights (coefficients that balance feature similarity, prediction closeness, and texture complexity) and searches its context parameters only once, in the first of four embedding layers. This paper examines how much headroom these two fixed choices leave on 32 grayscale images at 10,000 and 20,000 bits, comparing a single fixed weight vector (Rule~B) and per-image selection from ten candidates (Rule~C) alongside per-layer re-selection of the context parameters via full and local-window search, with border-pixel in-band penalty measurements from five standard benchmark images. Every capacity-feasible run recovers the image and message without error. Across Seeds~1--4, fixed Rule~B yields $+0.0337\text{ dB}$ gross across $252/256$ valid runs (failing \textit{Baboon} at 20,000 bits) at $0$ extra bits and $1\times$ encoder time, while per-image Rule~C adds a matched $+0.0347\text{ dB}$ ($256/256$ valid; $+0.0699\text{ dB}$ gross vs. baseline, estimated $+0.0603\text{ dB}$ net after $+4$-bit in-band metadata cost) at roughly $11\times$ nominal encoder time ($44.77\text{ s}$ at $10\text{k}$; $106.22\text{ s}$ at $20\text{k}$) and shares $1\times$ decoding cost with single-pass variants. Per-layer parameter search adds $+0.0145$ to $+0.0185\text{ dB}$ gross, which drops to $-0.0042$ to $-0.0002\text{ dB}$ net after $+18$-bit in-band cost, while local-window pruning cuts search time by up to $24.7\%$ relative to full search ($\approx 2.97\times$ baseline search time).
+Roughly half of the combined-matrix weight-tuning gain ($49.2\%$ matched across all $32$ images, though only $27.5\%$ on Kodak-24 and accompanied by \textit{Baboon} $20,000$-bit capacity failure) is obtained by one fixed weight vector at no extra cost; per-image selection adds a further $0.03$ to $0.04\text{ dB}$ on the evaluated image at about eleven times the nominal encoder time, and per-layer parameter search loses its small gain to metadata overhead under the current proxy.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Reversible data hiding, pixel value ordering, multi-attribute fusion, context weight adaptation, inter-layer parameter optimization, side-information auditing.
+\end{IEEEkeywords}
+
+\vspace{4pt}
+\noindent{\setlength{\fboxsep}{5pt}\fbox{\parbox{\dimexpr\columnwidth-2\fboxsep-2\fboxrule\relax}{\footnotesize
+\textbf{Research Highlights}
+\begin{itemize}\setlength{\itemsep}{1.5pt}\setlength{\leftmargin}{10pt}
+    \item Implements pre-loop fixed (\texttt{Rule~B}) and per-image (\texttt{Rule~C}) context-weight selection for Multi-Attribute Fusion Pixel-based Pixel Value Ordering (MAF-PPVO) on a strictly reversible causal baseline matching MATLAB R2025b pixel-for-pixel on golden test cases.
+    \item Evaluates full and anchored local-window per-layer search for $(n_l^*, t_l^*)$, reducing search time by up to $24.7\%$ relative to full search ($\approx 2.97\times$ baseline search time) with near-zero net PSNR gain after $+18$-bit in-band overhead.
+    \item Audits extra metadata bit distortion directly in border pixels on five standard benchmark images \cite{mao2022ppvo} and applies those measurements across all $32$ test images.
+    \item Across Seeds~1--4, fixed \texttt{Rule~B} reaches $+0.0337\text{ dB}$ ($252/256$ valid; $0\text{b}$, $1\times$ encoder), while per-image \texttt{Rule~C} adds $+0.0347\text{ dB}$ ($+0.0699\text{ dB}$ gross and estimated $+0.0603\text{ dB}$ net vs. baseline; $256/256$ valid) at $\approx 11\times$ nominal encoder runtime, with all capacity-feasible runs recovered without error.
+\end{itemize}}}}
+\vspace{4pt}
+
+% ==============================================================================
+\section{Introduction}
+\label{sec:intro}
+% ==============================================================================
+
+Reversible data hiding embeds a secret message into a digital image so that both the original cover image and the payload can be recovered bit-for-bit after extraction \cite{zhang2024survey,kaur2021comprehensive}. Medical imaging, legal forensics, military remote sensing, and industrial inspection require exact restoration because even minor permanent pixel changes can alter diagnosis or evidence \cite{abdelnabi2021adjacent,kong2022tii,kong2026industrial}. In uncompressed spatial images, the goal is to maximize stego image quality, measured by peak signal-to-noise ratio (PSNR) and structural similarity index (SSIM), at a target payload without losing reversibility \cite{zhang2024survey}.
+
+Among spatial-domain schemes, Pixel Value Ordering (PVO) and its single-pixel extension (PPVO) maintain high visual quality at 10,000 to 20,000 bits because pixel shifts never exceed $\pm 1$ \cite{kaur2021comprehensive,zhang2024survey}. Recent work pairs pixel value ordering with two-dimensional prediction-error histogram mapping and adaptive multiple histograms \cite{he2021tifs,li2021spic,yu2022sigpro}, multi-predictor fusion \cite{fan2021jvci,chang2021jvci}, and global pixel sorting across non-local neighborhoods \cite{wu2024tcsvt,fan2024global,fan2025nonlocal}. MAF-PPVO \cite{mao2022ppvo} combines a four-layer spatial partition, gradient-adaptive predictor fusion, three-attribute context ranking, and adaptive two-dimensional histogram mapping in one pipeline.
+
+In its standard form, MAF-PPVO \cite{mao2022ppvo} leaves two design choices fixed. First, it holds the three-attribute context-fusion weight vector constant at $\lambda = (0.40, 0.40, 0.20)$ for every image and payload, even though smooth regions and coarse textures react differently to feature similarity, prediction closeness, and local complexity \cite{liu2023mdc,tang2022scn,mao2025pvsd}. Second, it searches the context size and extreme-pixel count $(n^*, t^*)$ only in Layer~1 and copies that pair to Layers~2 through~4, although earlier layers alter pixels by $\pm 1$ and shift later error distributions \cite{wu2025sigpro,kong2025multipass}. Rate-accounting work also points out that evaluating adaptive schemes requires measuring the real distortion caused by storing extra metadata inside the stego image \cite{kim2026accounting}.
+
+This study builds a reproducible, strictly reversible causal MAF-PPVO baseline and tests both adaptive choices across 32 benchmark images (five standard test images from \cite{mao2022ppvo}, three USC-SIPI images, and 24 Kodak images) under paired comparisons and direct in-band side-information auditing.
+
+\noindent\textbf{Contributions:} This work makes three empirical contributions:
+\begin{enumerate}
+    \item A pre-loop context-weight selection stage is added to MAF-PPVO to test a revised fixed weight vector (0 extra bits) against per-image weight tuning over 10 candidates ($+4$ bits), measure how close tuning comes to the discrete oracle ceiling on 10,000 bits (Seeds~1--2), and check cross-image and cross-payload transfer.
+    \item Per-layer re-selection of $(n^*, t^*)$ is evaluated across Layers~2 through~4 using both full grid search and an anchored local-window search, cutting parameter-search time by up to $24.7\%$ compared with full search.
+    \item Border-pixel in-band distortion is measured directly on five standard images ($+4/+18/+22$ extra bits) under prefix-matched payloads to estimate net gains across 32 images, evaluate compact relative-index coding ($+12$ bits), and specify a strictly reversible causal baseline aligned with the public reference code.
+\end{enumerate}
+
+Section~\ref{sec:related} reviews related work, Section~\ref{sec:proposed_method} describes the reproducible MAF-PPVO baseline, both adaptive extensions, and side-information accounting, Section~\ref{sec:exp_results_discussion} reports the setup, results, and limitations, and Section~\ref{sec:conclusions} concludes.
+
+% ==============================================================================
+\section{Related Work}
+\label{sec:related}
+% ==============================================================================
+
+\subsection{Pixel Value Ordering, Two-Dimensional Mapping, and Multiple Histograms}
+Recent surveys on uncompressed-image reversible data hiding \cite{zhang2024survey} and pixel value ordering \cite{kaur2021comprehensive} show how local intensity ordering limits pixel modifications to $\pm 1$. To raise capacity and cut distortion past one-dimensional histogram shifting, many designs pair prediction errors in two dimensions and split histograms by local texture. He et al. proposed content-dependent error-pair modification over flexible layouts \cite{he2021tmm}, dual pairwise expansion via residual recollection \cite{he2021tip}, and multiple histogram modification guided by pixel distance and adaptive 2D mappings \cite{he2021tifs}. Li et al. \cite{li2021spic} grouped pixels by local complexity under a capacity-distortion model, Kumar et al. \cite{kumar2021lmpvo} combined local-moment grouping with pairwise expansion, and Yu et al. \cite{yu2022sigpro} divided 2D error histograms by extreme neighbor differences. Other hybrids add two-pass error pairing \cite{rai2022mtap}, variance-guided switching between ordering and expansion \cite{kumar2023mtap}, and bit-plane segmentation for rough regions \cite{zhang2023jisa}.
+
+\subsection{Multi-Predictors, Local Complexity, and Global Sorting}
+Two-dimensional histogram mapping depends directly on pixel prediction accuracy and smooth context selection. Fan et al. paired pixel value ordering with a bias-added rhombus predictor \cite{fan2021sigpro} and framed pixel ordering as multi-predictor fusion \cite{fan2021jvci}. Chang et al. \cite{chang2021jvci} merged rhombus and pixel-based ordering across multiple histograms, Yang and Huang \cite{yang2022cnn} built a four-part partition with an eight-neighbor neural predictor, and Chen and Fang \cite{chen2026peo} used four-stage self-similarity prediction-error ordering. To improve complexity measures, threshold search, and block shapes, Xiang and Ruan \cite{xiang2022tcsvt} used a full-enclosing context, Tang et al. \cite{tang2022scn} applied weighted average complexity to reduce invalid shifts, Shi et al. \cite{shi2025adaptive} combined adaptive median and prediction-error ordering with heuristic noise-threshold selection and 2D mapping in non-overlapping blocks, and flexible patch moving \cite{fan2023fpm,yao2025tcsvt} plus checkerboard block selection \cite{zhang2025array} moved past fixed block grids. Global sorting goes a step further by placing pixels into a single sequence ordered by predicted value and complexity, enabling globally sorted ordering \cite{wu2024tcsvt}, dynamic-sequence global ordering \cite{fan2024global}, non-local opposite-direction pairwise embedding \cite{fan2025nonlocal}, and pixel value similarity ordering with ordered collection \cite{he2025pixel}.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Structural Comparison of Recent Pixel Value Ordering Reversible Data Hiding Schemes (2017--2027) and This Study}
+    \label{tab:related_comparison}
+    \scriptsize
+    \setlength{\tabcolsep}{3.0pt}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.25cm} >{\raggedright\arraybackslash}p{2.00cm} >{\raggedright\arraybackslash}p{2.25cm} >{\raggedright\arraybackslash}p{2.35cm} >{\raggedright\arraybackslash}p{2.00cm} L}
+        \toprule
+        \textbf{Method} & \textbf{Partition / Unit} & \textbf{Context Selection} & \textbf{Parameter Adaptation} & \textbf{Mapping} & \textbf{Main Scope / Gap} \\
+        \midrule
+        Xiang \& Ruan \cite{xiang2022tcsvt} & 2-stage block & Full-enclosing context & Fixed block size & 2D local PVO & Limited to local block correlation \\
+        Liu et al. \cite{liu2023mdc} & Single pixel & 3D context constraints & Adaptive prediction mode & 1D PPVO & No global sorting or 2D histogram \\
+        Wu et al. \cite{wu2024tcsvt} & Global 2-set & Global sort ($\hat{x}, \vartheta$) & Fixed 2D mapping & Fixed 2D PVO & No multi-attribute fusion or $(n,t)$ search \\
+        Fan et al. \cite{fan2024global} & Global 2-stage & Dynamic global sequence & Dynamic sequence split & Pairwise 2D & No weighted multi-attribute context fusion \\
+        Fan et al. \cite{fan2025nonlocal} & Global 4-layer & Non-local 1D sequence & Dynamic context length & Opposite-dir. 2D & No per-image attribute weight tuning \\
+        MAF-PPVO \cite{mao2022ppvo} & 4-layer $2\times 2$ & Static fusion $(\mathcal{S},\mathcal{D},\Delta)$ & Search $(n^*,t^*)$ in Layer~1 & 2D (236 maps) & Fixed $\lambda$; Layers~2--4 copy Layer~1 \\
+        Weng et al. \cite{weng2017optimal} & 2-stage pixel & Full-enclosed $n \in \{4..13\}$ & Joint 2-stage bin \& thr. search & 1D PPVO (PEH) & Tunes 1D bins/thr. per EC; no 3-attr. fusion $\lambda$ \\
+        Fan et al. \cite{fan2026de} & 2-set + K-means & Multi-rhombus regression & Self-adaptive DE (jDE) coeff./bins & 1D cluster PEH & Optimizes regression weights/bins; not MAF-PPVO $\lambda$ or $(n,t)$ \\
+        \textbf{This Study} & \textbf{4-layer $2\times 2$} & \textbf{Adaptive $\lambda$ (Fixed / Tuned)} & \textbf{Per-layer search (Full / Window)} & \textbf{2D (236 maps)} & \textbf{Two-axis study with in-band cost check} \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+\subsection{Adaptive Contexts, Multi-Layer Embedding, and Encoder-Side Parameter Search}
+Encoder-side parameter optimization has also appeared in PPVO and multi-predictor reversible data hiding: Weng et al. \cite{weng2017optimal} combine a full-enclosed variable neighborhood ($n \in \{4,\dots,13\}$) with two-stage joint threshold and embedding-bin search to minimize distortion at a given payload, while Fan et al. \cite{fan2026de} apply PCA/K-means pixel clustering and self-adaptive differential evolution (jDE) to jointly optimize cluster-wise rhombus regression weights and 1D embedding bins. Whereas those methods optimize neighborhood size for 1D PPVO bins or continuous rhombus regression coefficients, this study keeps the four-layer MAF-PPVO predictor and 2D histogram mapper fixed and isolates its discrete three-attribute ranking weights $\lambda$ and inter-layer $(n_l^*, t_l^*)$ re-selection under explicit in-band bit accounting. Other texture-adaptive designs include error-ratio pixel ordering with two-segment mapping \cite{mao2022aipvo}, multi-dimensional context constraints \cite{liu2023mdc}, four-layer embedding with refined contexts \cite{he2022scn,wu2025sigpro,cui2025jvci}, and multi-pass content-driven parameter selection \cite{kong2025multipass}. For color images, Mao et al. studied cross-channel capacity allocation and showed where secondary complexity sorting saturates \cite{mao2023sigpro,mao2023cue,mao2025pvsd}. In medical and industrial imaging, pixel fidelity remains critical \cite{abdelnabi2021adjacent,kong2022tii,kong2026industrial}, and Kim et al. \cite{kim2026accounting} showed that leaving out side-information transport costs can bias net rate-distortion comparisons. As Table~\ref{tab:related_comparison} shows, MAF-PPVO \cite{mao2022ppvo} unifies predictor fusion, multi-attribute context ranking, and 2D histogram mapping, leaving three empirical questions: how much image quality improves when context-fusion weights $\lambda$ vary by image, how per-layer $(n_l^*, t_l^*)$ search behaves across all four layers, and how measured in-band metadata costs affect net PSNR.
+
+% ==============================================================================
+\section{Methodology}
+\label{sec:proposed_method}
+% ==============================================================================
+
+\subsection{Unified Evaluation Framework}
+\label{sec:framework_overview}
+
+The framework keeps the four-layer MAF-PPVO structure \cite{mao2022ppvo} intact while replacing its two static decisions with configurable modules (Fig.~\ref{fig:arsitektur}). In Stages~1 and~2, the cover image $I$ passes through location-map preprocessing to form $I^{(0)} = I_{\text{prep}}$, and the encoder sets the context-fusion weight vector $\lambda^*$ before the loop using Baseline~A, Rule~B, or Rule~C (Section~\ref{sec:k1_lambda}). In Stages~3 and~4, for each layer $l \in \{1..4\}$, it computes directional predictions and texture features from $I^{(l-1)}$, ranks neighboring context candidates by multi-attribute fusion score, and obtains context parameters $(n_l^*, t_l^*)$ either by copying Layer~1 (static mode V0) or by re-selecting per layer via full search (H1a) or local-window search (H1b) (Section~\ref{sec:k2_h1}). Stage~5 embeds $P_l - 1$ secret bits with pixel value ordering and 2D histogram mapping to produce $I^{(l)}$. Stage~6 outputs the stego image $I_s = I^{(4)}$ and side metadata (\texttt{SideInfo}) so that reverse-order decoding $\mathcal{L}_4 \to \mathcal{L}_1$ recovers the image and message without error (Algorithm~\ref{alg:decoder}).
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{fig_architecture_block.pdf}
+    \caption{Six-stage unified MAF-PPVO framework: preprocessing and pre-loop $\lambda$ assignment (Stages~1--2), four-layer embedding loop $\mathcal{L}_1\to\mathcal{L}_4$ with H1a/H1b parameter search (Stages~3--5), and stego output with reverse-order decoding via \texttt{SideInfo} (Stage~6).}
+    \label{fig:arsitektur}
+\end{figure*}
+
+% ------------------------------------------------------------------------------
+\subsection{Reproducible MAF-PPVO Baseline Specification}
+\label{sec:preliminaries}
+
+To guarantee reversibility and reproducible comparisons, the baseline configuration (\textit{Baseline} \texttt{A+V0}) follows the public MAF-PPVO reference code \cite{mao2022ppvo} paired with a causal error-pairing rule (\texttt{cp} mode). On the five standard $512\times 512$ 8-bit BMP images packaged with the reference repository \cite{mao2022ppvo} ($10,000$ bits, \texttt{Seed~0}), the Python implementation achieves exact pixel-for-pixel agreement ($262,144/262,144$ stego pixels, verified by unit test against MATLAB R2025b golden outputs for \textit{Barbara} at $10,000$ bits, \textit{Airplane} at $10,000$ and $20,000$ bits, and \textit{Boat} at $20,000$ bits) and reproduces the two-decimal MATLAB PSNRs ($64.4042$ vs. $64.40$, $56.7368$ vs. $56.74$, $61.9579$ vs. $61.96$, $60.0530$ vs. $60.05$, and $60.5359$ vs. $60.54\text{ dB}$ for \textit{Airplane}, \textit{Baboon}, \textit{Barbara}, \textit{Boat}, and \textit{Peppers}). Because the public script differs from the printed equations of \cite{mao2022ppvo} in nine details, Table~\ref{tab:discrepancy} lists the exact baseline behavior. The unpatched public script pairs prediction errors by $CP_M$ rank, whereas the causal \texttt{cp} baseline keeps global-order pairing over pixels satisfying $CP_M \le T_l^*$ so that backward extraction restores every bit without a separate permutation table.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Specification Differences Between the Printed Text of \cite{mao2022ppvo} and the Reproducible Public-Code Baseline (\texttt{A+V0})}
+    \label{tab:discrepancy}
+    \scriptsize
+    \setlength{\tabcolsep}{3.0pt}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.55cm} >{\raggedright\arraybackslash}p{4.65cm} >{\raggedright\arraybackslash}p{5.05cm} L}
+        \toprule
+        \textbf{Component} & \textbf{Paper Text \cite{mao2022ppvo}} & \textbf{Patched Public Code (\texttt{A+V0})} & \textbf{Evaluation Impact} \\
+        \midrule
+        Fusion weight $\alpha$ & Eq.~(10): $G_{\text{avg}}/(G_{\text{avg}}+G_{\min}+\varepsilon)$ & Eq.~\eqref{eq:alpha_fusion}: $\text{clip}((G_{\text{avg}}-G_{\min})/(G_{\text{avg}}+\varepsilon),0,1)$ & Alters predictor blend and $\hat{x}$ sort order \\
+        Upper bound on $t$ & $\min(\lfloor n/2\rfloor, 12)$ (Eq.~19; $44$ pairs) & $\min(\lfloor n/2\rfloor, 10)$ (\texttt{predit\_DC}; F1 $t_{\max}{=}12$ identical) & Restricts search to $39$ valid pairs in $\Omega$ \\
+        $(n,t)$ criterion & Error ratio over $\{0,1,2\}$ with capacity check & $\text{ACC}$ proxy Eq.~\eqref{eq:acc_criterion} over $\{0,1\}$ with $CL>P_l$ & Shifts $(n^*,t^*)$ and $\lambda$ sensitivity \\
+        Valid 2D maps & $239$ mappings (fixed $10$-bit field) & $236$ valid mappings (\texttt{Construct\_Map}, $8$-bit index) & Pool $239{\to}236$ alters candidates; $10{\to}8\text{b}$ reflects coding width ($\lceil\log_2 239\rceil{=}8$) \\
+        Template rule $M_l^*$ & Max capacity first, then min $D/C$ (Eq.~21) & Max active bins first, then min $D/C$ up to $C>P_l$ & No upfront quota-feasibility filter \\
+        Lower-bound guard & $\text{round}(\text{mean})$ without guard (Eq.~17) & $\tilde{x}_l-1$ when $\tilde{x}_l=x_u$ (Eq.~\eqref{eq:ppvo_bounds}) & Prevents $(x_l,x_u)$ boundary overlap \\
+        $CP_M$ causality & Backward permutation not specified & \texttt{cp} mode: filter $CP_M\le T_l^*$, pair in global order & Guarantees exact lossless recovery \\
+        $(n,t)$ bits \& load & $n$: $6$b, $t$: $4$b ($10$b); $10\text{k}/20\text{k}$ in-band & Joint pair index $6$b ($\Omega$); $9,996/19,996$b out-of-band & Changes $\Delta B$ accounting ($+18$ vs. $+30$b) \\
+        USC-SIPI subset & $7$ images (includes \textit{Elaine} and \textit{Lake}) & $5$ standard $+3$ confirmatory $+24$ Kodak ($32$ total) & Literature numbers are contextual only \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+During preprocessing, boundary-saturated pixels at $\{0, 255\}$ are recorded in the location map ($LM$) and shifted inward ($0\to 1$, $255\to 254$) to form $I^{(0)} = I_{\text{prep}}$. On the $1$-indexed interior of $I^{(0)}$ ($3 \le i \le H-2$, $3 \le j \le W-2$, leaving a $2$-pixel border for the $5\times 5$ neighborhood), pixels are partitioned by row and column parity into four disjoint layers $\mathcal{L}_1\dots\mathcal{L}_4$. For each target pixel $x_i$, $16$ neighbors $\{P_1,\dots,P_{16}\}$ are sampled from the three complementary layers within the $5\times 5$ window: four cardinal neighbors $P_1\dots P_4$ (top, left, bottom, right), four inner diagonals $P_5\dots P_8$ (top-left, bottom-left, bottom-right, top-right), and eight outer-ring neighbors $P_9\dots P_{16}$. From the eight inner neighbors, four directional predictions $P_d$ and gradient magnitudes $G_d$ are computed \cite{mao2022ppvo}:
+\begin{equation} \label{eq:dir_pred}
+\begin{cases}
+    P_h = \dfrac{P_2 + P_4}{2}, \\[6pt]
+    P_v = \dfrac{P_1 + P_3}{2}, \\[6pt]
+    P_{d1} = \dfrac{P_5 + P_7}{2}, \\[6pt]
+    P_{d2} = \dfrac{P_8 + P_6}{2},
+\end{cases}
+\end{equation}
+\begin{equation} \label{eq:dir_grad}
+\begin{cases}
+    G_h = |P_2 - P_4|, \\
+    G_v = |P_1 - P_3|, \\
+    G_{d1} = |P_5 - P_7|, \\
+    G_{d2} = |P_8 - P_6|.
+\end{cases}
+\end{equation}
+Using inverse-gradient weights $w_d = 1 / (G_d + \varepsilon)$ ($d \in \{h, v, d_1, d_2\}$, $\varepsilon = 1$), the adaptive weighted predictor ($\hat{x}_A$) and trimmed mean predictor ($\hat{x}_T$) over the six middle intensities $\{P_{\varsigma(2)},\dots,P_{\varsigma(7)}\}$ of the sorted set $\{P_1,\dots,P_8\}$ are given by \cite{mao2022ppvo}:
+\begin{equation} \label{eq:awp_tmp}
+    \hat{x}_A = \frac{\sum_{d} w_d P_d}{\sum_{d} w_d}, \qquad
+    \hat{x}_T = \frac{1}{6}\sum_{k=2}^{7} P_{\varsigma(k)}.
+\end{equation}
+The integer prediction is $\hat{x} = \lfloor \alpha\hat{x}_A + (1-\alpha)\hat{x}_T + 0.5 \rfloor$, using the gradient-based blend factor $\alpha$ with $\text{clip}(z,0,1)=\min(\max(z,0),1)$:
+\begin{align}
+    \alpha &= \text{clip}\!\left(\frac{G_{\text{avg}} - G_{\min}}{G_{\text{avg}} + \varepsilon},\; 0,\; 1\right), \label{eq:alpha_fusion} \\
+    G_{\text{avg}} &= \frac{1}{4}\sum_{d} G_d, \qquad G_{\min} = \min_{d} G_d. \nonumber
+\end{align}
+Local texture complexity $\vartheta$ sums $40$ absolute neighbor differences along four orientations across $\{P_1,\dots,P_{16}\}$ \cite{mao2022ppvo}:
+\begin{equation} \label{eq:vartheta}
+    \vartheta = \sum |h| + \sum |v| + \sum |d_1| + \sum |d_2|,
+\end{equation}
+paired with the $13$-dimensional feature vector $F(x)=[P_1,\dots,P_8,\text{MeV},P_h,P_v,P_{d1},P_{d2}]$, where $\text{MeV} = \lfloor \frac{1}{8}\sum_{k=1}^{8} P_k + \frac{1}{2} \rfloor$. Each layer is split by scan-index parity into odd ($\mathcal{OI}$) and even ($\mathcal{EI}$) subsequences, then globally sorted (primarily ascending by $\hat{x}$, secondarily alternating by $\vartheta$) to form $\{x_{\sigma(1)},\dots,x_{\sigma(N_{\text{sub}})}\}$.
+
+For target pixel $i$, context candidates come from the next $L = 40$ pixels in the sorted sequence, $\mathcal{W}_i = \{x_{\sigma(i+1)},\dots,x_{\sigma(i+L)}\}$, so that all context pixels are already restored when the decoder scans backward \cite{mao2022ppvo}. Each candidate $j \in \{1..L\}$ is scored by three similarity attributes:
+\begin{align}
+    \mathcal{S}(i+j) &= \sqrt{\sum_{k=1}^{13} \left( F_{\sigma(i+j)}(k) - F_{\sigma(i)}(k) \right)^2}, \label{eq:attr_fd} \\
+    \mathcal{D}(i+j) &= \left| x_{\sigma(i+j)} - \hat{x}_{\sigma(i)} \right|, \label{eq:attr_daa} \\
+    \Delta(i+j) &= \left| \vartheta_{\sigma(i+j)} - \vartheta_{\sigma(i)} \right|, \label{eq:attr_cpaa}
+\end{align}
+representing feature distance ($\mathcal{S}$), prediction difference ($\mathcal{D}$), and texture complexity difference ($\Delta$). After sorting $\mathcal{W}_i$ into $\{x_{\tau(i+1)},\dots,x_{\tau(i+L)}\}$, the top $n$ context intensities are sorted ascending as $u_1 \le \dots \le u_n$. For even $t$ satisfying $2 \le t \le \min(\lfloor n/2 \rfloor, 10)$, the lower and upper prediction bounds $(\tilde{x}_l, x_u, x_l)$, unsigned error and sign $(e, \text{Sig})$, and mean context complexity $CP_M$ are defined as \cite{mao2022ppvo}:
+\begin{align} \label{eq:ppvo_bounds}
+    \tilde{x}_l &= \left\lfloor \frac{1}{t}\sum_{m=1}^{t} u_m + \frac{1}{2} \right\rfloor, \quad
+    x_u = \left\lfloor \frac{1}{t}\sum_{m=n-t+1}^{n} u_m + \frac{1}{2} \right\rfloor, \nonumber \\
+    x_l &= \begin{cases} \tilde{x}_l - 1, & \text{if } \tilde{x}_l = x_u \\ \tilde{x}_l, & \text{otherwise}, \end{cases}
+\end{align}
+\begin{equation} \label{eq:ppvo_error}
+    (e, \text{Sig}) =
+    \begin{cases}
+        \left(x_{\sigma(i)} - x_u,\; +1\right), & \text{if } x_{\sigma(i)} \ge x_u \\
+        \left(x_l - x_{\sigma(i)},\; -1\right), & \text{if } x_{\sigma(i)} \le x_l \\
+        \varnothing, & \text{if } x_l < x_{\sigma(i)} < x_u,
+    \end{cases}
+\end{equation}
+\begin{equation} \label{eq:cpm}
+    CP_M(i) = \frac{1}{n + 1} \left( \vartheta_{\sigma(i)} + \sum_{m=1}^{n} \vartheta_{\tau(i+m)} \right).
+\end{equation}
+Pixels marked $\varnothing$ remain unmodified to preserve invertibility. In the concrete walkthrough at pixel $(316, 500)$ of Layer~1 in \textit{Boat} ($i=51$, $x=9$; Panel~(a) of Fig.~\ref{fig:worked_example}), the eight inner neighbors $\{11,9,10,11,9,12,12,11\}$ produce $P_{h,v,d_1,d_2}=(10.0, 10.5, 10.5, 11.5)$, $G=(2,1,3,1)$, $\hat{x}_A=10.7105$, $\hat{x}_T=10.6667$, $\alpha=0.2727$, $\hat{x}=11$, $\vartheta=41$, and $\text{MeV}=11$; at $(n,t)=(24,2)$, bounds $(x_l,x_u)=(10,12)$ give $e_1=1$ and $\text{Sig}_1=-1$ (Panel~(c)).
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.95\textwidth]{fig_worked_example.pdf}
+    \caption{Numerical walkthrough at pixel $(316, 500)$ in Layer~1 of \textit{Boat} ($x=9$, odd index $i=51$, Seed~0): (a) $5\times 5$ neighborhood and fusion predictor; (b) top-$24$ context swap inside $\mathcal{W}_{51}$ between Baseline~A ($\Lambda_{10}$) and Rule~B ($\Lambda_9$) with its effect on $(x_l, x_u)$ and $CP_M$; (c) two-dimensional pair embedding ($M_1^* = 213$) and lossless backward decoding.}
+    \label{fig:worked_example}
+\end{figure*}
+
+% ------------------------------------------------------------------------------
+\subsection{Multi-Attribute Context Weight Adaptation and Tuning}
+\label{sec:k1_lambda}
+
+Baseline MAF-PPVO \cite{mao2022ppvo} fixes its weights at $\lambda_{\text{base}} = \Lambda_{10} = (0.40, 0.40, 0.20)$, giving twice as much weight to prediction difference $\mathcal{D}$ ($\lambda_2=0.40$) as to complexity difference $\Delta$ ($\lambda_3=0.20$). After local min-max normalization inside $\mathcal{W}_i$ ($L=40$), the combined fusion score is:
+\begin{equation} \label{eq:minmax_norm}
+    \tilde{A}(i+j) = \frac{A(i+j) - A_{\min}(i)}{A_{\max}(i) - A_{\min}(i)}, \qquad A \in \{\mathcal{S}, \mathcal{D}, \Delta\},
+\end{equation}
+\begin{equation} \label{eq:maf_score}
+    \mathcal{J}_{\lambda}(i+j) = \lambda_1 \tilde{\mathcal{S}}(i+j) + \lambda_2 \tilde{\mathcal{D}}(i+j) + \lambda_3 \tilde{\Delta}(i+j),
+\end{equation}
+where $A_{\min}(i) = \min_{1\le m\le L} A(i+m)$, $A_{\max}(i) = \max_{1\le m\le L} A(i+m)$ (a stable sort preserves the original order when $A_{\max}=A_{\min}$), and $\sum \lambda_k = 1.0$ ($\lambda_k \ge 0$). Candidates are sorted ascending by $\mathcal{J}_\lambda$ before Eq.~\eqref{eq:ppvo_bounds}. Over the $10$-candidate weight set $\mathcal{C}_{\Lambda}$ from \cite{mao2022ppvo}:
+\begin{align} \label{eq:lambda_set}
+    \mathcal{C}_{\Lambda} = \big\{
+    &\Lambda_1{=}(1.00, 0.00, 0.00),\; \Lambda_2{=}(0.00, 1.00, 0.00), \nonumber\\
+    &\Lambda_3{=}(0.00, 0.00, 1.00),\; \Lambda_4{=}(0.34, 0.33, 0.33), \nonumber\\
+    &\Lambda_5{=}(0.50, 0.30, 0.20),\; \Lambda_6{=}(0.30, 0.50, 0.20), \nonumber\\
+    &\Lambda_7{=}(0.30, 0.20, 0.50),\; \Lambda_8{=}(0.20, 0.40, 0.40), \nonumber\\
+    &\Lambda_9{=}(0.40, 0.20, 0.40),\; \Lambda_{10}{=}(0.40, 0.40, 0.20)
+    \big\},
+\end{align}
+two adaptive strategies are defined alongside Baseline~A:
+\begin{enumerate}
+    \item \textbf{Rule~B (\textit{Fixed-$\lambda$}, $\lambda_{\text{B}} = \Lambda_9$):} Reallocates $0.20$ weight statically from prediction difference $\mathcal{D}$ ($\lambda_2$) to complexity difference $\Delta$ ($\lambda_3$) at zero bit cost and zero calibration time. Candidate $\Lambda_9$ gave the highest mean PSNR on the five standard images during Seed~0 screening ($60.7755\text{ dB}$ at $10,000$ bits, recorded prior to evaluating unseen Seeds~1--2); Rule~B is therefore in-sample on the five standard images, while external datasets test out-of-sample generalization.
+    \item \textbf{Rule~C (\textit{Per-Image Tuning}, $\lambda^*(I, P_{\text{target}})$):} Tunes weights per image over the $10$-candidate pool (a $4$-bit constrained oracle). Before the embedding loop, the encoder evaluates all ten candidates on a Seed~0 calibration message using static mode V0 ($10\times$ V0 encoder passes). It picks the capacity-feasible candidate $\tilde{\lambda} = \arg\max_{\lambda \in \mathcal{C}_{\Lambda}} \text{PSNR}_0(I, \lambda)$ using a tie-breaker on $\Delta\text{PSNR}_0 = \text{PSNR}_0(I,\tilde{\lambda})-\text{PSNR}_0(I,\lambda_{\text{base}})$:
+    \begin{equation} \label{eq:rule_c}
+        \lambda^*(I, P_{\text{target}}) =
+        \begin{cases}
+            \tilde{\lambda}, & \text{if } \Delta\text{PSNR}_0(I, \tilde{\lambda}) \ge \tau_{\text{tie}} \\
+            \lambda_{\text{base}}, & \text{otherwise},
+        \end{cases}
+    \end{equation}
+    where $\tau_{\text{tie}} = 10^{-4}\text{ dB}$ keeps selection deterministic on flat images and the index takes $\lceil\log_2(10)\rceil = 4\text{ bits}$. Evaluating independent messages (Seeds~1--4) checks out-of-message stability on the same image. Like Rule~B and single-pass H1 variants, Rule~C leaves decoding at $1\times$ cost because the decoder reads the $4$-bit index without re-tuning; this separates Rule~C only from decoder-side search schemes and does not offset its $\approx 11\times$ encoder runtime relative to fast single-pass encoders (Section~\ref{sec:limitations}).
+\end{enumerate}
+
+In the worked window $\mathcal{W}_{51}$ of \textit{Boat} ($n=24, t=2$; Panel~(b) of Fig.~\ref{fig:worked_example}), shifting $0.20$ weight from $\mathcal{D}$ to $\Delta$ removes two rougher candidates from the top $24$ ($j=27$: $x=11, \vartheta=54$, rank \#14$\to$\#25; $j=40$: $x=11, \vartheta=61$, \#18$\to$\#29) and admits two smoother candidates ($j=16$: $x=10, \vartheta=49$, \#26$\to$\#21; $j=14$: $x=13, \vartheta=48$, \#32$\to$\#24). Admitting $j=14$ ($x=13$) updates the top pair $\{u_{23},u_{24}\}$ from $\{12,12\}$ to $\{12,13\}$, shifting $x_u$ from $12$ to $13$ while keeping $x_l=10$, and cuts the complexity sum from $1,217$ to $1,199$, lowering $CP_M$ from $48.68$ to $47.96$.
+
+% ------------------------------------------------------------------------------
+\subsection{Dynamic Inter-Layer Parameter Optimization (H1)}
+\label{sec:k2_h1}
+
+In static mode V0 \cite{mao2022ppvo}, $(n_1^*, t_1^*)$ is selected in Layer~1 and copied to Layers~2 through~4. However, pixel shifts $\Delta^{(k)}(u,v) \in \{-1, 0, +1\}$ introduced in earlier layers modify the intermediate image feeding layer $l$:
+\begin{equation} \label{eq:intermediate_img}
+    I^{(l-1)}(u, v) = I_{\text{prep}}(u, v) + \sum_{k=1}^{l-1} \Delta^{(k)}(u, v),
+\end{equation}
+which alters local gradients and prediction-error distributions from one layer to the next. Retaining the public-code selection rule \cite{mao2022ppvo} (\texttt{predit\_DC}) over the $39$-pair space $\Omega$ ($\mathcal{N}=\{8,12,\dots,40\}$ with step size $4$, even $2\le t\le\min(\lfloor n/2\rfloor, 10)$ with step size $2$), odd and even errors are sorted ascending by $CP_M$ to form $1$-based index vectors of $\{0,1\}$ errors, $\text{FVAl}=(m\mid e_{\text{odd},(m)}\in\{0,1\})$ and $\text{BVAl}=(m\mid e_{\text{even},(m)}\in\{0,1\})$, with layer quota $P_l=\lceil P_{\text{target}}/4\rceil$ and proxy capacity $CL(n,t)=\min(|\text{FVAl}|,|\text{BVAl}|)$. The code's $\{0,1\}$-error density criterion ($\text{ACC}$) and deterministic capacity fallback are:
+\begin{equation} \label{eq:acc_criterion}
+    \text{ACC}(n, t) =
+    \begin{cases}
+        \dfrac{2 \cdot P_l}{\text{FVAl}_{(P_l)} + \text{BVAl}_{(P_l)}}, & \text{if } CL(n, t) > P_l \\[8pt]
+        -\infty, & \text{if } CL(n, t) \le P_l,
+    \end{cases}
+\end{equation}
+\begin{equation} \label{eq:fallback}
+    (n_l^*, t_l^*)_{\text{fallback}} = \arg\max_{(n, t) \in \Omega} CL(n, t).
+\end{equation}
+By design, $\text{ACC}$ is a heuristic density proxy meant to place $\{0,1\}$ errors near the front of the complexity queue before quota $P_l$ is reached (Section~\ref{sec:res_k2} tests how accurately it picks minimum-distortion pairs). Per-layer re-selection is evaluated across every layer $l \in \{1..4\}$ through two variants: full per-layer search (H1a) checks all $39$ candidates in each layer ($156$ post-filter $\text{ACC}$ evaluations total), while windowed per-layer search (H1b) locks $(n_1^*, t_1^*)$ in Layer~1 and restricts Layers~2 through~4 to $\pm 2$ grid steps in $n$ (grid spacing $4$, so $|n - n_1^*| \le 8$) and $\pm 1$ grid step in $t$ (grid spacing $2$, so $|t - t_1^*| \le 2$):
+\begin{align}
+    \Omega_l^{\text{H1b}}(n_1^*, t_1^*) &= \big\{ (n, t) \in \Omega \;\big|\; |n - n_1^*| \le 8,\; |t - t_1^*| \le 2 \big\} \nonumber \\
+    &\quad \cup \{(n_1^*, t_1^*)\}, \label{eq:h1b_window}
+\end{align}
+yielding 6 to 15 valid pairs per layer (average 11.0 pairs/layer, or 57 to 84 with mean 72.0 post-filter $\text{ACC}$ evaluations across four layers), whereas the Numba JIT kernel (\texttt{predit\_dc}, adapted from \texttt{predit\_DC.m} in \cite{mao2022ppvo}) scans up to five rows of $n$ spanning the local Layers~2--4 window (about 22 grid cells per layer, or $\approx 105$ pre-filter kernel evaluations across all four layers) before filtering valid pairs into $\Omega_l^{\text{H1b}}$.
+
+Once $(n_l^*, t_l^*)$ is chosen, binary search over unique $CP_M$ values identifies a complexity threshold $T_l^*$ targeting capacity $\ge P_l - 1$ \cite{mao2022ppvo}. Within the thresholded subset $CP_M \le T_l^*$, Shift Set errors ($e\ge 3$) shift outward by $\pm 1$ in the direction of $\text{Sig}$, while odd and even Expansion Set errors ($e\in\{0,1,2\}$) pair sequentially into $(e_1,e_2)\in\{0,1,2\}^2$ across $9$ source bins on a $4\times 4$ grid. The encoder then picks a candidate reversible mapping $M_l^*$ from $236$ valid templates minimizing the distortion-to-capacity ratio $D(M)/C(M)$ accumulated up to $C(M) > P_l$.
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\columnwidth]{fig_h1_grid.pdf}
+    \caption{Search space $\Omega$ of $39$ valid pairs ($t \le \min(\lfloor n/2 \rfloor, 10)$) showing the local H1b window around anchor $(20, 6)$ ($14$ valid points, since $(12,8)$ exceeds $t \le \lfloor n/2\rfloor$) and outer candidates evaluated only by H1a.}
+    \label{fig:h1_grid}
+\end{figure}
+
+As a concrete example, in Layer~1 of \textit{Baboon} ($P_l=2,500$), candidate $(20,6)$ reaches $CL=\min(3,820, 3,847)>2,500$ and $\text{ACC}=\frac{5,000}{6,990+6,843}=0.3615$, ahead of $(8,2)$ ($0.3537$) and $(24,10)$ ($0.3548$). Anchoring at $(20,6)$ in Fig.~\ref{fig:h1_grid} leaves $14$ valid pairs inside $\Omega_l^{\text{H1b}}$.
+
+% ------------------------------------------------------------------------------
+\subsection{Side-Information Accounting, Coding Sensitivity, and Algorithms}
+\label{sec:side_info}
+\label{sec:algorithms}
+
+To measure net rate-distortion performance cleanly, this audit separates the incremental bit overhead $\Delta B$ of the adaptive modules from the shared baseline metadata. Because $\Omega$ contains $39$ valid pairs, joint pair indexing takes $\lceil\log_2(39)\rceil = 6\text{ bits}$ per layer, saving bits over separate $6$-bit $n$ and $4$-bit $t$ coding in \cite{mao2022ppvo} ($+30\text{ bits}$ for three extra layers). Under uniform joint indexing, static mode V0 uses $6\text{ bits}$ across all four layers, while H1a and H1b use $4\times 6 = 24\text{ bits}$ ($\Delta B_{\text{H1}} = +18\text{ bits}$). On the weight axis, Rule~B adds $0\text{ bits}$, Rule~C adds $\lceil\log_2(10)\rceil = +4\text{ bits}$, and combining Rule~C with per-layer search adds $\Delta B_{\text{tot}} = +22\text{ bits}$ (parameter-index lengths of $6$, $6$, $10$, $24$, and $28\text{ bits}$ across \texttt{A+V0}, \texttt{B+V0}, \texttt{C+V0}, \texttt{A+H1}, and \texttt{C+H1}).
+
+For windowed search H1b, relative indexing provides a tighter coding option: because $\Omega_l^{\text{H1b}}$ contains at most $15$ candidates around $(n_1^*, t_1^*)$, each subsequent layer requires only $\lceil\log_2(15)\rceil = 4\text{ bits}$, cutting H1b overhead to $\Delta B(\text{H1b}) = 3 \times 4 = +12\text{ bits}$ ($+16\text{ bits}$ for \texttt{C+H1b}). Variable-length coding with a $1$-bit unchanged flag can further reduce overhead to $+3\text{ bits}$ when parameters stay constant, though H1 updates parameters in $84\%\text{--}86\%$ of runs. For Rule~C, a $1$-bit prefix flag for $\lambda_{\text{base}}$ saves bits when over $25\%$ of images choose the baseline; at $\tau_{\text{tie}}=10^{-4}\text{ dB}$ ($5/32$ at $10\text{k}$ and $3/32$ at $20\text{k}$), fixed $4$-bit coding is more compact, whereas at $\tau=0.05\text{ dB}$ ($14/32$ at $\lambda_{\text{base}}$), prefix coding reduces average cost to $3.25\text{ bits}$. Shared baseline metadata, namely $M_l^*$ ($8\text{ bits}$), $T_l^*$, sequence endpoints $\text{last}_l=(\text{last}_{l,1},\text{last}_{l,2})$, pair counts $a_l=(a_{l,1},a_{l,2})$, and the location map $LM$, is stored out-of-band in \texttt{SideInfo} (compared with the $52$-bit non-$LM$ in-band header in \cite{mao2022ppvo}).
+
+Algorithms~\ref{alg:encoder} and~\ref{alg:decoder} specify the unified encoder and decoder. Exact lossless recovery is guaranteed by the four disjoint spatial layers, forward-window causality ($L=40$), boundary restoration via $LM$, and paired count matching $K_{\text{pair}}=\min(a_{l,1},a_{l,2})$. Following the reference loop termination in \texttt{Secret\_data\_embedding.m} \cite{mao2022ppvo}, the bit counter initializes at $\text{num}=1$ and stops once $\text{num}\ge P_l$, embedding $4(\lceil P_{\text{target}}/4\rceil - 1) = 9,996$ bits (for target 10,000) or 19,996 bits (for target 20,000) across the four layers.
+
+\begin{algorithm}[htbp]
+    \centering
+    \caption{Unified Embedding Procedure (Encoder)}
+    \label{alg:encoder}
+    \vspace{2pt}\hrule\vspace{3pt}
+    {\scriptsize
+    \begin{tabularx}{\columnwidth}{@{}L@{}}
+        \textbf{Input}: Cover image $I$ ($H \times W$), $P_{\text{target}}$, message $M$, H1 mode, $\lambda$ rule. \\
+        \textbf{Output}: Stego image $I_s$, \texttt{SideInfo} ($\lambda^*$, per-layer parameters, $LM$). \\
+        \midrule
+        1. Log $0/255$ pixels into $LM$; shift $0\to 1, 255\to 254$ to form $I^{(0)}=I_{\text{prep}}$. \\
+        2. \textbf{Set $\lambda^*$ pre-loop}: Rule~B $\Rightarrow \Lambda_9$ ($0$b); Rule~C $\Rightarrow 10\times$ V0 on Seed~0, select $\tilde{\lambda}$ via Eq.~\eqref{eq:rule_c} ($4$b). Build $\mathcal{M}_{236}$; set $P_l=\lceil P_{\text{target}}/4\rceil$. \\
+        3. \textbf{For} $l = 1$ to $4$: (a) sample 16 neighbors on $\mathcal{L}_l$ from $I^{(l-1)}$, compute $\hat{x}, \vartheta, F(x)$ (Eqs.~\eqref{eq:dir_pred}--\eqref{eq:vartheta}), split $\mathcal{OI}/\mathcal{EI}$, and apply global sorting; (b) compute $\mathcal{J}_\lambda$ (Eqs.~\eqref{eq:minmax_norm}--\eqref{eq:maf_score}) on $\mathcal{W}_i$, evaluate $(e,\text{Sig},CP_M)$ (Eqs.~\eqref{eq:ppvo_bounds}--\eqref{eq:cpm}) over $\Omega$ (L1/H1a) or $\Omega_l^{\text{H1b}}$ (Eq.~\eqref{eq:h1b_window}), choose $(n_l^*,t_l^*)$ via Eqs.~\eqref{eq:acc_criterion}--\eqref{eq:fallback} (V0 copies L1); (c) run binary search over unique $CP_M$ values for $T_l^*$ targeting capacity $\ge P_l-1$; (d) filter $CP_M \le T_l^*$, select $M_l^*\in\mathcal{M}_{236}$ minimizing $D/C$, embed $P_l-1$ bits via 2D histogram mapping to form $I^{(l)}$, and store $(n_l^*,t_l^*,T_l^*,M_l^*,a_l,\text{last}_l)$. \\
+        4. Return $I_s = I^{(4)}$ and \texttt{SideInfo}. \\
+    \end{tabularx}}
+    \vspace{2pt}\hrule
+\end{algorithm}
+
+\begin{algorithm}[htbp]
+    \centering
+    \caption{Extraction and Recovery Procedure (Decoder)}
+    \label{alg:decoder}
+    \vspace{2pt}\hrule\vspace{3pt}
+    {\scriptsize
+    \begin{tabularx}{\columnwidth}{@{}L@{}}
+        \textbf{Input}: Stego image $I_s = I^{(4)}$, \texttt{SideInfo} ($\lambda^*$, layer parameters $1..4$, $LM$). \\
+        \textbf{Output}: Recovered cover $\hat{I}$ ($\equiv I$), extracted message $\hat{M}$ ($\equiv M$). \\
+        \midrule
+        1. Load $\lambda^*$ from the stored index; set $I_{\text{curr}} \leftarrow I_s$. \\
+        2. \textbf{For} $l = 4$ down to $1$: (a) sample 16 neighbors on $\mathcal{L}_l$, compute $\hat{x}, \vartheta, F(x)$, and perform global sorting of $\mathcal{OI}/\mathcal{EI}$ identically to the encoder; (b) scan backward from $\text{last}_{l,1}/\text{last}_{l,2}$ to $1$, reconstructing $\mathcal{W}_i$, $\mathcal{J}_\lambda$, $(x_l,x_u)$ using $(n_l^*,t_l^*)$, and $CP_M(i)$; skip $CP_M>T_l^*$ or $(x_l,x_u)$; (c) shift back Shift Set errors ($e'\ge 3$) by $\mp 1$, then over $K_{\text{pair}}=\min(a_{l,1},a_{l,2})$ Expansion Set pairs extract $\hat{M}_l$ and invert $M_l^*$ to restore $I^{(l-1)}$; (d) update $I_{\text{curr}}\leftarrow I^{(l-1)}$. \\
+        3. Restore $0/255$ boundary pixels from $LM$ on $I^{(0)}\to\hat{I}$; concatenate $\hat{M}=\{\hat{M}_1..\hat{M}_4\}$. \\
+    \end{tabularx}}
+    \vspace{2pt}\hrule
+\end{algorithm}
+
+In Panel~(c) of Fig.~\ref{fig:worked_example} (pair~30 of Layer~1 \textit{Boat}, \texttt{A+V0}, $M_1^*=213$), odd pixel $(316,500)$ ($x_1=9, e_1=1, \text{Sig}_1=-1, CP_M=48.68\le T_1^*=228.56$) pairs with $(318,494)$ ($x_2=13, e_2=0$) in Bin~3 (directions $\{0,1\}$). Secret bit $b=0$ selects direction \texttt{1}, giving $x_1'=8$ ($e_1'=2$) and $x_2'=13$. During backward decoding at $i=51$, all $16$ neighbors and $\mathcal{W}_{51}$ are already restored, so $x_l=10$ and $CP_M=48.68$ match identically, the inverse of $M_1^*=213$ extracts $\hat{b}=0$, and $\hat{x}_1=8-(-1)=9$ with zero extraction error.
+
+% ==============================================================================
+\section{Experimental Results and Discussion}
+\label{sec:exp_results_discussion}
+% ==============================================================================
+
+\subsection{Experimental Setup, Run Inventory, and Metrics}
+\label{sec:exp_setup}
+
+Experiments cover 32 grayscale images across three collections (full provenance, dimensions, formats, and SHA-256 prefixes in Table~\ref{tab:dataset_provenance}): five standard $512 \times 512$ 8-bit grayscale BMP test images packaged with the public MAF-PPVO code repository \cite{mao2022ppvo} (\textit{Airplane}, \textit{Baboon}, \textit{Barbara}, \textit{Boat}, \textit{Peppers}); three confirmatory $512 \times 512$ USC-SIPI images (\texttt{5.2.08} \textit{Couple}, \texttt{5.2.09} \textit{Aerial}, \texttt{5.2.10} \textit{Stream and bridge}, converted losslessly from TIFF to 8-bit BMP); and 24 Kodak images (\texttt{kodim01}--\texttt{kodim24}; 18 at $768\times 512$ and 6 at $512\times 768$). Together, the three confirmatory USC-SIPI images and the 24 Kodak images constitute the 27-image out-of-sample evaluation set (\textbf{External-27}). Seed~0 $\lambda^*$ selections for the confirmatory images were committed to local git history (commit \texttt{23f6e7e}, 2026-11-17 12:23:20 UTC+7) before running Seeds~1--2 evaluations (commit \texttt{5e9db53}, 12:29:58 UTC+7); Kodak-24 (10k) Seed~0 weights were programmatically frozen via \texttt{freeze\_lambda\_star()} before Stage~2 Seeds~1--2 execution inside \texttt{run\_kodak\_lambda.py} (commit \texttt{3449358}, 2026-11-25 09:28:32 UTC+7). The $20\text{k}$ Seed~0 calibration and the expansion to Seeds~3--4 across all 32 images were added together in commit \texttt{3449358} after Seeds~1--2 confirmatory results were already recorded, and therefore constitute a post-hoc out-of-message extension rather than part of the initial \texttt{882fe0c} freeze. Reference \cite{mao2022ppvo} specifies ``24 standard test images'' without stating a color-to-grayscale formula; the experimental pipeline converts 24-bit RGB PNG inputs to 8-bit grayscale via ITU-R BT.601 luminance weights matching MATLAB \texttt{rgb2gray(uint8(I))} as an explicit implementation assumption. \textit{Elaine} was omitted because it is no longer distributed by USC-SIPI, and \textit{Lake} was excluded from the test set. Primary target payloads are 10,000 and 20,000 bits (actual four-layer capacities 9,996 and 19,996 bits, corresponding to 0.0381/0.0763 bits per pixel on $512\times 512$ and 0.0254/0.0509 bits per pixel on Kodak). Side information (\texttt{SideInfo}) is stored out-of-band in the main factorial matrix, while border-pixel in-band embedding penalties are audited separately on the five standard $512\times 512$ images (unsaturated border pixels in $[2, 253]$).
+
+All runs executed on an Intel Core i7-12700H processor (32 GiB memory) using Python with Numba acceleration (single-threaded for runtime benchmarks). Table~\ref{tab:exp_inventory} lists the exact dataset scope, payload, seed allocation (calibration/selection on Seed~0; evaluation on Seeds~1--2 or Seeds~1--4 for $\lambda$ rules, and Seeds~0--4 for calibration-free H1), and run count for every experiment, and Table~\ref{tab:variant_matrix} maps the nine configurations of the $3\times 3$ factorial design to descriptive operational names. Integrity audits confirmed matching message hashes (320/320) and bit-identical lossless recovery (zero extraction error) across all 2,865 capacity-feasible runs in the 2,880-run factorial matrix (2,880 = 2,865 valid + 15 capacity failures on \textit{Baboon} at 20,000 bits under Rule B), all 960/960 three-way H1 runs (Tables~\ref{tab:h1_main} and~\ref{tab:stat_tests_h1}), all 150/150 per-layer ablation runs (Table~\ref{tab:h1_per_layer}), all 150/150 in-band runs, all 128/128 cross-payload transfer runs, and all 10 Seed~0 H1c pilot runs. Primary evaluation metrics are matched gross $\Delta\text{PSNR}$ relative to baseline \texttt{A+V0} on jointly valid cases, estimated net gain after $\Delta B$ penalties (linear model and estimated in-band penalty), the fraction of images gaining at least $+0.05\text{ dB}$, MATLAB-matched SSIM (\texttt{DynamicRange=255}, $11\times 11$ Gaussian window, $\sigma=1.5$), and exact bit recovery.
+
+For statistical inference across image collections, the primary unit of analysis is the independent \textbf{image} (paired differences averaged across seeds and, in combined tables, across payloads for each image to avoid intra-image seed pseudoreplication). Statistical significance is tested using the two-sided Wilcoxon signed-rank test (\texttt{scipy.stats.wilcoxon}, discarding exact zero differences), with $95\%$ confidence intervals estimated by $10,000$-resample percentile bootstrapping across image units. Standardized effect sizes follow the matched-pairs rank-biserial correlation $r_{\text{rb}} = 2W_+ / [n_{\text{nz}}(n_{\text{nz}}+1)/2] - 1$ over non-zero differences $n_{\text{nz}}$ and Cohen's paired $d_z = \bar{\Delta}/s_\Delta$. Multiple comparisons within each primary inferential table are controlled via step-down Holm--Bonferroni adjustment with monotonicity enforcement ($\tilde{p}_{(k)} = \max_{j \le k} \min[1, (m - j + 1) p_{(j)}]$) over clean $m=9$ primary test families: \texttt{\{Kodak-24, External-27, Combined-32\}} $\times$ \texttt{\{Rule~B, Rule~C, C$-$B\}} in Table~\ref{tab:lambda_eval}, and \texttt{\{Kodak-24, External-27, Combined-32\}} $\times$ \texttt{\{H1a$-$V0, H1b$-$V0, H1b$-$H1a\}} in Table~\ref{tab:stat_tests_h1}.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Dataset Provenance, Dimensions, Formats, and SHA-256 Verification Across All 32 Test Images}
+    \label{tab:dataset_provenance}
+    \scriptsize
+    \setlength{\tabcolsep}{3.0pt}
+    \begin{tabularx}{\textwidth}{>{\raggedright\arraybackslash}p{2.9cm} c >{\raggedright\arraybackslash}p{4.3cm} L}
+        \toprule
+        \textbf{Image / Collection} & \textbf{Dimensions} & \textbf{Format / Conversion} & \textbf{SHA-256 Prefix / Archive Provenance} \\
+        \midrule
+        \textit{Airplane} (Std.) & $512\times 512$ & 8-bit grayscale BMP & \texttt{051144b79ae6...} (public code pkg.\ \cite{mao2022ppvo}, \texttt{MAF\_PPVO/}) \\
+        \textit{Baboon} (Std.) & $512\times 512$ & 8-bit grayscale BMP & \texttt{dbd5bc5c5b05...} (public code pkg.\ \cite{mao2022ppvo}, \texttt{MAF\_PPVO/}) \\
+        \textit{Barbara} (Std.) & $512\times 512$ & 8-bit grayscale BMP & \texttt{87c86a47707d...} (public code pkg.\ \cite{mao2022ppvo}, \texttt{MAF\_PPVO/}) \\
+        \textit{Boat} (Std.) & $512\times 512$ & 8-bit grayscale BMP & \texttt{4d600302c6a7...} (public code pkg.\ \cite{mao2022ppvo}, \texttt{MAF\_PPVO/}) \\
+        \textit{Peppers} (Std.) & $512\times 512$ & 8-bit grayscale BMP & \texttt{5bbf26243660...} (public code pkg.\ \cite{mao2022ppvo}, \texttt{MAF\_PPVO/}) \\
+        \texttt{5.2.08} \textit{Couple} (Conf.) & $512\times 512$ & USC-SIPI TIFF $\to$ lossless BMP & \texttt{000a3e36...} (TIFF) / \texttt{746f5804...} (BMP) in \texttt{data/confirm/SOURCES.md} \\
+        \texttt{5.2.09} \textit{Aerial} (Conf.) & $512\times 512$ & USC-SIPI TIFF $\to$ lossless BMP & \texttt{b12edcb1...} (TIFF) / \texttt{d2943ab3...} (BMP) in \texttt{data/confirm/SOURCES.md} \\
+        \texttt{5.2.10} \textit{Stream} (Conf.) & $512\times 512$ & USC-SIPI TIFF $\to$ lossless BMP & \texttt{044ed175...} (TIFF) / \texttt{104c34e6...} (BMP) in \texttt{data/confirm/SOURCES.md} \\
+        Kodak (\texttt{kodim01}--\texttt{24}) & $768\times 512$ (18), $512\times 768$ (6) & 24-bit PNG $\to$ Gray (ITU-R BT.601 assumption) & Full 64-character SHA-256 checksums in \texttt{data/kodak/SOURCES.md} \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Inventory of Experimental Protocols, Seed Allocation, and Run Counts}
+    \label{tab:exp_inventory}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\columnwidth}{L c c c r}
+        \toprule
+        \textbf{Protocol / Experiment} & \textbf{Images} & \textbf{Payload} & \textbf{Seeds} & \textbf{Runs} \\
+        \midrule
+        Main $3\times 3$ factorial (Table~\ref{tab:combined_matrix}) & $32$ & 10k, 20k & 0--4 (eval 1--4$^\dagger$) & $2,880$ \\
+        Rule~C calibration ($10\times$ V0) & $32$ & 10k, 20k & 0 (frozen) & $640$ \\
+        Full $\mathcal{C}_\Lambda$ sensitivity (Tables~\ref{tab:lambda_usc}, \ref{tab:lambda_eval}) & $32$ & 10k & 1--2 & $640$ \\
+        3-way H1 evaluation (Tables~\ref{tab:h1_main}, \ref{tab:stat_tests_h1}) & $32$ & 10k, 20k & 0--4 & $960^*$ \\
+        Attribute \& non-$\lambda$ ablations (Tables~\ref{tab:attr_ablation}, \ref{tab:ablation_nonlambda}) & $5$ & 10k, 20k & 0--2 (8 var.), 0 (sweeps) & $350$ ($480^{\ddagger}$) \\
+        Per-layer H1 ablation (Table~\ref{tab:h1_per_layer}) & $5$ & 10k, 20k & 0--4 & $150$ \\
+        Real in-band audit ($+4/+18/+22$b; Sec.~\ref{sec:res_combined}) & $5$ & 10k, 20k & 0--4 & $300$ \\
+        Transfer $10\text{k}\to 20\text{k}$, 5-pt curve, ACC corr. & $5\text{--}32$ & 5k--25k & 0--4 & $767$ \\
+        Greedy trial-MSE H1c pilot (Sec.~\ref{sec:res_k2}) & $5$ & 10k, 20k & 0 & $10$ \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{$^*$Subset of the $3\times 3$ factorial matrix (\texttt{A+V0}, \texttt{A+H1a}, \texttt{A+H1b}). $^\dagger$Rule~C uses Seed~0 for calibration (frozen in \texttt{23f6e7e} for Confirm-3, \texttt{3449358} for Kodak-24/20k), Seeds~1--2 as pre-registered evaluation ($10\text{k}$), and Seeds~3--4 as post-hoc out-of-message extension (\texttt{3449358}). $^\ddagger$In the ablation block, $350$ runs are summarized in Tables~\ref{tab:attr_ablation}--\ref{tab:ablation_nonlambda} ($150$ \texttt{B1--B5} $+$ $90$ \texttt{D1/E1-24-6/F1} $+$ $110$ \texttt{C1/C2}); the full CSV archive totals $480$ runs including $130$ additional Seed~0 sweeps (\texttt{V0}, \texttt{A0--A3}, \texttt{C3}, \texttt{E1-*}) in \texttt{results/ablation\_*.csv}.}
+\end{table}
+
+\begin{table}[htbp]
+    \centering
+    \caption{$3\times 3$ Factorial Configurations, Operational Names, and Bit Overhead Relative to \texttt{A+V0}}
+    \label{tab:variant_matrix}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\columnwidth}{l l l c L}
+        \toprule
+        \textbf{Code} & \textbf{$\lambda$ Rule} & \textbf{$(n,t)$ Mode} & \textbf{$\Delta B$} & \textbf{Operational Name / Role} \\
+        \midrule
+        \texttt{A+V0}  & Baseline ($\Lambda_{10}$) & V0 (copy L1) & $0$ & \textit{Baseline} patched public code \cite{mao2022ppvo} \\
+        \texttt{A+H1a} & Baseline ($\Lambda_{10}$) & H1a ($39$/layer) & $+18$ & Standalone \textit{Full Per-Layer Search} \\
+        \texttt{A+H1b} & Baseline ($\Lambda_{10}$) & H1b (window) & $+18$ ($+12^*$) & Standalone \textit{Windowed Per-Layer Search} \\
+        \texttt{B+V0}  & Fixed ($\Lambda_9$) & V0 (copy L1) & $0$ & \textit{Fixed-$\lambda$} revised weights, no calibration \\
+        \texttt{B+H1a} & Fixed ($\Lambda_9$) & H1a ($39$/layer) & $+18$ & \textit{Fixed-$\lambda$} $+$ full search \\
+        \texttt{B+H1b} & Fixed ($\Lambda_9$) & H1b (window) & $+18$ ($+12^*$) & \textit{Fixed-$\lambda$} $+$ windowed search \\
+        \texttt{C+V0}  & Per-Image ($\lambda^*$ S0) & V0 (copy L1) & $+4$ & \textit{Per-Image Tuning} ($4$-bit oracle) $+$ V0 \\
+        \texttt{C+H1a} & Per-Image ($\lambda^*$ S0) & H1a ($39$/layer) & $+22$ & \textit{Per-Image Tuning} $+$ full H1 \\
+        \texttt{C+H1b} & Per-Image ($\lambda^*$ S0) & H1b (window) & $+22$ ($+16^*$) & \textit{Per-Image Tuning} $+$ windowed H1 \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{$^*$Relative-index coding cost for H1b ($4\text{ bits/layer}$ relative to L1 anchor; Section~\ref{sec:side_info}).}
+\end{table}
+
+% ------------------------------------------------------------------------------
+\subsection{Component Ablation and Stepwise Validation}
+\label{sec:ablation}
+
+Following the stepwise validation structure of \cite{mao2022ppvo}, Table~\ref{tab:ablation_summary} isolates each added component along \texttt{A+V0} $\to$ \texttt{C+V0} ($+4$ bits) $\to$ \texttt{C+H1a} ($+22$ bits) across the five standard images \cite{mao2022ppvo} on unseen Seeds~1--4 ($40$ runs per variant, gross out-of-band values at $9,996$ and $19,996$ bits). Adding per-image weight tuning (\texttt{C+V0}) succeeds across all $40/40$ runs with zero extraction error (including \textit{Baboon} at $20,000$ bits) and raises gross PSNR by $+0.0522\text{ dB}$ at $10,000$ bits and $+0.0984\text{ dB}$ at $20,000$ bits (combined $+0.0753\text{ dB}$, positive on all $5/5$ images). Adding full per-layer search (\texttt{C+H1a}) provides a further gross increase of $+0.0100\text{ dB}$ ($10,000$ bits) and $+0.0060\text{ dB}$ ($20,000$ bits) for a combined $+0.0833\text{ dB}$ gain over baseline.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Stepwise Component Ablation Against \texttt{A+V0} on Five Standard Images \cite{mao2022ppvo} (Seeds~1--4; Gross Out-of-Band Figures)}
+    \label{tab:ablation_summary}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\columnwidth}{L c c Y Y Y}
+        \toprule
+        \textbf{Variant} & \textbf{Valid} & \textbf{$\Delta B$} & \textbf{10k (dB)} \newline \textbf{[$\Delta$]} & \textbf{20k (dB)} \newline \textbf{[$\Delta$]} & \textbf{Comb. (dB)} \newline \textbf{[$\Delta$]} \\
+        \midrule
+        \texttt{A+V0} (baseline \cite{mao2022ppvo}) & $40/40$ & $0$ & $60.7381$ \newline ($0.0000$) & $56.4979$ \newline ($0.0000$) & $58.6180$ \newline ($0.0000$) \\
+        \texttt{C+V0} ($+$ Rule~C) & $40/40$ & $+4$ & $60.7903$ \newline ($+0.0522$) & $56.5963$ \newline ($+0.0984$) & $58.6933$ \newline ($+0.0753$) \\
+        \textbf{\texttt{C+H1a}} ($+$ H1a) & $\mathbf{40/40}$ & $\mathbf{+22}$ & $\mathbf{60.8003}$ \newline ($\mathbf{+0.0622}$) & $\mathbf{56.6023}$ \newline ($\mathbf{+0.1044}$) & $\mathbf{58.7013}$ \newline ($\mathbf{+0.0833}$) \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: Mean gross PSNR ($20$ runs/payload) and matched $\Delta\text{PSNR}$ before $\Delta B$ penalties (net gains appear in Section~\ref{sec:res_combined}). $\lambda^*$ was tuned on Seed~0 and tested on unseen Seeds~1--4 ($n=5$: $p_W=0.0625$, $5/0/0$).}
+\end{table}
+
+Three-seed attribute ablations (\texttt{B1}--\texttt{B5}; Table~\ref{tab:attr_ablation}) on the five standard $512\times 512$ images \cite{mao2022ppvo} (Seeds~0--2, $10,000$ and $20,000$ bits, $30$ runs per variant, matched against \texttt{A+V0}) quantify how removing or isolating each similarity term affects capacity and distortion. Removing multi-attribute fusion (\texttt{B1}, $27/30$ valid) lowers PSNR by $-0.1211\pm 0.1084\text{ dB}$. Using feature distance $\mathcal{S}$ alone (\texttt{B2}, $(1,0,0)$, $27/30$ valid) improves valid-case PSNR by $+0.0398\pm 0.0842\text{ dB}$ ($+0.0253$ at $10,000$ bits; $+0.0579$ at $20,000$ bits), whereas complexity difference $\Delta$ alone (\texttt{B4}, $(0,0,1)$, $27/30$ valid) drops $-0.1166\pm 0.0859\text{ dB}$. Prediction difference $\mathcal{D}$ alone (\texttt{B3}, $(0,1,0)$, $30/30$ valid) preserves $100\%$ capacity feasibility at a $-0.1227\pm 0.1053\text{ dB}$ PSNR loss, while uniform weights (\texttt{B5}, $30/30$ valid) differ by $-0.0111\pm 0.0590\text{ dB}$. Neutrally, these multi-seed ablations document an empirical trade-off between capacity preservation ($\mathcal{D}$) and distortion reduction ($\mathcal{S}, \Delta$); Rule~B was chosen independently from Seed~0 mean PSNR ($60.7755\text{ dB}$; Section~\ref{sec:k1_lambda}) rather than derived from \texttt{B1}--\texttt{B5}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Multi-Attribute Weight Ablations (\texttt{B1}--\texttt{B5}) on Five Standard Images \cite{mao2022ppvo} (Seeds~0--2, 15 Runs/Payload; Matched $\Delta\text{PSNR}\pm\text{SD}$ vs. \texttt{A+V0})}
+    \label{tab:attr_ablation}
+    \scriptsize
+    \setlength{\tabcolsep}{1.8pt}
+    \begin{tabularx}{\columnwidth}{l c c Y Y Y}
+        \toprule
+        \textbf{Var.} & \textbf{Weights ($\lambda$)} & \textbf{Valid (10k/20k)} & \textbf{$\Delta$ 10k (dB)} & \textbf{$\Delta$ 20k (dB)} & \textbf{$\Delta$ Comb. (dB)} \\
+        \midrule
+        \texttt{B1} & No MAF ($\mathcal{D}$ only$^*$) & $15/12$ ($27/30$) & $-0.1135\pm 0.1165$ & $-0.1306\pm 0.1015$ & $-0.1211\pm 0.1084$ \\
+        \texttt{B2} & $(1.00, 0.00, 0.00)$ & $15/12$ ($27/30$) & $+0.0253\pm 0.0952$ & $+0.0579\pm 0.0675$ & $+0.0398\pm 0.0842$ \\
+        \texttt{B3} & $(0.00, 1.00, 0.00)$ & $15/15$ ($30/30$) & $-0.1206\pm 0.0911$ & $-0.1249\pm 0.1211$ & $-0.1227\pm 0.1053$ \\
+        \texttt{B4} & $(0.00, 0.00, 1.00)$ & $15/12$ ($27/30$) & $-0.0971\pm 0.0807$ & $-0.1409\pm 0.0894$ & $-0.1166\pm 0.0859$ \\
+        \texttt{B5} & $(0.34, 0.33, 0.33)$ & $15/15$ ($30/30$) & $+0.0072\pm 0.0544$ & $-0.0294\pm 0.0595$ & $-0.0111\pm 0.0590$ \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: $^*$\texttt{B1} disables min-max attribute normalization and ranks raw $\mathcal{D}$; all capacity failures in \texttt{B1}, \texttt{B2}, and \texttt{B4} occur on \textit{Baboon} at $20,000$ bits ($0/3$ valid).}
+\end{table}
+
+Table~\ref{tab:ablation_nonlambda} further details non-$\lambda$ component ablations (\texttt{D1}, \texttt{E1-24-6}, and \texttt{F1} on the five standard images over Seeds~0--2, 15 runs per payload, 90 runs total) and fixed-parameter sweeps \texttt{C1} and \texttt{C2} (five standard images, Seed~0, 5 runs per payload across 11 configurations, 110 runs total; \texttt{C1-n32} and \texttt{C2-t8} correspond to the same $(32,8)$ setting), matched against \texttt{A+V0} on jointly valid cases. Replacing the 236-template pool with a single classical mapping (ID~129, \texttt{D1}) speeds up benchmark runtime by $1.14\times$ (median $52.85\text{ s}$ vs. $60.33\text{ s}$ over 3 repeats) with a mean $\Delta\text{PSNR}$ of $+0.0018\pm 0.0250\text{ dB}$ at 10,000 bits and $-0.0182\pm 0.0538\text{ dB}$ at 20,000 bits (where the $0.0538\text{ dB}$ standard deviation exceeds the mean shift). Locking $(n,t)$ in \texttt{E1-24-6}, \texttt{C1}, and \texttt{C2} lowers mean $\Delta\text{PSNR}$ across all configurations (from $-0.0109\text{ dB}$ down to $-0.6211\text{ dB}$) and triggers capacity failures on textured images (\textit{Baboon} at 10k/20k and \textit{Barbara}/\textit{Boat}/\textit{Peppers} under wide-$n$ or narrow-$t$ constraints). In \texttt{C2-t12}, $(n, t) = (32, 12)$ still executes because the fixed-pair branch in \texttt{embed.py} and \texttt{config.py} bypasses the adaptive grid search (which caps $t_{\max}=10$ \cite{mao2022ppvo}) and checks only $t \le \lfloor n/2 \rfloor$ ($12 \le 16$), applying $(32,12)$ across all four layers. Raising the adaptive search bound to $t_{\max}=12$ (\texttt{F1}) remains identically $0.0000\text{ dB}$ from \texttt{A+V0} because the $\text{ACC}$ criterion never selects $t=12$.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Summary of Non-$\lambda$ Ablations (Seeds~0--2, 15 Runs/Payload) and Fixed-Grid Sweeps \texttt{C1}/\texttt{C2} (Seed~0, 5 Runs/Payload) on Five Standard Images vs. \texttt{A+V0}}
+    \label{tab:ablation_nonlambda}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\textwidth}{l L c c c c}
+        \toprule
+        \textbf{Variant} & \textbf{Test Configuration} & \textbf{Valid (10k/20k)} & \textbf{$\Delta$PSNR 10k ($\pm$SD$^\dagger$)} & \textbf{$\Delta$PSNR 20k ($\pm$SD$^\dagger$)} & \textbf{$\Delta$PSNR Comb. ($\pm$SD$^\dagger$)} \\
+        \midrule
+        \multicolumn{6}{l}{\textit{Three-Seed Evaluation (5 Standard Images, Seeds~0--2, 15 runs/payload; Matched Delta vs. \texttt{A+V0} Seeds~0--2)}} \\
+        \texttt{D1} & Single fixed mapping ID~129 (no 236-map search; $1.14\times$ faster) & $15/15$ & $+0.0018\pm 0.0250$ & $-0.0182\pm 0.0538$ & $-0.0082\pm 0.0425$ \\
+        \texttt{E1-24-6} & Fixed pair $n=24, t=6$ (fails \textit{Baboon} 20k, Seeds~0--2) & $15/12$ & $-0.1388\pm 0.0682$ & $-0.0195\pm 0.0382$ & $-0.0858\pm 0.0823$ \\
+        \texttt{F1} & Extended adaptive search bound $t_{\max}=12$ (identical to \texttt{A+V0}) & $15/15$ & $0.0000\pm 0.0000$ & $0.0000\pm 0.0000$ & $0.0000\pm 0.0000$ \\
+        \midrule
+        \multicolumn{6}{l}{\textit{Fixed-Grid Sweeps \texttt{C1} (varying $n$) and \texttt{C2} (varying $t$, $n=32$) on 5 Standard Images (Seed~0, 5 runs/payload; Matched Delta vs. \texttt{A+V0} Seed~0)}} \\
+        \texttt{C1-n8}  & Narrow fixed context $n=8, t=4$ & $5/5$ & $-0.6127$ & $-0.4439$ & $-0.5283$ \\
+        \texttt{C1-n16} & Fixed context $n=16, t=8$ (fails \textit{Baboon} 20k) & $5/4$ & $-0.4764$ & $-0.3997$ & $-0.4423$ \\
+        \texttt{C1-n24} & Fixed context $n=24, t=8$ (fails \textit{Baboon} 20k) & $5/4$ & $-0.1932$ & $-0.0870$ & $-0.1460$ \\
+        \texttt{C1-n32} & Fixed context $n=32, t=8$ (fails \textit{Baboon} 20k) & $5/4$ & $-0.1881$ & $-0.1613$ & $-0.1762$ \\
+        \texttt{C1-n40} & Wide fixed context $n=40, t=8$ (fails \textit{Baboon} 10k; 4 imgs 20k$^*$) & $4/1$ & $-0.1498$ & $-0.2540$ & $-0.1706$ \\
+        \texttt{C2-t2}  & Minimal extreme count $n=32, t=2$ (fails \textit{Baboon} 10k; 4 imgs 20k$^*$) & $4/1$ & $-0.1419$ & $-0.3524$ & $-0.1840$ \\
+        \texttt{C2-t4}  & Fixed extreme count $n=32, t=4$ (fails \textit{Baboon} 10k; 3 imgs 20k$^{**}$) & $4/2$ & $-0.0109$ & $-0.4328$ & $-0.1515$ \\
+        \texttt{C2-t6}  & Fixed extreme count $n=32, t=6$ (fails \textit{Baboon} 20k) & $5/4$ & $-0.2971$ & $-0.6211$ & $-0.4411$ \\
+        \texttt{C2-t8}  & Fixed extreme count $n=32, t=8$ ($=$\,\texttt{C1-n32}; fails \textit{Baboon} 20k) & $5/4$ & $-0.1881$ & $-0.1613$ & $-0.1762$ \\
+        \texttt{C2-t10} & Upper extreme count $n=32, t=10$ (fails \textit{Baboon} 20k) & $5/4$ & $-0.1599$ & $-0.0595$ & $-0.1153$ \\
+        \texttt{C2-t12} & Fixed $n=32, t=12$ (fixed branch beyond $t\le 10$; fails \textit{Baboon} 20k) & $5/4$ & $-0.1779$ & $-0.0658$ & $-0.1281$ \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: $^\dagger$Standard deviations ($\pm\text{SD}$) apply only to the three-seed panel (\texttt{D1}, \texttt{E1-24-6}, \texttt{F1}); the Seed~0 panel (\texttt{C1}/\texttt{C2}) lists point means. Failures in \texttt{C1-n40} and \texttt{C2-t2} include \textit{Baboon} at 10k and all four non-\textit{Airplane} images at 20k ($^*$\textit{Baboon}, \textit{Barbara}, \textit{Boat}, \textit{Peppers}); \texttt{C2-t4} fails on \textit{Baboon} at 10k and $^{**}$\textit{Baboon}, \textit{Barbara}, and \textit{Boat} at 20k. For \texttt{C1-n16} on \textit{Baboon} 20k, code inspection suggests the failure may reflect the absence of an upfront quota-feasibility filter in the baseline template selector \cite{mao2022ppvo} rather than complete template infeasibility, though that mechanism was not isolated experimentally. All $\Delta\text{PSNR}$ figures are matched gross out-of-band values against \texttt{A+V0}.}
+\end{table*}
+
+% ------------------------------------------------------------------------------
+\subsection{Results of Context Weight Adaptation (\texorpdfstring{$\lambda$}{lambda})}
+\label{sec:res_k1}
+
+Tables~\ref{tab:lambda_usc} and~\ref{tab:lambda_eval} and Fig.~\ref{fig:lambda_sensitivity} report the $10,000$-bit weight evaluation across unseen Seeds~1--2. The \textbf{Match S1/S2} column marks whether the weight vector chosen at Seed~0 matches the per-seed optimum on Seeds~1 and~2 ($\mathbb{I}[\arg\max_{\lambda\in\mathcal{C}_\Lambda}\text{PSNR}_s(\lambda) = \lambda^*_{\text{S0}}]$).
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Evaluation of Rule~B and Rule~C Against Baseline~A ($\Lambda_{10}$) on the Five Standard \cite{mao2022ppvo} and Three Confirmatory USC-SIPI Images ($10,000$ Bits, Out-of-Message Seeds~1--2)}
+    \label{tab:lambda_usc}
+    \scriptsize
+    \setlength{\tabcolsep}{2.3pt}
+    \begin{tabularx}{\textwidth}{L c c Y Y c c c}
+        \toprule
+        \textbf{Image (Group)} & \textbf{Frozen $\lambda^*$ (S0*)} & \textbf{Gain B S1--2} & \textbf{Gain C S1--2} & \textbf{$\text{C}-\text{B}$ S1--2} & \textbf{Net C (Lin. $-0.0155$)} & \textbf{Net C (Real $-0.0084$)} & \textbf{Match S1/S2} \\
+        \midrule
+        Airplane (Std.) & $(0.40, 0.20, 0.40)$ & $+0.0251$ & $+0.0251$ & $0.0000$ & $+0.0096$ & $+0.0167$ & No / No \\
+        Baboon (Std.)   & $(0.34, 0.33, 0.33)$ & $+0.0531$ & $+0.0770$ & $+0.0239$ & $+0.0615$ & $+0.0686$ & No / No \\
+        Barbara (Std.)  & $(0.30, 0.20, 0.50)$ & $+0.0068$ & $+0.0332$ & $+0.0264$ & $+0.0177$ & $+0.0248$ & No / Yes \\
+        Boat (Std.)     & $(1.00, 0.00, 0.00)$ & $+0.0389$ & $+0.1591$ & $+0.1202$ & $+0.1436$ & $+0.1507$ & Yes / Yes \\
+        Peppers (Std.)  & $(1.00, 0.00, 0.00)$ & $+0.0466$ & $+0.0070$ & $-0.0395$ & $-0.0085$ & $-0.0014$ & No / No \\
+        \textbf{Mean / Med. 5 Std.} & --- & $+0.0341$ / $+0.0389$ & $+0.0603$ / $+0.0332$ & $+0.0262$ / $+0.0239$ & $+0.0448$ & $+0.0519$ & $3/10$ \\
+        \midrule
+        5.2.08 \textit{Couple} (Conf.) & $(0.30, 0.20, 0.50)$ & $+0.0354$ & $+0.0656$ & $+0.0302$ & $+0.0501$ & $+0.0572$ & Yes / Yes \\
+        5.2.09 \textit{Aerial} (Conf.) & $(0.34, 0.33, 0.33)$ & $+0.0326$ & $+0.0046$ & $-0.0280$ & $-0.0109$ & $-0.0038$ & No / No \\
+        5.2.10 \textit{Stream} (Conf.) & $(0.30, 0.20, 0.50)$ & $+0.6214$ & $+0.6530$ & $+0.0316$ & $+0.6375$ & $+0.6446$ & Yes / Yes \\
+        \textbf{Mean / Med. 3 Conf.} & --- & $+0.2298$ / $+0.0354$ & $+0.2411$ / $+0.0656$ & $+0.0113$ / $+0.0302$ & $+0.2256$ & $+0.2327$ & $4/6$ \\
+        \textbf{Excl. 5.2.10 (2 Conf.)} & --- & $+0.0340$ & $+0.0351$ & $+0.0011$ & $+0.0196$ & $+0.0267$ & $2/4$ \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{$^*\lambda^*$ is chosen in-sample on Seed~0, and Rule~B on the five standard images is also in-sample; entries report only unseen Seeds~1--2. Argmax match rates on Kodak-24, External-27, and Combined-32 are $22/48$, $26/54$, and $29/64$, respectively.}
+\end{table*}
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.86\textwidth]{fig_lambda_sensitivity.pdf}
+    \caption{PSNR sensitivity $\Delta\text{PSNR}$ relative to Baseline~A $(0.40, 0.40, 0.20)$ across the $9$ non-baseline candidates in $\mathcal{C}_{\Lambda}$ (mean of Seeds~1--2 at $10,000\text{ bits}$) for (a) five standard images \cite{mao2022ppvo} and (b) three confirmatory USC-SIPI images.}
+    \label{fig:lambda_sensitivity}
+\end{figure*}
+
+In Fig.~\ref{fig:lambda_sensitivity}, adjusting $\lambda$ on structured images spans $0.4283\text{ dB}$ on \textit{Boat} and $0.9870\text{ dB}$ on \texttt{5.2.10} ($10,000\text{ bits}$, Seeds~1--2), accompanied by a lower complexity threshold $T_{L1}^*$ ($228.56 \to 197.15$ on \textit{Boat}) and contracted context size $n_{L1}^*$ ($24 \to 12$ on \textit{Boat}; $12 \to 8$ on \texttt{5.2.10}) along with $604.0$ fewer modified pixels on \textit{Boat} and $14.4\%$ fewer on \texttt{5.2.10}. Across all $32$ images at $10,000\text{ bits}$ (Seeds~1--2; Table~\ref{tab:lambda_eval}), per-image weight tuning (Rule~C) reaches $+0.0728\text{ dB}$ gross ($95\%$ confidence interval $[+0.0345, +0.1243]\text{ dB}$, $25/2/5$, $p_{\text{Holm}}=1.88\cdot 10^{-6}$), $+0.0573\text{ dB}$ linear net, and estimated $+0.0644\text{ dB}$ real in-band net (using the five-image $10\text{k}$ $+4$-bit penalty), capturing $86.6\%$ of the discrete per-image oracle ceiling on the same $10\text{k}$ Seeds~1--2 protocol ($+0.0841\text{ dB}$). On out-of-sample External-27 ($10\text{k}$, Seeds~1--2), Rule~C reaches $+0.0751\text{ dB}$ gross and outperforms clean Rule~B by $+0.0367\text{ dB}$ ($15/6/6$, $p_W=5.14\cdot 10^{-3}$, $p_{\text{Holm}}=0.0230$). On Kodak-24 ($10\text{k}$, Seeds~1--2), Rule~C achieves $+0.0544\text{ dB}$ gross (estimated $+0.0460\text{ dB}$ net real, $17/2/5$, $p_{\text{Holm}}=1.34\cdot 10^{-4}$), outperforming Rule~B by $+0.0399\text{ dB}$ ($13/5/6$, $p_W=6.58\cdot 10^{-3}$, $p_{\text{Holm}}=0.0230$). Note that Rule~B on the five standard images (screened on Seed~0) and the global fixed weight $\Lambda_7$ ($+0.0378\text{ dB}$, chosen across all $32$ images) are in-sample, leaving External-27 and Kodak-24 as the clean out-of-sample evaluations for Rule~B. Raising the tie-breaker threshold exploratorily to $\tau=0.05\text{ dB}$ ($10\text{k}$, Seeds~1--2) eliminates negative images ($18/0/14$) while keeping $+0.0685\text{ dB}$ gross gain. Table~\ref{tab:lambda_eval} also lists unadjusted secondary benchmarks: leave-one-image-out selection ($+0.0259\text{ dB}$, $10\text{k}$ Seeds~1--2) and cross-payload transfer from $10,000$ to $20,000$ bits over Seeds~1--4 ($+0.0277\text{ dB}$ vs. $+0.0678\text{ dB}$ when calibrated at $20,000$ bits); implications of these transfer gaps and calibration runtimes ($44.77\text{ s}$ at $10,000$ bits; $106.22\text{ s}$ at $20,000$ bits) are discussed in Section~\ref{sec:limitations}.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Cross-Dataset Summary ($9$-Test Primary Holm Family) and Unadjusted Benchmarks for $\lambda$ Selection Across 32 Images ($10,000$ Bits Seeds~1--2 Except Cross-Payload Transfer at $20,000$ Bits Seeds~1--4)}
+    \label{tab:lambda_eval}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\textwidth}{L c c Y c c c}
+        \toprule
+        \textbf{Scope / Strategy} & \textbf{$N$} & \textbf{Payload (Seeds)} & \textbf{Mean $\Delta$PSNR [95\% CI]} & \textbf{$+/-/0$} & \textbf{$p_W$ ($p_{\text{Holm}}$)} & \textbf{Net Lin. / Est. Real (dB)} \\
+        \midrule
+        \multicolumn{7}{l}{\textit{Primary $9$-Test Family (Step-Down Holm--Bonferroni with Monotonicity Over \texttt{\{Kodak-24, External-27, Combined-32\}} $\times$ \texttt{\{Rule~B, Rule~C, C$-$B\}})}} \\
+        Rule~B ($\Lambda_9$, Kodak-24, clean) & $24$ & 10k (S1--2) & $+0.0145$ & $13/4/7$ & $9.84\cdot 10^{-2}$ ($0.0984$ n.s.) & $+0.0145$ / $+0.0145$ \\
+        Rule~C ($\mathcal{C}_{\Lambda}$, Kodak-24) & $24$ & 10k (S1--2) & $+0.0544$ & $17/2/5$ & $1.91\cdot 10^{-5}$ ($1.34\cdot 10^{-4}$) & $+0.0389$ / $+0.0460^*$ \\
+        Difference $\text{C}-\text{B}$ (Kodak-24) & $24$ & 10k (S1--2) & $+0.0399$ & $13/5/6$ & $6.58\cdot 10^{-3}$ ($0.0230$) & --- \\
+        Rule~B (External-27, clean) & $27$ & 10k (S1--2) & $+0.0384$ & $16/4/7$ & $2.96\cdot 10^{-2}$ ($0.0592$ n.s.) & $+0.0384$ / $+0.0384$ \\
+        Rule~C (External-27) & $27$ & 10k (S1--2) & $+0.0751$ & $20/2/5$ & $4.77\cdot 10^{-6}$ ($3.82\cdot 10^{-5}$) & $+0.0596$ / $+0.0667^*$ \\
+        Difference $\text{C}-\text{B}$ (External-27) & $27$ & 10k (S1--2) & $+0.0367$ & $15/6/6$ & $5.14\cdot 10^{-3}$ ($0.0230$) & --- \\
+        Rule~B (Combined-32; 5 in-sample) & $32$ & 10k (S1--2) & $+0.0377$ [$+0.0101, +0.0812$] & $21/4/7$ & $4.60\cdot 10^{-3}$ ($0.0230$) & $+0.0377$ / $+0.0377$ \\
+        \textbf{Rule~C (Combined-32)} & $32$ & 10k (S1--2) & $\mathbf{+0.0728}$ [$+0.0345, +0.1243$] & $25/2/5$ & $2.09\cdot 10^{-7}$ ($\mathbf{1.88\cdot 10^{-6}}$) & $\mathbf{+0.0573}$ / $\mathbf{+0.0644}^*$ \\
+        Difference $\text{C}-\text{B}$ (Combined-32) & $32$ & 10k (S1--2) & $+0.0351$ & $18/7/7$ & $3.51\cdot 10^{-3}$ ($0.0210$) & --- \\
+        \midrule
+        \multicolumn{7}{l}{\textit{Unadjusted Benchmarks (Excluded from Primary Holm Correction; Raw Uncorrected $p_W$ vs. Baseline~A $= 63.0272\text{ dB}$ at 10k S1--2)}} \\
+        Worst fixed weight $\Lambda_2=(0,1,0)$ & $32$ & 10k (S1--2) & $-0.0789$ & $5/16/11$ & $3.28\cdot 10^{-3}$ (uncorr.) & $-0.0789$ \\
+        Uniform random choice $1/10$ & $32$ & 10k (S1--2) & $-0.0006$ & $15/15/2$ & $0.440$ (uncorr., n.s.) & $-0.0006$ \\
+        Global in-sample best $\Lambda_7=(0.3,0.2,0.5)$ & $32$ & 10k (S1--2) & $+0.0378$ & $16/7/9$ & $0.0384$ (uncorr.) & $+0.0378$ \\
+        Leave-one-image-out fixed ($31 \to 1$) & $32$ & 10k (S1--2) & $+0.0259$ & $15/8/9$ & $0.260$ (uncorr., n.s.) & $+0.0259$ \\
+        Strict tie-breaker Rule~C ($\tau=0.05\text{ dB}$) & $32$ & 10k (S1--2) & $+0.0685$ & $18/0/14$ & $1.96\cdot 10^{-4}$ (uncorr.) & $+0.0530$ / $+0.0601^*$ \\
+        Per-image oracle on S1--2 (ceiling) & $32$ & 10k (S1--2) & $+0.0841$ & $28/0/4$ & $3.90\cdot 10^{-6}$ (uncorr.) & --- \\
+        \textbf{Cross-payload transfer} $\lambda^*_{10\text{k}}\to 20\text{k}$ & $32$ & 20k (S1--4) & $+0.0277$ & $18/12/2$ & $0.146$ (uncorr., n.s.) & $+0.0276^\dagger$ / $+0.0169^*$ \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: Holm $p_{\text{Holm}}$ is recomputed cleanly over the $9$ primary tests above using \texttt{lambda\_per\_image\_rules.csv} (identical to \texttt{lambda\_summary\_by\_dataset.csv}; n.s. = not significant at $\alpha=0.05$). Lower-panel benchmarks are unadjusted ($p_W$ uncorrected). At $10\text{k}$, the $+4$-bit penalty is $-0.0155\text{ dB}$ (linear) and $-0.0084\text{ dB}$ (measured in-band on $5$ standard $512\times 512$ images). $^*$Estimated using the five-image border-pixel in-band penalty extrapolated to $24/27/32$ images (including Kodak $768\times 512$). $^\dagger$At $20\text{k}$, $+4$-bit linear penalty ($-0.0001\text{ dB}$) is a far backward extrapolation from $+20/+32$-bit fits (see Table~\ref{tab:combined_matrix}). Rule~C $10\times$ calibration averages $44.77\text{ s/image}$ ($10\text{k}$) and $106.22\text{ s/image}$ ($20\text{k}$).}
+\end{table*}
+
+% ------------------------------------------------------------------------------
+\subsection{Results of Inter-Layer Parameter Search (H1) and Greedy-MSE Upper-Bound Pilot (H1c)}
+\label{sec:res_k2}
+
+Evaluating $\text{ACC}(n,t)$ across all $39$ candidates in $\Omega$ on the five standard images (Seed~0) yields high pool-wide rank and linear correlation ($\bar{\rho}_{\text{Spearman}}=+0.831$, $\bar{r}_{\text{Pearson}}=+0.882$ at $10,000$ bits; $\bar{\rho}=+0.911$, $\bar{r}=+0.928$ at $20,000$ bits). Even so, pool-wide correlation does not mean $\text{ACC}$ picks the true minimum-distortion pair: its top-ranked candidate leaves a proxy-to-oracle PSNR gap of $+0.0677\text{ dB}$ ($10,000$ bits) and $+0.0212\text{ dB}$ ($20,000$ bits).
+
+Table~\ref{tab:h1_main} presents the complete per-image, per-collection, and aggregate results for V0, full per-layer search (H1a), and windowed per-layer search (H1b) across 960 runs (5 seeds~0--4 $\times 32$ images $\times 2$ payloads; 320 runs per variant), reporting both absolute PSNR ($\pm\text{SD}$), structural similarity (SSIM), and matched $\Delta\text{PSNR}$, while Table~\ref{tab:h1_per_layer} reports the per-layer ablation (150 runs on the five standard images over Seeds~0--4) and Figs.~\ref{fig:layer_trajectories}--\ref{fig:h1_runtime} illustrate parameter trajectories and search runtime. On the five standard images (Seeds~0--4, 50 runs/variant), H1a and H1b update Layers~2 through~4 parameters away from Layer~1 in $86.0\%$ ($43/50$) and $84.0\%$ ($42/50$) of runs, reaching $+0.1123\pm 0.0327\text{ dB}$ on \textit{Baboon} at 10,000 bits (cutting 1,016 modified pixels) and $+0.0478\pm 0.0160\text{ dB}$ on \textit{Boat} at 20,000 bits (cutting 657 modified pixels). Across all 32 images over all five seeds (Seeds~0--4, 320 runs/variant; Table~\ref{tab:stat_tests_h1}), both variants yield positive Wilcoxon shifts ($+0.0185\pm 0.0386\text{ dB}$ for H1a, $27/3/2$, $p_{\text{Holm}}=1.03\cdot 10^{-5}$; $+0.0145\pm 0.0294\text{ dB}$ for H1b, $26/3/3$, $p_{\text{Holm}}=1.03\cdot 10^{-5}$; rank-biserial effect sizes $r_{\text{rb}} > 0.90$). When evaluated strictly on the unseen Seeds~1--4 split of Table~\ref{tab:combined_matrix} (256 runs/variant), four-decimal rounded means match ($+0.0185$ and $+0.0145\text{ dB}$ from $+0.018451$ and $+0.014516\text{ dB}$), while dropping Seed~0 shifts one marginal image for H1b ($26/3/3 \to 27/2/3$) and changes the Holm-corrected family ($p_{\text{Holm}}=3.33\cdot 10^{-6}$ for H1a and $2.55\cdot 10^{-6}$ for H1b). Single-layer adaptation on the five standard images (Table~\ref{tab:h1_per_layer}) captures $29.5\%\text{--}43.9\%$ ($+0.0132$ to $+0.0197\text{ dB}$ out of $+0.0449\text{ dB}$ at 10,000 bits) and $12.7\%\text{--}58.1\%$ ($+0.0014$ to $+0.0066\text{ dB}$ out of $+0.0113\text{ dB}$ at 20,000 bits) of full H1a gains.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Three-Way Evaluation of V0, H1a, and H1b on Five Standard Images and 32-Image Aggregates (Mean $\pm$ SD Over Seeds~0--4, 960 Runs Total)}
+    \label{tab:h1_main}
+    \scriptsize
+    \setlength{\tabcolsep}{1.4pt}
+    \begin{tabularx}{\textwidth}{l c Y Y Y | Y Y Y}
+        \toprule
+        \textbf{Image / Scope} & \textbf{Pay. (Runs)} & \textbf{V0 PSNR (SSIM)} & \textbf{H1a PSNR (SSIM)} & \textbf{H1b PSNR (SSIM)} & \textbf{$\Delta$PSNR H1a$-$V0} & \textbf{$\Delta$PSNR H1b$-$V0} & \textbf{$\Delta$PSNR H1b$-$H1a} \\
+        \midrule
+        Airplane & 10k (5) & $64.3621\pm 0.0284$ $(0.99964)$ & $64.3589\pm 0.0366$ $(0.99964)$ & $64.3568\pm 0.0300$ $(0.99964)$ & $-0.0032\pm 0.0286$ & $-0.0053\pm 0.0220$ & $-0.0021\pm 0.0138$ \\
+        Baboon   & 10k (5) & $56.7525\pm 0.0166$ $(0.99932)$ & $\mathbf{56.8648\pm 0.0292}$ $(0.99927)$ & $56.8210\pm 0.0157$ $(0.99926)$ & $\mathbf{+0.1123\pm 0.0327}$ & $\mathbf{+0.0685\pm 0.0172}$ & $-0.0438\pm 0.0322$ \\
+        Barbara  & 10k (5) & $61.9484\pm 0.0218$ $(0.99950)$ & $61.9719\pm 0.0089$ $(0.99951)$ & $61.9685\pm 0.0061$ $(0.99951)$ & $+0.0235\pm 0.0166$ & $+0.0201\pm 0.0164$ & $-0.0034\pm 0.0046$ \\
+        Boat     & 10k (5) & $60.0590\pm 0.0103$ $(0.99943)$ & $60.1016\pm 0.0144$ $(0.99940)$ & $60.1073\pm 0.0191$ $(0.99941)$ & $+0.0426\pm 0.0178$ & $+0.0483\pm 0.0173$ & $+0.0057\pm 0.0204$ \\
+        Peppers  & 10k (5) & $60.5680\pm 0.0306$ $(0.99939)$ & $60.6170\pm 0.0280$ $(0.99941)$ & $60.6065\pm 0.0204$ $(0.99941)$ & $+0.0490\pm 0.0362$ & $+0.0385\pm 0.0274$ & $-0.0105\pm 0.0417$ \\
+        Airplane & 20k (5) & $60.8222\pm 0.0122$ $(0.99922)$ & $60.8097\pm 0.0186$ $(0.99921)$ & $60.8164\pm 0.0077$ $(0.99922)$ & $-0.0126\pm 0.0149$ & $-0.0058\pm 0.0082$ & $+0.0068\pm 0.0138$ \\
+        Baboon   & 20k (5) & $50.7912\pm 0.0283$ $(0.99857)$ & $50.7912\pm 0.0283$ $(0.99857)$ & $50.7912\pm 0.0283$ $(0.99857)$ & $0.0000\pm 0.0000$ & $0.0000\pm 0.0000$ & $0.0000\pm 0.0000$ \\
+        Barbara  & 20k (5) & $58.1638\pm 0.0098$ $(0.99893)$ & $58.1807\pm 0.0176$ $(0.99892)$ & $58.1705\pm 0.0198$ $(0.99892)$ & $+0.0169\pm 0.0249$ & $+0.0067\pm 0.0255$ & $-0.0102\pm 0.0083$ \\
+        Boat     & 20k (5) & $55.9118\pm 0.0102$ $(0.99871)$ & $55.9596\pm 0.0198$ $(0.99870)$ & $55.9390\pm 0.0183$ $(0.99868)$ & $+0.0478\pm 0.0160$ & $+0.0272\pm 0.0200$ & $-0.0207\pm 0.0205$ \\
+        Peppers  & 20k (5) & $56.8126\pm 0.0118$ $(0.99870)$ & $56.8169\pm 0.0074$ $(0.99870)$ & $56.8169\pm 0.0074$ $(0.99870)$ & $+0.0043\pm 0.0153$ & $+0.0043\pm 0.0153$ & $0.0000\pm 0.0000$ \\
+        \midrule
+        \textbf{Standard-5} & 10k (25) & $60.7380$ $(0.99946)$ & $60.7828$ $(0.99945)$ & $60.7720$ $(0.99945)$ & $+0.0449\pm 0.0465$ & $+0.0340\pm 0.0317$ & $-0.0108\pm 0.0296$ \\
+        \textbf{Std-5 Non-Baboon} & 10k (20) & $61.7344$ $(0.99949)$ & $61.7624$ $(0.99949)$ & $61.7598$ $(0.99949)$ & $+0.0280$ & $+0.0254$ & $-0.0026$ \\
+        \textbf{Standard-5} & 20k (25) & $56.5003$ $(0.99883)$ & $56.5116$ $(0.99882)$ & $56.5068$ $(0.99882)$ & $+0.0113\pm 0.0257$ & $+0.0065\pm 0.0189$ & $-0.0048\pm 0.0145$ \\
+        \textbf{Standard-5} & Comb. (50) & $58.6192$ $(0.99914)$ & $58.6472$ $(0.99914)$ & $58.6394$ $(0.99913)$ & $+0.0281\pm 0.0409$ & $+0.0203\pm 0.0293$ & $-0.0078\pm 0.0233$ \\
+        \textbf{Excl. Baboon 10k} & 9 cells (45) & --- & --- & --- & $+0.0187$ & $+0.0149$ & $-0.0038$ \\
+        \midrule
+        \textbf{Confirm-3} & Comb. (30) & $59.4540$ $(0.99924)$ & $59.4665$ $(0.99924)$ & $59.4654$ $(0.99924)$ & $+0.0125\pm 0.0228$ & $+0.0114\pm 0.0206$ & $-0.0011\pm 0.0100$ \\
+        \textbf{Kodak-24} & 10k (120) & $63.7222$ $(0.99972)$ & $63.7354$ $(0.99972)$ & $63.7345$ $(0.99972)$ & $+0.0132\pm 0.0329$ & $+0.0123\pm 0.0306$ & $-0.0009\pm 0.0133$ \\
+        \textbf{Kodak-24} & 20k (120) & $60.5640$ $(0.99940)$ & $60.5854$ $(0.99940)$ & $60.5790$ $(0.99940)$ & $+0.0214\pm 0.0448$ & $+0.0150\pm 0.0299$ & $-0.0064\pm 0.0251$ \\
+        \textbf{Kodak-24} & Comb. (240) & $62.1431$ $(0.99956)$ & $62.1604$ $(0.99956)$ & $62.1567$ $(0.99956)$ & $+0.0173\pm 0.0394$ & $+0.0136\pm 0.0302$ & $-0.0036\pm 0.0202$ \\
+        \textbf{External-27} & Comb. (270) & $61.8443$ $(0.99952)$ & $61.8611$ $(0.99952)$ & $61.8577$ $(0.99952)$ & $+0.0168\pm 0.0379$ & $+0.0134\pm 0.0293$ & $-0.0034\pm 0.0193$ \\
+        \textbf{Combined-32} & Comb. (320) & $61.3404$ $(0.99946)$ & $61.3589$ $(0.99946)$ & $61.3548$ $(0.99946)$ & $\mathbf{+0.0185\pm 0.0386}$ & $\mathbf{+0.0145\pm 0.0294}$ & $-0.0041\pm 0.0200$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+\begin{table}[htbp]
+    \centering
+    \caption{Per-Layer H1 Ablation ($\Delta\text{PSNR}$ vs. V0 in dB, 5 Standard Images $\times$ 5 Seeds~0--4, 150 Runs)}
+    \label{tab:h1_per_layer}
+    \scriptsize
+    \setlength{\tabcolsep}{3.0pt}
+    \begin{tabularx}{\columnwidth}{L c c}
+        \toprule
+        \textbf{Layer Adaptation Configuration} & \textbf{10k Payload} & \textbf{20k Payload} \\
+        \midrule
+        \texttt{L1+L2} ($L_3,L_4$ copy $L_1$) & $+0.0147 \pm 0.0246$ & $+0.0066 \pm 0.0186$ \\
+        \texttt{L1+L3} ($L_2,L_4$ copy $L_1$) & $+0.0197 \pm 0.0295$ & $+0.0014 \pm 0.0128$ \\
+        \texttt{L1+L4} ($L_2,L_3$ copy $L_1$) & $+0.0132 \pm 0.0148$ & $+0.0041 \pm 0.0131$ \\
+        \textbf{Full H1a} ($L_1,L_2,L_3,L_4$ free) & $\mathbf{+0.0449 \pm 0.0465}$ & $\mathbf{+0.0113 \pm 0.0257}$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.88\textwidth]{fig_layer_param_trajectories.pdf}
+    \caption{Context-size trajectories $n_l^*$ and selected pairs $(n_l^*, t_l^*)$ from Layer~1 to Layer~4 on Seed~0 for V0, H1a, and H1b: (a) \textit{Baboon} 10k, (b) \textit{Barbara} 10k, and (c) \textit{Boat} 20k.}
+    \label{fig:layer_trajectories}
+\end{figure*}
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Formal Statistical Tests for H1 Using Per-Image Independent Units (10k \& 20k Combined, Seeds~0--4, 320 Runs/Variant; $p_{\text{Holm}}$ Across 9 Primary Tests)}
+    \label{tab:stat_tests_h1}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\textwidth}{L c Y c c c c}
+        \toprule
+        \textbf{Scope (Unit)} & \textbf{Test} & \textbf{Mean $\Delta$ [95\% CI]} & \textbf{$+/-/0$} & \textbf{Effect ($r_{\text{rb}}$ / $d_z$)} & \textbf{Wilcoxon $W$ ($p_W$)} & \textbf{$p_{\text{Holm}}$} \\
+        \midrule
+        \multicolumn{7}{l}{\textit{Primary Inferential Analysis (Per-Image Independent Units)}} \\
+        Kodak-24 ($n=24$) & H1a$-$V0 & $+0.0173$ [$+0.0094, +0.0267$] & $20/2/2$ & $+0.913$ / $+0.819$ & $13.0$ ($4.20\cdot 10^{-5}$) & $1.68\cdot 10^{-4}$ \\
+        Kodak-24 ($n=24$) & H1b$-$V0 & $+0.0136$ [$+0.0081, +0.0200$] & $19/2/3$ & $+0.929$ / $+0.888$ & $9.0$ ($3.15\cdot 10^{-5}$) & $1.57\cdot 10^{-4}$ \\
+        Kodak-24 ($n=24$) & H1b$-$H1a & $-0.0036$ [$-0.0081, +0.0003$] & $3/12/9$ & $-0.550$ / $-0.360$ & $27.0$ ($0.0637$) & $0.0533$ (n.s.) \\
+        External-27 ($n=27$) & H1a$-$V0 & $+0.0168$ [$+0.0097, +0.0251$] & $23/2/2$ & $+0.920$ / $+0.839$ & $13.0$ ($8.16\cdot 10^{-6}$) & $4.90\cdot 10^{-5}$ \\
+        External-27 ($n=27$) & H1b$-$V0 & $+0.0134$ [$+0.0083, +0.0191$] & $22/2/3$ & $+0.935$ / $+0.924$ & $9.0$ ($5.13\cdot 10^{-6}$) & $3.59\cdot 10^{-5}$ \\
+        External-27 ($n=27$) & H1b$-$H1a & $-0.0034$ [$-0.0074, +0.0001$] & $3/14/10$ & $-0.542$ / $-0.362$ & $35.0$ ($0.0495$) & $0.0533$ (n.s.) \\
+        \textbf{Combined-32 ($n=32$)} & H1a$-$V0 & $+0.0185$ [$+0.0118, +0.0258$] & $\mathbf{27/3/2}$ & $+0.901$ / $+0.893$ & $23.0$ ($1.19\cdot 10^{-6}$) & $\mathbf{1.03\cdot 10^{-5}}$ \\
+        \textbf{Combined-32 ($n=32$)} & H1b$-$V0 & $+0.0145$ [$+0.0095, +0.0197$] & $\mathbf{26/3/3}$ & $+0.913$ / $+0.965$ & $19.0$ ($1.14\cdot 10^{-6}$) & $\mathbf{1.03\cdot 10^{-5}}$ \\
+        Combined-32 ($n=32$) & H1b$-$H1a & $-0.0041$ [$-0.0082, -0.0006$] & $4/18/10$ & $-0.668$ / $-0.383$ & $42.0$ ($4.68\cdot 10^{-3}$) & $0.0141$ \\
+        \midrule
+        \multicolumn{7}{l}{\textit{Small-Subgroup Descriptives \& Secondary Cell-Level Tests ($n=5$ has $p_{\min}=0.0625$)}} \\
+        Std-5 (Image $n=5$) & H1a / H1b & $+0.0281$ / $+0.0203$ & $4/1/0$ & $+0.867$ / $+1.137$ & $1.0$ ($0.1250$) & Descriptive \\
+        Combined-32 (Cell $n=64$) & H1a / H1b & $+0.0185$ / $+0.0145$ & $40/13/11$ / $40/12/12$ & $+0.720$ / $+0.741$ & $200.0$ / $185.0$ & $5.03\cdot 10^{-6}$ / $4.43\cdot 10^{-6}$ \\
+        \bottomrule
+    \end{tabularx}
+\end{table*}
+
+On search runtime (Fig.~\ref{fig:h1_runtime}), local-window pruning in H1b cuts search time by $23.4\%$ in the 150-run batch log ($1.791$ vs. $2.338\text{ s}$) and by $24.7\%$ in post-warmup single-threaded benchmarks ($1.571$ vs. $2.087\text{ s}$) relative to full search H1a, while remaining $2.97\times$ baseline V0 search time ($0.530\text{ s}$) and keeping total embedding time at $1.32\times$ baseline V0 ($4.142$ vs. $3.132\text{ s}$) compared with $1.48\times$ for H1a ($4.649\text{ s}$).
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.90\columnwidth]{fig_h1_runtime.pdf}
+    \caption{Parameter-search runtime $t_{\text{search}}$ for V0, H1b, and H1a across the 150-run batch log (five standard images $\times 5$ seeds $\times 2$ payloads) and post-warmup single-threaded JIT benchmarks.}
+    \label{fig:h1_runtime}
+\end{figure}
+
+To examine whether replacing $\text{ACC}$ with direct per-layer distortion measurement closes the H1 gap, a single-seed pilot ($5$ standard images $\times 2$ payloads, Seed~0 only, no statistical claim) evaluated an upper-bound greedy trial-MSE selector (H1c) that runs full trial embedding and 2D mapping on all $39$ pairs per layer while keeping the $+18$-bit index cost. On this pilot, H1c averages $\Delta\text{PSNR}(\text{H1c}-\text{H1a}) = +0.0331\text{ dB}$ ($9$ positive cells, $1$ negative on \textit{Baboon} $20\text{k}$ at $-0.0353\text{ dB}$), falling below the pre-registered $0.05\text{ dB}$ stopping rule (negative result) while costing $14.20\times$ average total runtime relative to H1a ($92.75\text{ s}$ vs. $6.53\text{ s}$; mean per-cell ratio $15.48\times$, range $5.48\times\text{--}19.90\times$). Along H1c's intermediate layer states, $\text{ACC}$ matches the MSE-minimum pair in $21/40$ decisions ($4/10$ at Layer~1) with an average per-layer regret of $0.0303\text{ dB}$ ($0.0443\text{ dB}$ at Layer~1), pointing toward the lightweight two-stage selector noted in Section~\ref{sec:conclusions}.
+
+% ------------------------------------------------------------------------------
+\subsection{Integrated Evaluation, Bit-Coding Sensitivity, and Two-Axis Trade-Off}
+\label{sec:res_combined}
+
+To convert out-of-band gains into net gains when metadata travels in-band \cite{kim2026accounting}, two penalty models are applied: (1) two-point linear regression fitted to V0 runs at $+20$ and $+32$ extra bits:
+\begin{align}
+    \text{Penalty}_{10k}(x) &= -0.018806 - 0.00020704 (x - 20) \;\;[\text{dB}], \label{eq:penalty_10k} \\
+    \text{Penalty}_{20k}(x) &= -0.011770 - 0.00072716 (x - 20) \;\;[\text{dB}], \label{eq:penalty_20k}
+\end{align}
+giving $-0.0155$ and $-0.0001\text{ dB}$ at $+4\text{ bits}$; and (2) direct prefix-matched border-pixel in-band embedding for $x \in \{4, 18, 22\}\text{ bits}$ (150 V0 runs across five standard $512\times 512$ images $\times 5$ seeds, all zero extraction error; plus 150 matching unperturbed baseline runs, 300 audit runs total), giving monotonic penalties of $-0.0084$, $-0.0264$, and $-0.0293\text{ dB}$ at 10,000 bits and $-0.0108$, $-0.0109$, and $-0.0127\text{ dB}$ at 20,000 bits (combined means $-0.0096$, $-0.0187$, and $-0.0210\text{ dB}$). Table~\ref{tab:h1_netgain} reports the resulting standalone H1 net-gain projections ($+18$ bits) on the five standard images under both penalty models.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Standalone H1 Net Gain Estimates ($+18$ Bits, Five Standard $512\times 512$ Images, Seeds~0--4) Under Linear and Measured In-Band Penalty Models}
+    \label{tab:h1_netgain}
+    \scriptsize
+    \setlength{\tabcolsep}{2.2pt}
+    \begin{tabularx}{\columnwidth}{L c c c c}
+        \toprule
+        \textbf{Method / Scope ($+18\text{b}$)} & \textbf{Pay.} & \textbf{Gross Gain} & \textbf{Linear Est. (Net)} & \textbf{Real In-Band (Net)} \\
+        \midrule
+        H1a (5 std. images) & 10k & $+0.0449$ & $-0.0184$ ($+0.0265$) & $-0.0264$ ($+0.0185$) \\
+        H1a (4 non-Baboon) & 10k & $+0.0280$ & $-0.0184$ ($+0.0096$) & $-0.0264$ ($+0.0016$) \\
+        H1a (9 Std-5 non-Bab10k) & Comb. & $+0.0187$ & $-0.0144$ ($+0.0043$) & $-0.0187$ ($0.0000$) \\
+        H1b (5 std. images) & 10k & $+0.0340$ & $-0.0184$ ($+0.0156$) & $-0.0264$ ($+0.0076$) \\
+        H1a (5 std. images) & 20k & $+0.0113$ & $-0.0103$ ($+0.0010$) & $-0.0109$ ($+0.0004$) \\
+        H1b (5 std. images) & 20k & $+0.0065$ & $-0.0103$ ($-0.0038$) & $-0.0109$ ($-0.0044$) \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: The 95\% CI of the measured $+18$-bit border-pixel in-band penalty on the five standard images (Seeds~0--4) is $[-0.0382, -0.0143]\text{ dB}$ at 10k and $[-0.0209, -0.0017]\text{ dB}$ at 20k.}
+\end{table}
+
+Table~\ref{tab:combined_matrix} and Fig.~\ref{fig:pareto_tradeoff} report the complete $3\times 3$ factorial matrix across $32$ images (unseen Seeds~1--4). Along the metadata-bit and decoder-cost axis (Panel~(a) of Fig.~\ref{fig:pareto_tradeoff}), fixed \texttt{Rule~B} (\texttt{B+V0}, $0\text{ bits}$, $1.0\times$ encoder) yields $+0.0337\text{ dB}$ over $252/256$ valid runs (failing \textit{Baboon} at $20,000$ bits), while per-image weight tuning \texttt{C+V0} ($+4\text{ bits}$, $1.0\times$ decoder) yields $+0.0699\text{ dB}$ gross ($+0.0347\text{ dB}$ above \texttt{B+V0} on the matched $252$ runs, $p_W=3.98\cdot 10^{-6}$), $+0.0621\text{ dB}$ linear net, and $+0.0603\text{ dB}$ estimated real in-band net across all $256/256$ valid runs, with $17/32$ ($53.1\%$) of images improving by at least $+0.05\text{ dB}$ and $30/0/2$ win/loss/tie counts ($p_{\text{Holm}}=1.49\cdot 10^{-8}$). Combining per-image weight tuning with full per-layer search (\texttt{C+H1a}) raises gross PSNR to $+0.0792\text{ dB}$ ($+0.0630\text{ dB}$ linear net; $+0.0582\text{ dB}$ real net at $+22\text{ bits}$), followed by \texttt{C+H1b} ($+0.0764\text{ dB}$ gross; $+0.0601\text{ dB}$ linear; $+0.0554\text{ dB}$ real). Relative to \texttt{C+V0}, adding full per-layer search in \texttt{C+H1a} adds $+0.0093\text{ dB}$ gross ($0.0792 - 0.0699\text{ dB}$, $23/7/2$, $p_W=2.19\cdot 10^{-3}$), roughly half of standalone \texttt{A+H1a}'s $+0.0185\text{ dB}$ gain; thus the two adaptive axes are sub-additive, and the $+18$ extra parameter bits erase that gross increment on a real in-band net basis ($+0.0582$ vs.\ $+0.0603\text{ dB}$). Under uniform $+18$-bit coding, standalone \texttt{A+H1a} and \texttt{A+H1b} give $+0.0041$ and $+0.0002\text{ dB}$ linear net ($-0.0002$ and $-0.0042\text{ dB}$ real net). Switching windowed search H1b to relative $+12$-bit indexing (Section~\ref{sec:side_info}) cuts the linear penalty from Eqs.~\eqref{eq:penalty_10k}--\eqref{eq:penalty_20k} to $-0.0116\text{ dB}$ ($-0.0172$ at $10,000$ bits; $-0.0060$ at $20,000$ bits) and linearly interpolates the real in-band penalty to $-0.0148\text{ dB}$, moving \texttt{A+H1b} to $+0.0030\text{ dB}$ linear net ($-0.0003\text{ dB}$ real). On the encoder-time axis (Panel~(b) of Fig.~\ref{fig:pareto_tradeoff}), \texttt{A+H1b} ($1.32\times$) and \texttt{A+H1a} ($1.48\times$) ratios derive from the single-session interleaved benchmark ($3$ standard images $\times 3$ repeats at $10\text{k}$ Seed~0), whereas Rule~C's nominal $11.0\times$ total encoder factor ($11.32\times$ for \texttt{C+H1b}; $11.48\times$ for \texttt{C+H1a}) counts $10$ Seed~0 calibration passes plus $1$ embedding pass constructively; in the full $32$-image CSV logs, Seed~0 calibration averages $44.77\text{ s/image}$ at $10\text{k}$ and $106.22\text{ s/image}$ at $20\text{k}$ (versus $4.10\text{ s}$ and $5.92\text{ s}$ for single-pass \texttt{A+V0}).
+
+Across the full $3\times 3$ matrix on unseen Seeds~1--4, structural similarity remains close to $1.0$ for every variant: combined $32$-image mean SSIM is $0.999462$ for \texttt{A+V0} ($0.99965$ at $10\text{k}$; $0.99927$ at $20\text{k}$), $0.999463$ for \texttt{A+H1a}, $0.999461$ for \texttt{A+H1b}, $0.999476$ for \texttt{B+V0} (over $252$ valid runs), $0.999465$ for \texttt{C+V0} ($0.99965$ at $10\text{k}$; $0.99928$ at $20\text{k}$; $+0.0000025$ vs. \texttt{A+V0}), and $0.999466$ for \texttt{C+H1a}. Under real border-pixel in-band embedding ($150$ V0 runs), full-image SSIM stays nearly flat at $0.999456$, $0.999424$, and $0.999423$ ($10\text{k}$) and $0.998825$, $0.998825$, and $0.998826$ ($20\text{k}$) for $+4$, $+18$, and $+22$ extra bits.
+
+\begin{figure*}[htbp]
+    \centering
+    \includegraphics[width=0.92\textwidth]{fig_pareto_tradeoff.pdf}
+    \caption{Two-axis net performance trade-off (real in-band net $\Delta\text{PSNR}$ vs. \texttt{A+V0}, combined 32 images, Seeds~1--4): (a) against side-information overhead $\Delta B$, showing the relative-index shift of H1b from $+18\text{b}$ to $+12\text{b}$; (b) against total encoder time ratio relative to V0 (log scale), combining single-session interleaved timings for \texttt{H1b}/\texttt{H1a} ($1.32\times$/$1.48\times$ on $3$ standard images $\times 3$ repeats at $10\text{k}$ Seed~0) with the constructive $10{+}1$ pass model for Rule~C ($11.0\times$; batch Seed~0 logs average $44.77\text{ s}$ at $10\text{k}$ and $106.22\text{ s}$ at $20\text{k}$). The hollow diamond for \texttt{B+V0}* marks capacity failure on \textit{Baboon} at $20\text{k}$ ($252/256$ valid).}
+    \label{fig:pareto_tradeoff}
+\end{figure*}
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Unified $3 \times 3$ Factorial Matrix Across 32 Images at $10,000$ and $20,000$ Bits on Out-of-Message Seeds~1--4 (Matched Valid Cases vs. \texttt{A+V0})}
+    \label{tab:combined_matrix}
+    \scriptsize
+    \setlength{\tabcolsep}{2.0pt}
+    \begin{tabularx}{\textwidth}{l c c c Y c c c c}
+        \toprule
+        \textbf{Method} & \textbf{Pay.} & \textbf{Valid} & \textbf{$\Delta B$} & \textbf{Gross $\Delta$PSNR [95\% CI]} & \textbf{Net Lin.$^\ddagger$} & \textbf{Est. Net Real$^*$} & \textbf{$\ge 0.05\text{dB}$} & \textbf{$+/-/0$ ($p_{\text{Holm}}^\dagger$)} \\
+        \midrule
+        \texttt{A+H1a} & Comb. & $256/256$ & $+18$ & $+0.0185$ [$+0.0118, +0.0255$] & $+0.0041$ & $-0.0002$ & $2/32$ & $27/3/2$ ($3.33\cdot 10^{-6}$) \\
+        \texttt{A+H1b} & Comb. & $256/256$ & $+18$ ($+12^\S$) & $+0.0145$ [$+0.0098, +0.0195$] & $+0.0002$ ($+0.0030^\S$) & $-0.0042$ ($-0.0003^\S$) & $0/32$ & $27/2/3$ ($2.55\cdot 10^{-6}$) \\
+        \texttt{B+V0}  & Comb. & $252/256$ & $+0$  & $+0.0337$ [$+0.0116, +0.0668$] & $+0.0337$ & $+0.0337$ & $8/32$ & $22/7/3$ ($1.82\cdot 10^{-3}$) \\
+        \texttt{B+H1a} & Comb. & $252/256$ & $+18$ & $+0.0523$ [$+0.0298, +0.0855$] & $+0.0379$ & $+0.0336$ & $13/32$ & $25/6/1$ ($5.15\cdot 10^{-6}$) \\
+        \texttt{B+H1b} & Comb. & $252/256$ & $+18$ & $+0.0510$ [$+0.0285, +0.0842$] & $+0.0366$ & $+0.0323$ & $13/32$ & $26/5/1$ ($4.86\cdot 10^{-6}$) \\
+        \textbf{\texttt{C+V0}}  & \textbf{Comb.} & $\mathbf{256/256}$ & $\mathbf{+4}$  & $\mathbf{+0.0699}$ [$+0.0420, +0.1064$] & $\mathbf{+0.0621}$ & $\mathbf{+0.0603}$ & $\mathbf{17/32}$ & $\mathbf{30/0/2}$ ($1.49\cdot 10^{-8}$) \\
+        \textbf{\texttt{C+H1a}} & \textbf{Comb.} & $\mathbf{256/256}$ & $+22$ & $\mathbf{+0.0792}$ [$+0.0508, +0.1158$] & $\mathbf{+0.0630}$ & $+0.0582$ & $16/32$ & $30/1/1$ ($1.96\cdot 10^{-8}$) \\
+        \texttt{C+H1b} & Comb. & $256/256$ & $+22$ & $+0.0764$ [$+0.0484, +0.1127$] & $+0.0601$ & $+0.0554$ & $16/32$ & $30/1/1$ ($1.96\cdot 10^{-8}$) \\
+        \midrule
+        \texttt{C+V0}  & 10k  & $128/128$ & $+4$  & $+0.0721$ & $+0.0566$ & $+0.0637$ & $11/32$ & $26/1/5$ ($1.04\cdot 10^{-7}$) \\
+        \texttt{C+H1b} & 10k  & $128/128$ & $+22$ & $+0.0780$ & $+0.0588$ & $+0.0487$ & $15/32$ & $26/1/5$ ($2.98\cdot 10^{-8}$) \\
+        \texttt{C+V0}  & 20k  & $128/128$ & $+4$  & $+0.0678$ & $+0.0677^\ddagger$ & $+0.0570$ & $17/32$ & $27/2/3$ ($3.73\cdot 10^{-8}$) \\
+        \texttt{C+H1b} & 20k  & $128/128$ & $+22$ & $+0.0747$ & $+0.0615$ & $+0.0620$ & $18/32$ & $30/1/1$ ($9.31\cdot 10^{-9}$) \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: $^\ddagger$Linear penalties from Eqs.~\eqref{eq:penalty_10k}--\eqref{eq:penalty_20k} ($-0.0155/-0.0001$ at $+4$b, $-0.0184/-0.0103$ at $+18$b, $-0.0192/-0.0132\text{ dB}$ at $+22$b); at $20\text{k}$ $+4$b, $-0.0001\text{ dB}$ is an unreliable far backward extrapolation from $+20/+32$b points (noise-sensitive vs. measured $-0.0108\text{ dB}$ in-band), so \textbf{Est. Net Real} is the primary net metric. $^*$Estimated by subtracting border-pixel in-band penalties measured on five $512\times 512$ standard images \cite{mao2022ppvo} ($-0.0096$, $-0.0187$, $-0.0210\text{ dB}$) and applied to all $32$ images (including $768\times 512$ Kodak). $^\S$Compact $+12$-bit relative-index estimate for H1b. $^\dagger$Seeds~1--4 omit calibration Seed~0 (hence \texttt{A+H1a}/\texttt{A+H1b} differ slightly in $p_{\text{Holm}}$ from Table~\ref{tab:stat_tests_h1}'s five-seed $0\text{--}4$ split while keeping the same $+0.0185/+0.0145\text{ dB}$ means); for \texttt{C} variants, $p_{\text{Holm}}$ reflects same-image out-of-message repeatability.}
+\end{table*}
+
+% ------------------------------------------------------------------------------
+\subsection{Contextual Literature Comparison and Payload Curve}
+\label{sec:comp_ref}
+
+Table~\ref{tab:comparative_literature} presents the matched Seeds~1--4 PSNR results alongside published values from recent pixel value ordering methods \cite{fan2024global,shi2025adaptive,he2025pixel,fan2025nonlocal,mao2022ppvo}. Within the matched reversible pipeline (right four columns), per-image weight tuning (\texttt{C+V0}) and combined tuning (\texttt{C+H1a}) improve over baseline \texttt{A+V0} across nearly all image-payload pairs, including a $+0.1651\text{ dB}$ improvement on textured \textit{Baboon} at $20,000$ bits ($50.9462$ vs. $50.7811\text{ dB}$). Because baseline \texttt{A+V0} follows the public reference code (Table~\ref{tab:discrepancy}), it sits $+0.1434\text{ dB}$ above the printed figures of \cite{mao2022ppvo} on average; therefore, the left and right panels are separated by protocol, and all direct claims compare matched variants against \texttt{A+V0}.
+
+\begin{table*}[htbp]
+    \centering
+    \caption{Contextual PSNR (dB) Comparison with Literature Pixel Value Ordering Methods \cite{mao2022ppvo} and Paired Variants on Seeds~1--4}
+    \label{tab:comparative_literature}
+    \scriptsize
+    \setlength{\tabcolsep}{1.6pt}
+    \begin{tabularx}{\textwidth}{l c | c c c c c | Y Y Y Y}
+        \toprule
+        \textbf{Image} & \textbf{Pay.} & \textbf{Fan24 \cite{fan2024global}} & \textbf{Shi25 \cite{shi2025adaptive}} & \textbf{He25 \cite{he2025pixel}} & \textbf{Fan25 \cite{fan2025nonlocal}} & \textbf{Mao \cite{mao2022ppvo}} & \textbf{\texttt{A+V0}} & \textbf{\texttt{B+V0}} & \textbf{\texttt{C+V0}} & \textbf{\texttt{C+H1a}} \\
+        \midrule
+        Airplane & 10k & $64.21$ & $\mathbf{64.58}$ & $64.30$ & $64.26$ & $64.38$ & $64.3515$ & $\mathbf{64.3561}$ & $\mathbf{64.3561}$ & $64.3508$ \\
+        Baboon   & 10k & $55.85$ & $56.26$ & $55.76$ & $56.22$ & $\mathbf{56.68}$ & $56.7564$ & $56.8094$ & $56.8219$ & $\mathbf{56.8493}$ \\
+        Barbara  & 10k & $61.49$ & $\mathbf{61.99}$ & $61.71$ & $61.50$ & $61.78$ & $61.9461$ & $61.9729$ & $61.9766$ & $\mathbf{61.9976}$ \\
+        Boat     & 10k & $59.14$ & $59.79$ & $\mathbf{59.80}$ & $59.59$ & $59.69$ & $60.0605$ & $60.1161$ & $\mathbf{60.2283}$ & $60.2041$ \\
+        Peppers  & 10k & $59.24$ & $60.16$ & $59.69$ & $60.19$ & $\mathbf{60.56}$ & $60.5760$ & $\mathbf{60.6027}$ & $60.5685$ & $60.5998$ \\
+        \midrule
+        Airplane & 20k & $60.41$ & $60.90$ & $\mathbf{60.98}$ & $60.42$ & $60.81$ & $60.8174$ & $60.8160$ & $60.8351$ & $\mathbf{60.8368}$ \\
+        Baboon   & 20k & \textit{N/A} & \textit{N/A} & \textit{N/A} & \textit{N/A} & \textit{N/A} & $50.7811$ & \textit{Fail} ($0/4$) & $\mathbf{50.9462}$ & $\mathbf{50.9462}$ \\
+        Barbara  & 20k & $57.23$ & $58.22$ & $\mathbf{58.27}$ & $57.34$ & $57.94$ & $58.1646$ & $\mathbf{58.2727}$ & $\mathbf{58.2727}$ & $58.2722$ \\
+        Boat     & 20k & $54.58$ & $55.53$ & $\mathbf{55.66}$ & $55.38$ & $55.56$ & $55.9141$ & $55.9716$ & $56.0573$ & $\mathbf{56.0832}$ \\
+        Peppers  & 20k & $54.88$ & $56.33$ & $55.51$ & $56.15$ & $\mathbf{56.71}$ & $56.8120$ & $56.8702$ & $56.8702$ & $\mathbf{56.8732}$ \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{Note: Left columns are quoted from \cite{mao2022ppvo} (in-band metadata, $10\text{k}/20\text{k}$); for \cite{shi2025adaptive}, the primary full text reports $64.65\text{ dB}$ (\textit{Airplane} 10k) and $55.52\text{ dB}$ (\textit{Boat} 20k) under exhaustive threshold traversal versus $64.58$ and $55.28\text{ dB}$ under heuristic selection, while \cite{he2025pixel} matches all quoted values verbatim. Right four columns use out-of-band \texttt{SideInfo} on Seeds~1--4 ($9,996/19,996\text{ bits}$). Boldface applies separately within each protocol group and does not imply cross-protocol ranking.}
+\end{table*}
+
+Across five payload levels from 5,000 to 25,000 bits ($0.019$ to $0.095$ bits per pixel, five standard $512\times 512$ images \cite{mao2022ppvo}, out-of-message Seeds~1--2; Fig.~\ref{fig:payload_curve} and Table~\ref{tab:payload_curve_abs}), matched comparison on the four non-\textit{Baboon} standard images shows \texttt{C+V0} matching \texttt{A+H1a} at 5,000 bits ($+0.1750$ vs. $+0.1748\text{ dB}$, saving 14 bits) and leading from 10,000 to 25,000 bits ($+0.0561$ to $+0.0817\text{ dB}$; \texttt{C+V0} SSIM from $0.99974$ to $0.99858$). Table~\ref{tab:payload_curve_abs} reports absolute mean PSNR values and feasibility counts across all five standard images, exposing where \textit{Baboon} fails capacity under Rule~B at 20,000 bits ($8/10$ valid) and across all four methods at 25,000 bits ($8/10$ valid).
+
+\textit{SSIM behavior and why main tables focus on PSNR:} On the Standard-5, Confirm-3, and Kodak-24 subsets (Seeds~1--4), mean SSIM for \texttt{C+V0} vs. \texttt{A+V0} is $0.99945$ vs. $0.99946$ (10k) and $0.99881$ vs. $0.99883$ (20k) on Standard-5, $0.99947$ vs. $0.99946$ (10k) and $0.99902$ vs. $0.99901$ (20k) on Confirm-3, and $0.99972$ vs. $0.99972$ (10k) and $0.99940$ vs. $0.99940$ (20k) on Kodak-24. Because $\pm 1$ PPVO keeps local structure near $1.0$ ($0.9985\text{--}0.9997$) at $0.025\text{--}0.076\text{ bpp}$, PSNR gains of $+0.06\text{ to }+0.08\text{ dB}$ shift SSIM in the sixth decimal place ($\approx +2.5\times 10^{-6}$ over 32 images), so main tables use PSNR as the sensitive discriminant while SSIM checks structural integrity (per-image and per-collection SSIM figures appear in Tables~\ref{tab:h1_main} and~\ref{tab:payload_curve_abs}). In \cite{mao2022ppvo}, Fig.~13 evaluates SSIM only graphically over four images (\textit{Barbara}, \textit{Boat}, \textit{Lake}, and \textit{Peppers}, reporting mean $0.9952$ at 20k bits vs. $0.9926\text{--}0.9947$ for prior works) without per-image tables and includes \textit{Lake} (absent from the evaluated dataset); under MATLAB's \texttt{DynamicRange=255} definition on the three overlapping images (\textit{Barbara}, \textit{Boat}, \textit{Peppers}) at 20k bits, the matched runs give $0.99878$ for both \texttt{A+V0} and \texttt{C+V0}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Mean PSNR (dB) and Capacity Feasibility Across Five Payloads (5k--25k Bits, Five Standard Images \cite{mao2022ppvo}, Out-of-Message Seeds~1--2)}
+    \label{tab:payload_curve_abs}
+    \scriptsize
+    \setlength{\tabcolsep}{2.0pt}
+    \begin{tabularx}{\columnwidth}{c c Y Y Y Y}
+        \toprule
+        \textbf{Payload} & \textbf{bpp} & \textbf{\texttt{A+V0}} & \textbf{\texttt{B+V0}} & \textbf{\texttt{C+V0}} & \textbf{\texttt{A+H1a}} \\
+        \midrule
+        $5\text{k}$  & $0.019$ & $64.3622$ ($10/10$) & $64.4459$ ($10/10$) & $\mathbf{64.5169}$ ($10/10$) & $64.5100$ ($10/10$) \\
+        $10\text{k}$ & $0.038$ & $60.7304$ ($10/10$) & $60.7645$ ($10/10$) & $\mathbf{60.7907}$ ($10/10$) & $60.7877$ ($10/10$) \\
+        $15\text{k}$ & $0.057$ & $58.4138$ ($10/10$) & $58.4267$ ($10/10$) & $\mathbf{58.4672}$ ($10/10$) & $58.4315$ ($10/10$) \\
+        $20\text{k}$ & $0.076$ & $56.5008$ ($10/10$) & $57.9849^*$ ($8/10$) & $\mathbf{56.5952}$ ($10/10$) & $56.5125$ ($10/10$) \\
+        $25\text{k}$ & $0.095$ & $56.5801^*$ ($8/10$) & $56.6218^*$ ($8/10$) & $\mathbf{56.6541}^*$ ($8/10$) & $56.6131^*$ ($8/10$) \\
+        \bottomrule
+    \end{tabularx}
+    \par\raggedright\footnotesize\textit{$^*$Mean of the four non-\textit{Baboon} images, because \textit{Baboon} fails on \texttt{B+V0} at 20k and across all four methods at 25k (the non-\textit{Baboon} mean of \texttt{A+V0} at 20k is $57.9280\text{ dB}$). Mean SSIM of \texttt{C+V0} across the five payloads is $0.99974$, $0.99945$, $0.99914$, $0.99881$, and $0.99858$.}
+\end{table}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=0.82\columnwidth]{fig_payload_curve.pdf}
+    \caption{Gross $\Delta\text{PSNR}$ curve relative to \texttt{A+V0} across five payloads ($5\text{k}\text{--}25\text{k}$ bits, four non-\textit{Baboon} standard images, Seeds~1--2).}
+    \label{fig:payload_curve}
+\end{figure}
+
+% ------------------------------------------------------------------------------
+\subsection{Discussion and Limitations}
+\label{sec:limitations}
+
+Six trade-offs and limitations govern how these results apply:
+\begin{enumerate}
+    \item Fixed and per-image weights fail to transfer across payloads, and Rule~C is tuned on the evaluated image, with small perceptual magnitudes and $11\times$ encoder cost. Because Rule~C selects $\lambda^*$ on Seed~0 of each target image from a pool containing $\lambda_{\text{base}}$, its low Wilcoxon $p_{\text{Holm}}$ values ($1.88\cdot 10^{-6}$ at $10\text{k}$ Seeds~1--2; $1.49\cdot 10^{-8}$ over Seeds~1--4) reflect repeated stability across messages on calibrated images; they do not show cross-image generalization. Generalization across unseen images or payloads is weak: revised fixed weights (Rule~B) are non-significant on clean Kodak-24 under Holm-corrected Wilcoxon tests ($+0.0145\text{ dB}$, $p_{\text{Holm}}=0.0984$), leave-one-image-out global selection drops to $+0.0259\text{ dB}$ ($p_W=0.260$), and reusing $\lambda^*_{10\text{k}}$ at $20,000$ bits falls to $+0.0277\text{ dB}$ ($p_W=0.146$, with only $9/32$ images keeping the same $\lambda^*$). On flat images such as \textit{Peppers}, a small Seed~0 margin ($+0.0301$ vs. $+0.0165\text{ dB}$) reverses on unseen seeds ($\text{C}-\text{B}=-0.0395\text{ dB}$) because inter-seed message noise is similar ($0.0192\text{--}0.0246\text{ dB}$). Across all experiments, PSNR gains of $0.01\text{--}0.08\text{ dB}$ around $56\text{--}64\text{ dB}$ are detectable under paired Wilcoxon tests yet lie far below differences typically regarded as visually noticeable (SSIM shifts $< 10^{-5}$), separating statistical detection from visual noticeability. Because $10\times$ Seed~0 calibration lifts total nominal encoder cost to $11.0\times$ baseline ($44.77\text{ s}$ at $10\text{k}$; $106.22\text{ s}$ at $20\text{k}$), \texttt{C+V0} is slower than H1 on encoder runtime ($11.0\times$ vs. $1.32\text{--}1.48\times$; Fig.~\ref{fig:pareto_tradeoff}(b)); keeping decoding at $1\times$ separates Rule~C only from hypothetical decoder-side searches (Rule~B and H1 also decode at $1\times$) and does not substitute for testing against an equal-compute baseline given an $11\text{--}14\times$ encoder budget.
+    \item Standalone H1 gives near-zero net returns, and even the H1c trial-MSE pilot misses the $0.05\text{ dB}$ bar. Although H1 shifts PSNR positively on $27/32$ (H1a) and $26/32$ (H1b, Seeds~0--4) images, mean gross gains ($+0.0185\text{ dB}$ for H1a; $+0.0145\text{ dB}$ for H1b) are smaller than inter-image standard deviation ($0.0386\text{ dB}$), sit within inter-seed message noise, and reach $+0.05\text{ dB}$ on only $2/32$ images ($6.2\%$) for \texttt{A+H1a} and $0/32$ for \texttt{A+H1b}. On \textit{Airplane} at $20,000$ bits (Seed~0), local $\text{ACC}$ choice modifies $43$ extra pixels ($14,044 \to 14,087$, $-0.0133\text{ dB}$). After subtracting $+18$-bit in-band penalties, standalone H1 drops to near zero ($-0.0002$ and $-0.0042\text{ dB}$ estimated net real), and stays near break-even ($-0.0003\text{ dB}$ estimated net real; $+0.0030\text{ dB}$ linear) under $+12$-bit relative coding. While H1b trims search time relative to H1a, H1a and H1b still run at $3.94\times$ and $2.97\times$ baseline V0 search time. Even replacing $\text{ACC}$ with direct trial-MSE selection per layer in the Seed~0 pilot (H1c) adds only $+0.0331\text{ dB}$ over H1a at $14.20\times$ runtime. Under the current 1D $\text{ACC}$ proxy, copying Layer~1 parameters to Layers~2 through~4 \cite{mao2022ppvo} stays practically sound; testing a two-stage selector aligned with 2D distortion $D(M)/C(M)$ against the $+0.0677\text{ dB}$ proxy-to-oracle gap remains future work.
+    \item Heavy textures saturate capacity and can create survivorship bias if unmatched averages are compared. On \textit{Baboon} at $20,000$ bits ($P_l=5,000$), H1 triggers the Eq.~\eqref{eq:fallback} fallback in all $45/45$ calls to Layers~2--4 because proxy capacity peaks inside $[4,554, 4,740] < 5,000$ at $(8,4)$, matching V0 identically ($\Delta\text{PSNR}=0.0000\text{ dB}$). All Rule~B variants fail capacity on \textit{Baboon} at $20,000$ bits ($0/5$ seeds, leaving $252/256$ valid runs), and all four tested methods fail on \textit{Baboon} at $25,000$ bits ($0/2$). Imputing Rule~B failures at $0\text{ dB}$ fallback or a $-0.10\text{ dB}$ penalty lowers the equal-weighted per-image mean of \texttt{B+V0} from $+0.0340\text{ dB}$ ($+0.0337\text{ dB}$ per-run mean across $252$ valid runs in Table~\ref{tab:combined_matrix}) to $+0.0332$ or $+0.0316\text{ dB}$, whereas unmatched absolute averages inflate \texttt{B+V0} artificially ($57.9849$ vs. $56.5008\text{ dB}$, compared with a matched non-\textit{Baboon} delta of $+0.0569\text{ dB}$). Auditing all $236$ templates across every threshold $T$ turned up zero quota-feasible templates in any of the $19$ \textit{Baboon} $25\text{k}$ runs or most Rule~B \textit{Baboon} $20\text{k}$ layers (except Layer~2 on Seeds~2 and~4 after Layer~1 fails, where $18$ templates reached the quota; linking those failures to non-monotonic pairing in $T$ or missing upfront quota checks in \cite{mao2022ppvo} comes from code inspection, not an isolated ablation).
+    \item Baseline offsets and weight-sensitivity signs relative to \cite{mao2022ppvo} have not been causally isolated. The sign of $\lambda$ sensitivity in Table~\ref{tab:lambda_usc} differs from Table~1 of \cite{mao2022ppvo}, where $\Lambda_{10}$ ranked first ($60.42\text{ dB}$ over seven images) and $\Lambda_1=(1,0,0)$ lost $-0.22\text{ dB}$ on \textit{Boat} and $-0.15\text{ dB}$ on \textit{Peppers}. On the patched public-code baseline \texttt{A+V0}, $\Lambda_1$ leads on \textit{Boat} ($+0.1591\text{ dB}$). Likewise, the $+0.1434\text{ dB}$ baseline offset above printed values in \cite{mao2022ppvo} varies across textures (\textit{Airplane} $-0.03/+0.01\text{ dB}$ vs. \textit{Boat} $+0.37/+0.35\text{ dB}$), consistent with shifted Layer~1 parameters (\textit{Boat} $(24,2)$ vs. $(36,10)$ and \textit{Baboon} $(20,6)$ vs. $(16,8)$). Internal numbers in \cite{mao2022ppvo} also differ slightly across its own tables ($57.07\text{ dB}$ in Table~5 vs. $57.03\text{ dB}$ in Table~8 at $20,000$ bits, and $60.42\text{ dB}$ for $(0.4,0.4,0.2)$ in Table~1 vs. $60.54\text{ dB}$ in Table~7 at $10,000$ bits). Because those causes have not been experimentally isolated, the differences in Table~\ref{tab:discrepancy} (the $\{0,1\}$ $\text{ACC}$ proxy, fusion blend $\alpha$, $t_{\max}=10$, $236$ vs. $239$ maps, causal global-order pairing, and seed choice) are candidate explanations, not isolated proof. Accordingly, this patched baseline cannot be claimed to reproduce or outperform \cite{mao2022ppvo}, and Table~\ref{tab:comparative_literature} gives contextual figures without cross-pipeline ranking.
+    \item In-band penalties are extrapolated from five standard images, and boundary saturation affects \texttt{kodim20}. Main factorial runs store metadata out-of-band, and border-pixel in-band penalties measured on the five standard $512\times 512$ images \cite{mao2022ppvo} ($[2,253]$) are applied to all $32$ images including $768\times 512$ Kodak images; reported \textit{Net Real} values for Kodak-24 and Combined-32 are therefore estimates. On \texttt{kodim20}, $61,484$ pixels at $255$ ($\approx 15.6\%$) and $768$ at $0$ bound PSNR through location-map shifting, so $20,000$-bit mean PSNR ($56.4962\text{ dB}$) slightly exceeds $10,000$-bit PSNR ($56.3640\text{ dB}$).
+    \item Several datasets, conditions, and external plots lie outside this study. The test set omits \textit{Elaine} (withdrawn by USC-SIPI) and \textit{Lake} (not included) from the seven-image set of \cite{mao2022ppvo}, relies on the explicit ITU-R BT.601 grayscale assumption for Kodak, and excludes full-capacity saturation curves, plotted external SSIM curves from Fig.~13 of \cite{mao2022ppvo} (SSIM values across all 32 images appear in Section~\ref{sec:res_combined} and Tables~\ref{tab:h1_main} and~\ref{tab:payload_curve_abs}), large corpora (BOSSbase/BOWS-2), lossy recompression, and steganalysis.
+\end{enumerate}
+
+% ==============================================================================
+\section{Conclusion}
+\label{sec:conclusions}
+% ==============================================================================
+
+This paper evaluated context-fusion weight adaptation and dynamic per-layer parameter re-selection for MAF-PPVO on a strictly reversible causal baseline across 32 benchmark images (five standard from \cite{mao2022ppvo}, three confirmatory USC-SIPI, and 24 Kodak) at 10,000 and 20,000 bits, achieving bit-identical image and message recovery on all capacity-feasible runs. First, across the combined Seeds~1--4 factorial matrix, fixed \texttt{Rule~B} ($0$ extra bits, $1\times$ encoder) recovers $+0.0337\text{ dB}$ across $252/256$ valid runs (failing \textit{Baboon} at $20,000$ bits and remaining non-significant on Kodak-24 at $10,000$ bits), while per-image selection (\texttt{C+V0}, $+4$ extra bits) adds a matched $+0.0347\text{ dB}$ ($+0.0699\text{ dB}$ gross vs.\ baseline; estimated $+0.0603\text{ dB}$ real in-band net across $256/256$ valid runs, with $53.1\%$ of images gaining at least $+0.05\text{ dB}$) at $\approx 11.0\times$ nominal encoder time ($44.77\text{ s}$ at $10\text{k}$; $106.22\text{ s}$ at $20\text{k}$), shares $1\times$ decoding cost with Rule~B and single-pass H1 variants, and remains specific to the calibrated image without transferring across unseen images or payloads. Second, dynamic per-layer parameter search increases gross PSNR by $+0.0145$ to $+0.0185\text{ dB}$, which shrinks to $-0.0042$ to $-0.0002\text{ dB}$ estimated net real ($-0.0003\text{ dB}$ under $+12$-bit relative coding) after metadata deductions; local-window pruning cuts search time by up to $24.7\%$ relative to full search while still taking $\approx 2.97\times$ baseline V0 search time.
+Roughly half of the combined-matrix weight-tuning gain ($49.2\%$ matched across all $32$ images, and $27.5\%$ on Kodak-24 alongside \textit{Baboon} $20,000$-bit capacity failure) is thus obtained by one fixed weight vector at no extra cost; per-image selection adds a further $0.03\text{ to }0.04\text{ dB}$ at about eleven times the nominal encoder time, and per-layer parameter search loses its small gain to metadata overhead under the current proxy. Future work should test lightweight image-feature predictors for $\lambda$ against equal-compute baselines to avoid $10\times$ encoder calibration, two-stage parameter selectors linked to 2D distortion ($D(M)/C(M)$) as suggested by the $+0.0331\text{ dB}$ H1c pilot gap and $0.0303\text{ dB}$ $\text{ACC}$ regret, and full in-band evaluations on larger image corpora.
+
+\section*{Acknowledgment}
+During the preparation of this work, the author used Gemini (Google DeepMind) to generate initial English drafts from author-written Indonesian notes, organize literature summaries, and refine academic grammar across the Abstract and Sections~I--V. All AI-generated text was reviewed, verified against the author's experimental records, and edited by the author, who takes full responsibility for the final manuscript.
+
+\renewcommand{\IEEEbibitemsep}{0pt plus 0.1pt}
+\bibliographystyle{IEEEtran}
+\bibliography{references}
+
+\end{document}

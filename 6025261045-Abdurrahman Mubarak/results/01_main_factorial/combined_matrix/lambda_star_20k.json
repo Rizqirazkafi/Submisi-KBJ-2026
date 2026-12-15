@@ -1,0 +1,322 @@
+{
+  "usc_sipi_5|Airplane.bmp": {
+    "dataset": "usc_sipi_5",
+    "image": "Airplane.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 60.8413,
+    "lambda_star": "(1.00;0.00;0.00)",
+    "psnr_star": 60.8512,
+    "delta_psnr_seed0": 0.009900000000001796,
+    "status": "Argmax (gain = +0.0099 dB)"
+  },
+  "usc_sipi_5|Baboon.bmp": {
+    "dataset": "usc_sipi_5",
+    "image": "Baboon.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 50.8316,
+    "lambda_star": "(0.30;0.50;0.20)",
+    "psnr_star": 50.9897,
+    "delta_psnr_seed0": 0.15809999999999746,
+    "status": "Argmax (gain = +0.1581 dB)"
+  },
+  "usc_sipi_5|Barbara.bmp": {
+    "dataset": "usc_sipi_5",
+    "image": "Barbara.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 58.1606,
+    "lambda_star": "(0.40;0.20;0.40)",
+    "psnr_star": 58.2829,
+    "delta_psnr_seed0": 0.12229999999999563,
+    "status": "Argmax (gain = +0.1223 dB)"
+  },
+  "usc_sipi_5|Boat.bmp": {
+    "dataset": "usc_sipi_5",
+    "image": "Boat.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 55.9024,
+    "lambda_star": "(1.00;0.00;0.00)",
+    "psnr_star": 56.0644,
+    "delta_psnr_seed0": 0.16199999999999903,
+    "status": "Argmax (gain = +0.1620 dB)"
+  },
+  "usc_sipi_5|Peppers.bmp": {
+    "dataset": "usc_sipi_5",
+    "image": "Peppers.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 56.815,
+    "lambda_star": "(0.40;0.20;0.40)",
+    "psnr_star": 56.8552,
+    "delta_psnr_seed0": 0.04020000000000579,
+    "status": "Argmax (gain = +0.0402 dB)"
+  },
+  "usc_sipi_confirm_3|5.2.08.bmp": {
+    "dataset": "usc_sipi_confirm_3",
+    "image": "5.2.08.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 57.0796,
+    "lambda_star": "(0.50;0.30;0.20)",
+    "psnr_star": 57.0975,
+    "delta_psnr_seed0": 0.017899999999997362,
+    "status": "Argmax (gain = +0.0179 dB)"
+  },
+  "usc_sipi_confirm_3|5.2.09.bmp": {
+    "dataset": "usc_sipi_confirm_3",
+    "image": "5.2.09.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 58.8318,
+    "lambda_star": "(0.50;0.30;0.20)",
+    "psnr_star": 58.8451,
+    "delta_psnr_seed0": 0.013300000000000978,
+    "status": "Argmax (gain = +0.0133 dB)"
+  },
+  "usc_sipi_confirm_3|5.2.10.bmp": {
+    "dataset": "usc_sipi_confirm_3",
+    "image": "5.2.10.bmp",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 56.9185,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 57.1626,
+    "delta_psnr_seed0": 0.244099999999996,
+    "status": "Argmax (gain = +0.2441 dB)"
+  },
+  "kodak_24|kodim01.png": {
+    "dataset": "kodak_24",
+    "image": "kodim01.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 59.6454,
+    "lambda_star": "(0.40;0.20;0.40)",
+    "psnr_star": 59.6531,
+    "delta_psnr_seed0": 0.007699999999999818,
+    "status": "Argmax (gain = +0.0077 dB)"
+  },
+  "kodak_24|kodim02.png": {
+    "dataset": "kodak_24",
+    "image": "kodim02.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.6889,
+    "lambda_star": "(0.30;0.50;0.20)",
+    "psnr_star": 61.7153,
+    "delta_psnr_seed0": 0.02640000000000242,
+    "status": "Argmax (gain = +0.0264 dB)"
+  },
+  "kodak_24|kodim03.png": {
+    "dataset": "kodak_24",
+    "image": "kodim03.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.798,
+    "lambda_star": "(0.40;0.40;0.20)",
+    "psnr_star": 62.798,
+    "delta_psnr_seed0": 0.0,
+    "status": "Baseline (gain < 0.0001 dB)"
+  },
+  "kodak_24|kodim04.png": {
+    "dataset": "kodak_24",
+    "image": "kodim04.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.2459,
+    "lambda_star": "(0.30;0.50;0.20)",
+    "psnr_star": 61.2786,
+    "delta_psnr_seed0": 0.0326999999999984,
+    "status": "Argmax (gain = +0.0327 dB)"
+  },
+  "kodak_24|kodim05.png": {
+    "dataset": "kodak_24",
+    "image": "kodim05.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 60.428,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 60.5193,
+    "delta_psnr_seed0": 0.09130000000000393,
+    "status": "Argmax (gain = +0.0913 dB)"
+  },
+  "kodak_24|kodim06.png": {
+    "dataset": "kodak_24",
+    "image": "kodim06.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.6432,
+    "lambda_star": "(0.40;0.20;0.40)",
+    "psnr_star": 62.6576,
+    "delta_psnr_seed0": 0.014400000000001967,
+    "status": "Argmax (gain = +0.0144 dB)"
+  },
+  "kodak_24|kodim07.png": {
+    "dataset": "kodak_24",
+    "image": "kodim07.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.6887,
+    "lambda_star": "(0.40;0.40;0.20)",
+    "psnr_star": 62.6887,
+    "delta_psnr_seed0": 0.0,
+    "status": "Baseline (gain < 0.0001 dB)"
+  },
+  "kodak_24|kodim08.png": {
+    "dataset": "kodak_24",
+    "image": "kodim08.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 56.6704,
+    "lambda_star": "(0.34;0.33;0.33)",
+    "psnr_star": 56.7161,
+    "delta_psnr_seed0": 0.04569999999999652,
+    "status": "Argmax (gain = +0.0457 dB)"
+  },
+  "kodak_24|kodim09.png": {
+    "dataset": "kodak_24",
+    "image": "kodim09.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.0744,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 61.1146,
+    "delta_psnr_seed0": 0.04020000000000579,
+    "status": "Argmax (gain = +0.0402 dB)"
+  },
+  "kodak_24|kodim10.png": {
+    "dataset": "kodak_24",
+    "image": "kodim10.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 60.795,
+    "lambda_star": "(0.00;1.00;0.00)",
+    "psnr_star": 60.8653,
+    "delta_psnr_seed0": 0.07029999999999603,
+    "status": "Argmax (gain = +0.0703 dB)"
+  },
+  "kodak_24|kodim11.png": {
+    "dataset": "kodak_24",
+    "image": "kodim11.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.2627,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 62.2873,
+    "delta_psnr_seed0": 0.02459999999999951,
+    "status": "Argmax (gain = +0.0246 dB)"
+  },
+  "kodak_24|kodim12.png": {
+    "dataset": "kodak_24",
+    "image": "kodim12.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.0218,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 62.0661,
+    "delta_psnr_seed0": 0.044299999999999784,
+    "status": "Argmax (gain = +0.0443 dB)"
+  },
+  "kodak_24|kodim13.png": {
+    "dataset": "kodak_24",
+    "image": "kodim13.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 54.5707,
+    "lambda_star": "(0.40;0.20;0.40)",
+    "psnr_star": 54.8108,
+    "delta_psnr_seed0": 0.2400999999999982,
+    "status": "Argmax (gain = +0.2401 dB)"
+  },
+  "kodak_24|kodim14.png": {
+    "dataset": "kodak_24",
+    "image": "kodim14.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 59.2709,
+    "lambda_star": "(0.34;0.33;0.33)",
+    "psnr_star": 59.3281,
+    "delta_psnr_seed0": 0.057200000000001694,
+    "status": "Argmax (gain = +0.0572 dB)"
+  },
+  "kodak_24|kodim15.png": {
+    "dataset": "kodak_24",
+    "image": "kodim15.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.6854,
+    "lambda_star": "(1.00;0.00;0.00)",
+    "psnr_star": 61.7754,
+    "delta_psnr_seed0": 0.0899999999999963,
+    "status": "Argmax (gain = +0.0900 dB)"
+  },
+  "kodak_24|kodim16.png": {
+    "dataset": "kodak_24",
+    "image": "kodim16.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.3599,
+    "lambda_star": "(0.34;0.33;0.33)",
+    "psnr_star": 62.4297,
+    "delta_psnr_seed0": 0.06979999999999364,
+    "status": "Argmax (gain = +0.0698 dB)"
+  },
+  "kodak_24|kodim17.png": {
+    "dataset": "kodak_24",
+    "image": "kodim17.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.902,
+    "lambda_star": "(0.00;1.00;0.00)",
+    "psnr_star": 61.9342,
+    "delta_psnr_seed0": 0.03219999999999601,
+    "status": "Argmax (gain = +0.0322 dB)"
+  },
+  "kodak_24|kodim18.png": {
+    "dataset": "kodak_24",
+    "image": "kodim18.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 58.9009,
+    "lambda_star": "(0.00;1.00;0.00)",
+    "psnr_star": 59.0213,
+    "delta_psnr_seed0": 0.12039999999999651,
+    "status": "Argmax (gain = +0.1204 dB)"
+  },
+  "kodak_24|kodim19.png": {
+    "dataset": "kodak_24",
+    "image": "kodim19.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.3376,
+    "lambda_star": "(0.30;0.50;0.20)",
+    "psnr_star": 61.4285,
+    "delta_psnr_seed0": 0.09089999999999776,
+    "status": "Argmax (gain = +0.0909 dB)"
+  },
+  "kodak_24|kodim20.png": {
+    "dataset": "kodak_24",
+    "image": "kodim20.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 56.4755,
+    "lambda_star": "(0.50;0.30;0.20)",
+    "psnr_star": 56.5184,
+    "delta_psnr_seed0": 0.04290000000000305,
+    "status": "Argmax (gain = +0.0429 dB)"
+  },
+  "kodak_24|kodim21.png": {
+    "dataset": "kodak_24",
+    "image": "kodim21.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 61.1859,
+    "lambda_star": "(0.00;1.00;0.00)",
+    "psnr_star": 61.3155,
+    "delta_psnr_seed0": 0.1296000000000035,
+    "status": "Argmax (gain = +0.1296 dB)"
+  },
+  "kodak_24|kodim22.png": {
+    "dataset": "kodak_24",
+    "image": "kodim22.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 60.3476,
+    "lambda_star": "(0.30;0.50;0.20)",
+    "psnr_star": 60.3976,
+    "delta_psnr_seed0": 0.04999999999999716,
+    "status": "Argmax (gain = +0.0500 dB)"
+  },
+  "kodak_24|kodim23.png": {
+    "dataset": "kodak_24",
+    "image": "kodim23.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.1079,
+    "lambda_star": "(0.40;0.40;0.20)",
+    "psnr_star": 62.1079,
+    "delta_psnr_seed0": 0.0,
+    "status": "Baseline (gain < 0.0001 dB)"
+  },
+  "kodak_24|kodim24.png": {
+    "dataset": "kodak_24",
+    "image": "kodim24.png",
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 59.5265,
+    "lambda_star": "(1.00;0.00;0.00)",
+    "psnr_star": 59.7899,
+    "delta_psnr_seed0": 0.2634000000000043,
+    "status": "Argmax (gain = +0.2634 dB)"
+  }
+}

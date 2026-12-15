@@ -1,0 +1,64 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+
+% === Selisih PSNR Relatif terhadap A+V0 (4 Citra Standar Non-Baboon, 5k - 25k) ===
+\begin{axis}[
+    width=8.6cm,
+    height=5.6cm,
+    title={\textbf{Gross $\Delta$PSNR vs. \texttt{A+V0} ($4$ Non-\textit{Baboon}, $5\text{k}\text{--}25\text{k}$)}},
+    xlabel={Target Payload (bits)},
+    ylabel={Gross $\Delta$PSNR vs. \texttt{A+V0} (dB)},
+    xmin=3500, xmax=26500,
+    ymin=-0.01, ymax=0.20,
+    xtick={5000,10000,15000,20000,25000},
+    xticklabels={5k,10k,15k,20k,25k},
+    scaled x ticks=false,
+    scaled y ticks=false,
+    ytick={0,0.05,0.10,0.15,0.20},
+    yticklabel style={/pgf/number format/fixed, /pgf/number format/fixed zerofill, /pgf/number format/precision=2},
+    ymajorgrids=true,
+    xmajorgrids=true,
+    grid style={dashed, gray!25},
+    legend columns=2,
+    legend style={
+        at={(0.5,-0.24)},
+        anchor=north,
+        font=\scriptsize,
+        /tikz/every even column/.append style={column sep=8pt},
+        cells={anchor=west},
+        fill=white,
+        draw=gray!50
+    },
+]
+
+\addplot[color=gray!70, dotted, thick] coordinates {(3500, 0) (26500, 0)};
+\addlegendentry{Baseline \texttt{A+V0}}
+
+\addplot[color=orange!85!black, densely dashed, thick, mark=triangle*, mark size=2.5pt] coordinates {
+    (5000, 0.0936) (10000, 0.0293) (15000, 0.0590) (20000, 0.0569) (25000, 0.0417)
+};
+\addlegendentry{\texttt{B+V0}}
+
+\addplot[color=blue!75!black, very thick, mark=square*, mark size=2.3pt] coordinates {
+    (5000, 0.1750) (10000, 0.0561) (15000, 0.0651) (20000, 0.0817) (25000, 0.0740)
+};
+\addlegendentry{\texttt{C+V0}}
+
+\addplot[color=teal!70!black, thick, mark=diamond*, mark size=2.5pt] coordinates {
+    (5000, 0.1748) (10000, 0.0395) (15000, 0.0249) (20000, 0.0147) (25000, 0.0330)
+};
+\addlegendentry{\texttt{A+H1a}}
+
+\node[font=\tiny, text=black!75, align=left, fill=white, inner sep=2.2pt, draw=gray!50, rounded corners=2pt, anchor=north east]
+    at (axis cs:26000, 0.192) {\textit{Baboon} capacity: \texttt{B+V0} fails\\at $20\text{k}$ ($0/2$); all fail at $25\text{k}$};
+
+\end{axis}
+
+\end{tikzpicture}
+\end{document}
