@@ -18,8 +18,7 @@ Reversible data hiding, pixel value ordering, multi-attribute fusion, context we
 
 ## Implementation Scope & Reference Repository
 
-This repository is an **independent reimplementation in Python/Numba** inspired by the MAF-PPVO methodology of Mao et al. (*Expert Systems with Applications*, vol. 334, p. 134584, 2027). The original authors' MATLAB source code is not included or redistributed in this repository; readers who require the original MATLAB scripts should refer directly to the authors' GitHub repository:
-
+This repository is an independent reimplementation in Python/Numba inspired by the MAF-PPVO methodology of Mao et al. (Expert Systems with Applications, vol. 334, p. 134584, 2027; DOI: https://doi.org/10.1016/j.eswa.2026.134584). The original authors' MATLAB source code is not included or redistributed in this repository; readers who require the original MATLAB scripts should refer directly to the authors' GitHub repository:
 - **Original MATLAB Reference Code (mnx-ss):** https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding
 
 ---
@@ -73,7 +72,6 @@ cd src
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1   # Windows PowerShell (or source .venv/bin/activate on Linux/macOS)
 pip install -r requirements.txt
-pip install -e . --no-build-isolation
 pytest tests/test_io_utils.py tests/test_layers.py tests/test_prediction.py tests/test_mapping.py tests/test_embed.py tests/test_extract.py tests/test_reversibility_and_reference.py -v
 ```
 
