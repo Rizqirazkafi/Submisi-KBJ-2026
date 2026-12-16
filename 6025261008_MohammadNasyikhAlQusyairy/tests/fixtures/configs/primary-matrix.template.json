@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "experimentId": "dpop-redis-durability",
+  "title": "Primary RQ1/RQ2 matrix",
+  "profile": {
+    "algorithm": "ES256",
+    "proofValidityMs": 60000,
+    "futureSkewSeconds": 0,
+    "replayTtlMs": 65000,
+    "ttlMarginMs": 5000,
+    "nonce": false,
+    "method": "POST",
+    "path": "/resource"
+  },
+  "redis": {
+    "version": "7.4.12",
+    "image": "redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7",
+    "networkMode": "loopback-published-port"
+  },
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D2": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "everysec"
+    },
+    "D3": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "always"
+    }
+  },
+  "lazyfs": {},
+  "recoveryGate": {},
+  "matrix": {
+    "repetitions": 10,
+    "factors": {
+      "durability": [
+        "D0",
+        "D1",
+        "D2",
+        "D3"
+      ],
+      "failureModel": [
+        "F1",
+        "F2"
+      ],
+      "ackToFaultMs": [
+        100,
+        500,
+        2000,
+        10000
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "none"
+      ]
+    }
+  }
+}

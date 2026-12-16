@@ -1,0 +1,61 @@
+{
+  "schemaVersion": 1,
+  "experimentId": "dpop-redis-durability-f4-lag-smoke",
+  "title": "F4 controlled replica disconnection smoke test",
+  "profile": {
+    "algorithm": "ES256",
+    "proofValidityMs": 60000,
+    "futureSkewSeconds": 0,
+    "replayTtlMs": 65000,
+    "ttlMarginMs": 5000,
+    "nonce": false,
+    "method": "POST",
+    "path": "/resource"
+  },
+  "redis": {
+    "version": "7.4.12",
+    "image": "redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7",
+    "networkMode": "loopback-published-port"
+  },
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D2": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "everysec"
+    },
+    "D3": {}
+  },
+  "lazyfs": {},
+  "recoveryGate": {},
+  "matrix": {
+    "repetitions": 1,
+    "factors": {
+      "durability": [
+        "D2"
+      ],
+      "failureModel": [
+        "F4"
+      ],
+      "ackToFaultMs": [
+        100
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "none"
+      ],
+      "replicaLagMode": [
+        "disconnect_before_ack"
+      ]
+    }
+  },
+  "purpose": "integration-smoke",
+  "redisFailover": {
+    "topology": "one primary and one replica on isolated per-trial Docker network"
+  }
+}

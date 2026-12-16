@@ -1,0 +1,71 @@
+export const REQUIRED_RESULT_FIELDS = [
+  'schemaVersion',
+  'experimentId',
+  'runId',
+  'trialId',
+  'status',
+  'oracle',
+  'factors',
+  'startedAt',
+  'finishedAt',
+];
+
+export const RESULT_STATUSES = new Set([
+  'COMPLETED',
+  'SECURITY_VIOLATION',
+  'INVALID_TRIAL',
+  'INFRA_FAILURE',
+  'CLEANUP_FAILURE',
+  'INCOMPLETE',
+  'QUARANTINED',
+  'UNEXPECTED_OUTCOME',
+]);
+
+export const CSV_HEADERS = [
+  'experimentId',
+  'runId',
+  'trialId',
+  'status',
+  'oracle',
+  'durability',
+  'failureModel',
+  'replicaLagMode',
+  'ackToFaultMs',
+  'replayStateTtlMs',
+  'mitigation',
+  'redisAck',
+  'httpAck',
+  'actualAckToFaultMs',
+  'recoveryDurationMs',
+  'replayStatus',
+  'recoveredStatePresent',
+  'classificationReason',
+  'timingToleranceMs',
+  'timingDeviation',
+  'serviceDowntimeMs',
+  'acknowledgedReplayStateLost',
+  'replicationLagBytes',
+  'failoverPromotionReply',
+  'proofValidityMs',
+  'futureSkewSeconds',
+  'replayDelayMs',
+  'proofAgeAtRecoveryMs',
+  'proofAgeAtReplayMs',
+  'firstRequestLatencyNs',
+  'firstVerificationLatencyNs',
+  'firstRedisWriteLatencyNs',
+  'replayRequestLatencyNs',
+  'replayVerificationLatencyNs',
+  'restorationDurationMs',
+  'gateProbeCount',
+  'gateProbe503Count',
+  'freshControlLatencyNs',
+];
+
+export const SECRET_PATTERNS = [
+  /eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\./,
+  /-----BEGIN (EC|PRIVATE) KEY-----/,
+  /"(?:accessToken|privateKey|rawJti|proof)"\s*:/i,
+];
+
+export const EXPORT_FILES = ['trials.jsonl', 'events.jsonl', 'dataset.csv'];

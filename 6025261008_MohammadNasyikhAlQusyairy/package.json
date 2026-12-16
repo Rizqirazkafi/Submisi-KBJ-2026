@@ -1,0 +1,28 @@
+{
+  "name": "dpop-redis-durability-experiment",
+  "version": "0.2.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "smoke": "tsx scripts/smoke.ts",
+    "start": "tsx scripts/main.ts",
+    "treatment": "tsx scripts/treatment.ts"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "tsx": "^4.19.0",
+    "typescript": "^5.8.3",
+    "@types/dockerode": "^3.3.38"
+  },
+  "dependencies": {
+    "csv-parse": "^6.1.0",
+    "csv-stringify": "^6.6.0",
+    "redis": "^5.8.2",
+    "dockerode": "^4.0.7",
+    "jose": "^6.1.3"
+  }
+}
