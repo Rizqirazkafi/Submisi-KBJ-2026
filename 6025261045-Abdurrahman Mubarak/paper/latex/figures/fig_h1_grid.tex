@@ -1,0 +1,83 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning,arrows.meta}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+
+\begin{axis}[
+    width=8.6cm,
+    height=6.0cm,
+    xlabel={Context Size $n$},
+    ylabel={Extreme Pixels $t$},
+    xmin=5, xmax=43,
+    ymin=0.5, ymax=12.0,
+    xtick={8,12,16,20,24,28,32,36,40},
+    ytick={2,4,6,8,10},
+    grid=major,
+    grid style={dashed, gray!25},
+    legend columns=2,
+    legend style={
+        at={(0.5,-0.22)},
+        anchor=north,
+        font=\scriptsize,
+        /tikz/every even column/.append style={column sep=6pt},
+        cells={anchor=west},
+        fill=white,
+        draw=gray!50
+    },
+]
+
+% Area jendela lokal H1b di sekitar (20, 6): n in [12, 28], t in [4, 8]
+\draw[fill=green!12, draw=green!60!black, dashed, thick]
+    (axis cs:10.5,3.2) rectangle (axis cs:29.5,8.8);
+
+% Batas validitas t <= min(floor(n/2), 10)
+\addplot[black!60, densely dotted, thick, forget plot] coordinates {
+    (6, 2.7) (8, 4.7) (12, 6.7) (16, 8.7) (20, 10.7) (42, 10.7)
+};
+\node[font=\tiny, text=black!75, anchor=south] at (axis cs:32,10.75) {Bound $t \le \min(\lfloor n/2 \rfloor, 10)$};
+
+% 25 outer candidates outside the H1b window
+\addplot[only marks, mark=*, mark size=2.3pt, color=gray!70, fill=gray!40] coordinates {
+    (8,2) (8,4)
+    (12,2)
+    (16,2)
+    (20,2) (20,10)
+    (24,2) (24,10)
+    (28,2) (28,10)
+    (32,2) (32,4) (32,6) (32,8) (32,10)
+    (36,2) (36,4) (36,6) (36,8) (36,10)
+    (40,2) (40,4) (40,6) (40,8) (40,10)
+};
+\addlegendentry{Outer H1a candidates (25)}
+
+% 14 local H1b candidates around L1=(20,6)
+\addplot[only marks, mark=square*, mark size=2.8pt, color=green!60!black, fill=green!70!black] coordinates {
+    (12,4) (12,6)
+    (16,4) (16,6) (16,8)
+    (20,4) (20,8)
+    (24,4) (24,6) (24,8)
+    (28,4) (28,6) (28,8)
+};
+\addlegendentry{H1b window ($14$ pts)}
+
+% Example L1 anchor (20,6)
+\addplot[only marks, mark=star, mark size=5pt, color=red!85!black, thick] coordinates {(20,6)};
+\addlegendentry{L1 anchor $(20,6)$}
+
+% Example outer picks (L2=(8,2), L3=(24,10))
+\addplot[only marks, mark=diamond*, mark size=3.6pt, color=orange!90!black] coordinates {(8,2) (24,10)};
+\addlegendentry{Outer H1a reach}
+
+\node[font=\tiny, text=orange!70!black, fill=white, inner sep=1pt, anchor=west] at (axis cs:8.8,1.35) {Outer example: $(8,2)$};
+\node[font=\tiny, text=orange!70!black, fill=white, inner sep=1pt, anchor=north west] at (axis cs:24.8,9.65) {Outer example: $(24,10)$};
+\node[font=\tiny, text=green!45!black, fill=green!12, inner sep=1pt, anchor=south east] at (axis cs:29.1,3.35) {14 valid points};
+
+\end{axis}
+
+\end{tikzpicture}
+\end{document}

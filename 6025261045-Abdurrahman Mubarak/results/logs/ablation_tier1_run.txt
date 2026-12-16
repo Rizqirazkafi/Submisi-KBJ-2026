@@ -1,0 +1,61 @@
+﻿=== Starting Ablation Study Tier 1 ===
+Variants: ['V0', 'A1', 'A2', 'B1', 'B2', 'B3', 'B4', 'B5', 'D1']
+Images: ['Airplane.bmp', 'Baboon.bmp', 'Barbara.bmp', 'Boat.bmp', 'Peppers.bmp']
+Payloads: [10000, 20000]
+Acceleration: Numba
+Output directory: results
+[V0] CSV already exists at results\ablation_V0.csv, skipping (use --force to rerun).
+[A1] CSV already exists at results\ablation_A1.csv, skipping (use --force to rerun).
+[A2] CSV already exists at results\ablation_A2.csv, skipping (use --force to rerun).
+[B1] CSV already exists at results\ablation_B1.csv, skipping (use --force to rerun).
+[B2] CSV already exists at results\ablation_B2.csv, skipping (use --force to rerun).
+[B3] CSV already exists at results\ablation_B3.csv, skipping (use --force to rerun).
+[B4] CSV already exists at results\ablation_B4.csv, skipping (use --force to rerun).
+[B5] CSV already exists at results\ablation_B5.csv, skipping (use --force to rerun).
+[D1] CSV already exists at results\ablation_D1.csv, skipping (use --force to rerun).
+
+=========================================================================================================
+=== Payload: 10000 bits ===
+Variant  Valid Gagal  PSNR (dB)     ΔPSNR      SSIM     ΔSSIM   EPER_L1  Time(s)    EER  Identik
+---------------------------------------------------------------------------------------------------------
+V0           5     0     60.738    +0.000   0.99945  +0.00000   0.61343    11.68      0     True
+A1           5     0     60.720    -0.017   0.99942  -0.00003   0.60729    12.15      0     True
+A2           5     0     60.775    +0.038   0.99946  +0.00000   0.60564    12.31      0     True
+B1           5     0     60.616    -0.121   0.99946  +0.00000   0.61414     9.86      0     True
+B2           5     0     60.765    +0.028   0.99946  +0.00001   0.61322    12.83      0     True
+B3           5     0     60.622    -0.116   0.99945  -0.00001   0.59973    12.40      0     True
+B4           5     0     60.658    -0.080   0.99946  +0.00000   0.61236    12.13      0     True
+B5           5     0     60.760    +0.023   0.99945  -0.00000   0.61987    13.33      0     True
+D1           5     0     60.742    +0.004   0.99945  -0.00000   0.61343     5.24      0     True
+=========================================================================================================
+
+=========================================================================================================
+=== Payload: 20000 bits ===
+Variant  Valid Gagal  PSNR (dB)     ΔPSNR      SSIM     ΔSSIM   EPER_L1  Time(s)    EER  Identik
+---------------------------------------------------------------------------------------------------------
+V0           5     0     56.510    +0.000   0.99883  +0.00000   0.59169    16.64      0     True
+A1           5     0     56.469    -0.041   0.99883  -0.00000   0.59334    17.38      0     True
+A2           5     0     56.479    -0.031   0.99883  +0.00000   0.58653    17.55      0     True
+B1           4     1     57.803    -0.126   0.99888  -0.00001   0.67126    12.79      0     True
+B2           4     1     57.997    +0.067   0.99888  -0.00001   0.67408    16.32      0     True
+B3           5     0     56.385    -0.126   0.99876  -0.00007   0.57491    17.49      0     True
+B4           4     1     57.791    -0.139   0.99884  -0.00005   0.66689    15.29      0     True
+B5           5     0     56.471    -0.040   0.99881  -0.00002   0.59167    17.64      0     True
+D1           5     0     56.477    -0.033   0.99881  -0.00001   0.59169     5.96      0     True
+=========================================================================================================
+
+=========================================================================================================
+=== Combined (All Payloads) ===
+Variant  Valid Gagal  PSNR (dB)     ΔPSNR      SSIM     ΔSSIM   EPER_L1  Time(s)    EER  Identik
+---------------------------------------------------------------------------------------------------------
+V0          10     0     58.624    +0.000   0.99914  +0.00000   0.60256    14.16      0     True
+A1          10     0     58.595    -0.029   0.99912  -0.00002   0.60031    14.77      0     True
+A2          10     0     58.627    +0.003   0.99914  +0.00000   0.59608    14.93      0     True
+B1           9     1     59.366    -0.123   0.99920  -0.00000   0.63952    11.16      0     True
+B2           9     1     59.535    +0.046   0.99920  -0.00000   0.64027    14.38      0     True
+B3          10     0     58.503    -0.121   0.99910  -0.00004   0.58732    14.95      0     True
+B4           9     1     59.384    -0.106   0.99918  -0.00002   0.63659    13.53      0     True
+B5          10     0     58.615    -0.009   0.99913  -0.00001   0.60577    15.48      0     True
+D1          10     0     58.609    -0.015   0.99913  -0.00001   0.60256     5.60      0     True
+=========================================================================================================
+Summary written to: results\ablation_summary.csv

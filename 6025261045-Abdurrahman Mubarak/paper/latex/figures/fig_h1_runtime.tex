@@ -1,0 +1,64 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{arrows.meta}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+
+\begin{axis}[
+    width=8.2cm,
+    height=6.0cm,
+    ybar=5pt,
+    bar width=15pt,
+    ymin=0, ymax=3.05,
+    ylabel={Search Time $t_{\text{search}}$ (s)},
+    symbolic x coords={V0, H1b, H1a},
+    xtick=data,
+    xticklabels={
+        {\textbf{V0}\\{\scriptsize(39 ACC)}},
+        {\textbf{H1b}\\{\scriptsize(72 ACC / 105 k.)}},
+        {\textbf{H1a}\\{\scriptsize(156 ACC)}}
+    },
+    xticklabel style={align=center, font=\small},
+    ymajorgrids=true,
+    grid style={dashed, gray!25},
+    nodes near coords,
+    nodes near coords style={font=\scriptsize, rotate=0, anchor=south},
+    every node near coord/.append style={/pgf/number format/fixed, /pgf/number format/fixed zerofill, /pgf/number format/precision=3},
+    legend columns=2,
+    legend style={
+        at={(0.5,-0.22)},
+        anchor=north,
+        font=\scriptsize,
+        /tikz/every even column/.append style={column sep=6pt},
+        cells={anchor=west},
+        fill=white,
+        draw=gray!50
+    },
+    enlarge x limits=0.28,
+]
+
+\addplot[fill=blue!65!white, draw=blue!80!black] coordinates {
+    (V0, 0.595)
+    (H1b, 1.791)
+    (H1a, 2.338)
+};
+\addlegendentry{Mean 150-run CSV}
+
+\addplot[fill=teal!65!white, draw=teal!80!black] coordinates {
+    (V0, 0.530)
+    (H1b, 1.571)
+    (H1a, 2.087)
+};
+\addlegendentry{Median 3-img benchmark}
+
+\draw[{Stealth}-{Stealth}, thick, red!75!black] (axis cs:H1b, 2.66) -- (axis cs:H1a, 2.66);
+\node[font=\scriptsize, text=red!75!black, fill=white, inner sep=1.5pt, anchor=south] at (axis cs:H1b, 2.70) {\textbf{Saves 23.4\%--24.7\%}};
+
+\end{axis}
+
+\end{tikzpicture}
+\end{document}
