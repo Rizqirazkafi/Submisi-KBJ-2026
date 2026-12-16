@@ -1,0 +1,68 @@
+{
+  "extends": "./common.json",
+  "schemaVersion": 1,
+  "experimentId": "dpop-rq2-temporal-replay-exposure",
+  "title": "RQ2 temporal exact-replay exposure after Redis state loss",
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D2": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "everysec",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    },
+    "D3": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "always",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    }
+  },
+  "lazyfs": {},
+  "recoveryGate": {},
+  "matrix": {
+    "repetitions": 10,
+    "randomizationSeed": "rq2-temporal-exposure-20261207",
+    "factors": {
+      "durability": [
+        "D0"
+      ],
+      "failureModel": [
+        "F1"
+      ],
+      "ackToFaultMs": [
+        100
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "none"
+      ],
+      "proofValidityMs": [
+        15000,
+        30000,
+        60000
+      ],
+      "replayDelayMs": [
+        0,
+        5000,
+        10000,
+        15000,
+        30000,
+        45000,
+        60000
+      ]
+    }
+  },
+  "purpose": "rq2-temporal-replay-exposure"
+}

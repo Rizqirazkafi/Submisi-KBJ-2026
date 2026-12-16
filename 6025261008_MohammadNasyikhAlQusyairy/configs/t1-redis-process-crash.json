@@ -1,0 +1,60 @@
+{
+  "extends": "./common.json",
+  "schemaVersion": 1,
+  "experimentId": "dpop-redis-durability",
+  "title": "Primary RQ1/RQ2 \u2014 F1 process-crash recovery",
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D2": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "everysec",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    },
+    "D3": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "always",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    }
+  },
+  "lazyfs": {},
+  "recoveryGate": {},
+  "matrix": {
+    "repetitions": 10,
+    "randomizationSeed": "dpop-phase1-experiment-rq1-rq2-v1-20261123",
+    "factors": {
+      "durability": [
+        "D0",
+        "D2",
+        "D3"
+      ],
+      "failureModel": [
+        "F1"
+      ],
+      "ackToFaultMs": [
+        100,
+        500,
+        2000,
+        10000
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "none"
+      ]
+    }
+  },
+  "purpose": "primary-rq1-rq2",
+  "timingToleranceMs": 10
+}

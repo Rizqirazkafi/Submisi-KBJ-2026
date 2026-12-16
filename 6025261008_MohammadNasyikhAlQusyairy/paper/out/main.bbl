@@ -1,0 +1,149 @@
+\begin{thebibliography}{999}
+
+\bibitem[Berardi et~al.(2022)Berardi, Giallorenzo, Mauro, Melis, Montesi, and
+  Prandini]{berardi2022microservice}
+Berardi, D.; Giallorenzo, S.; Mauro, J.; Melis, A.; Montesi, F.; Prandini, M.
+\newblock Microservice Security: A Systematic Literature Review.
+\newblock {\em PeerJ Computer Science} {\bf 2022}, {\em 8},~e779.
+\newblock {\url{https://doi.org/10.7717/peerj-cs.779}}.
+
+\bibitem[de~Almeida and Canedo(2022)]{almeida2022authentication}
+de~Almeida, M.G.; Canedo, E.D.
+\newblock Authentication and Authorization in Microservices Architecture: A
+  Systematic Literature Review.
+\newblock {\em Applied Sciences} {\bf 2022}, {\em 12},~3023.
+\newblock {\url{https://doi.org/10.3390/app12063023}}.
+
+\bibitem[Hutasuhut et~al.(2024)Hutasuhut, Amri, and
+  Aji]{hutasuhut2024securitygap}
+Hutasuhut, N.R.P.; Amri, M.G.; Aji, R.F.
+\newblock Security Gap in Microservices: A Systematic Literature Review.
+\newblock {\em International Journal of Advanced Computer Science and
+  Applications} {\bf 2024}, {\em 15}.
+\newblock {\url{https://doi.org/10.14569/IJACSA.2024.0151218}}.
+
+\bibitem[Haindl et~al.(2024)Haindl, Kochberger, and
+  Sveggen]{haindl2024interservice}
+Haindl, P.; Kochberger, P.; Sveggen, M.
+\newblock A Systematic Literature Review of Inter-Service Security Threats and
+  Mitigation Strategies in Microservice Architectures.
+\newblock {\em IEEE Access} {\bf 2024}, {\em 12},~90252--90286.
+\newblock {\url{https://doi.org/10.1109/ACCESS.2024.3406500}}.
+
+\bibitem[Rezaei~Nasab et~al.(2023)Rezaei~Nasab, Shahin, Hoseyni~Raviz, Liang,
+  Mashmool, and Lenarduzzi]{rezaein2023empirical}
+Rezaei~Nasab, A.; Shahin, M.; Hoseyni~Raviz, S.A.; Liang, P.; Mashmool, A.;
+  Lenarduzzi, V.
+\newblock An Empirical Study of Security Practices for Microservices Systems.
+\newblock {\em Journal of Systems and Software} {\bf 2023}, {\em 198},~111563.
+\newblock {\url{https://doi.org/10.1016/j.jss.2022.111563}}.
+
+\bibitem[Zdun et~al.(2023)Zdun, Queval, Simhandl, Scandariato, Chakravarty,
+  Jelic, and Jovanovic]{zdun2023metrics}
+Zdun, U.; Queval, P.J.; Simhandl, G.; Scandariato, R.; Chakravarty, S.; Jelic,
+  M.; Jovanovic, A.
+\newblock Microservice Security Metrics for Secure Communication, Identity
+  Management, and Observability.
+\newblock {\em ACM Transactions on Software Engineering and Methodology} {\bf
+  2023}, {\em 32},~1--34.
+\newblock {\url{https://doi.org/10.1145/3532183}}.
+
+\bibitem[Genfer et~al.(2025)Genfer, Serbout, Simhandl, Zdun, Pautasso,
+  et~al.]{genfer2025tactics}
+Genfer, P.; Serbout, S.; Simhandl, G.; Zdun, U.; Pautasso, C.;  et~al.
+\newblock Understanding Security Tactics in Microservice APIs Using Annotated
+  Software Architecture Decomposition Models---A Controlled Experiment.
+\newblock {\em Empirical Software Engineering} {\bf 2025}, {\em 30},~66.
+\newblock {\url{https://doi.org/10.1007/s10664-024-10601-1}}.
+
+\bibitem[Rescorla et~al.(2026)]{rfc9846}
+Rescorla, E.;  et~al.
+\newblock {The Transport Layer Security (TLS) Protocol Version 1.3}.
+\newblock Technical Report RFC 9846, RFC Editor,  2026.
+
+\bibitem[Abdelhafez et~al.(2023)Abdelhafez, Ramadass, and
+  Abdelwahab]{abdelhafez2023tlsguard}
+Abdelhafez, M.E.; Ramadass, S.; Abdelwahab, M.
+\newblock TLS Guard for TLS 1.3 Zero Round-Trip Time (0-RTT) in a Distributed
+  Environment.
+\newblock {\em Journal of King Saud University---Computer and Information
+  Sciences} {\bf 2023}, {\em 35},~101797.
+\newblock {\url{https://doi.org/10.1016/j.jksuci.2023.101797}}.
+
+\bibitem[Alanazi and Ebad(2026)]{alanazi2026layered}
+Alanazi, A.Z.; Ebad, S.A.
+\newblock An Experimental Evaluation of Layered Security Controls for
+  Inter-Service Communication in Containerised Microservices.
+\newblock {\em Applied Sciences} {\bf 2026}, {\em 16},~9502.
+\newblock {\url{https://doi.org/10.3390/app16199502}}.
+
+\bibitem[Fett et~al.(2023)Fett, Campbell, Bradley, Lodderstedt, Jones, and
+  Waite]{fett2023dpop}
+Fett, D.; Campbell, B.; Bradley, J.; Lodderstedt, T.; Jones, M.B.; Waite, D.
+\newblock {OAuth 2.0 Demonstrating Proof of Possession (DPoP)}.
+\newblock Technical Report RFC 9449, RFC Editor,  2023.
+
+\bibitem[Aldea and Bocu(2025)]{aldea2025authentication}
+Aldea, C.L.; Bocu, R.
+\newblock Authentication Challenges and Solutions in Microservice
+  Architectures.
+\newblock {\em Applied Sciences} {\bf 2025}, {\em 15},~12088.
+\newblock {\url{https://doi.org/10.3390/app152212088}}.
+
+\bibitem[Ebad and Amara(2026)]{ebad2026leastprivilege}
+Ebad, S.A.; Amara, M.
+\newblock The Principle of Least Privilege in Microservices: A Systematic
+  Mapping Study.
+\newblock {\em Applied Sciences} {\bf 2026}, {\em 16},~1495.
+\newblock {\url{https://doi.org/10.3390/app16031495}}.
+
+\bibitem[Liu et~al.(2024)Liu, Multazzu, Wei, and Basin]{liu2024nocnoc}
+Liu, S.; Multazzu, L.; Wei, H.; Basin, D.A.
+\newblock NOC-NOC: Towards Performance-Optimal Distributed Transactions.
+\newblock {\em Proceedings of the ACM on Management of Data} {\bf 2024}, {\em
+  2},~1--25.
+\newblock {\url{https://doi.org/10.1145/3639264}}.
+
+\bibitem[Camilleri et~al.(2024)Camilleri, Vella, and
+  Nezval]{camilleri2024causal}
+Camilleri, C.; Vella, J.G.; Nezval, V.
+\newblock Horizontally Scalable Implementation of a Distributed DBMS Delivering
+  Causal Consistency via the Actor Model.
+\newblock {\em Electronics} {\bf 2024}, {\em 13},~3367.
+\newblock {\url{https://doi.org/10.3390/electronics13173367}}.
+
+\bibitem[Niswar et~al.(2024)Niswar, Safruddin, Bustamin, and
+  Aswad]{niswar2024communication}
+Niswar, M.; Safruddin, R.A.; Bustamin, A.; Aswad, I.
+\newblock Performance Evaluation of Microservices Communication with REST,
+  GraphQL, and gRPC.
+\newblock {\em International Journal of Electronics and Telecommunications}
+  {\bf 2024}, {\em 70},~429--436.
+\newblock {\url{https://doi.org/10.24425/ijet.2024.149562}}.
+
+\bibitem[Jarmoszewicz et~al.(2024)Jarmoszewicz, Iwanowski, and
+  Plechawska-W{\'o}jcik]{jarmoszewicz2024scalability}
+Jarmoszewicz, J.; Iwanowski, P.; Plechawska-W{\'o}jcik, M.
+\newblock Analysis of the Performance and Scalability of Microservices
+  Depending on the Communication Technology.
+\newblock {\em Journal of Computer Sciences Institute} {\bf 2024}, {\em
+  33},~323--330.
+\newblock {\url{https://doi.org/10.35784/jcsi.6499}}.
+
+\bibitem[Hammad et~al.(2025)Hammad, Al-Said~Ahmad, and
+  Andras]{instrumentation2025overhead}
+Hammad, Y.; Al-Said~Ahmad, A.; Andras, P.
+\newblock An Empirical Study on the Performance Overhead of Code
+  Instrumentation in Containerised Microservices.
+\newblock {\em Journal of Systems and Software} {\bf 2025}, {\em 230},~112573.
+\newblock {\url{https://doi.org/10.1016/j.jss.2025.112573}}.
+
+\bibitem[Jayalath et~al.(2024)Jayalath, Ahmad, Goel, Syed, and
+  Ullah]{jayalath2024vulnerability}
+Jayalath, R.K.; Ahmad, H.; Goel, D.; Syed, M.S.; Ullah, F.
+\newblock Microservice Vulnerability Analysis: A Literature Review with
+  Empirical Insights.
+\newblock {\em IEEE Access} {\bf 2024}, {\em 12},~155168--155204.
+\newblock {\url{https://doi.org/10.1109/ACCESS.2024.3481374}}.
+
+\end{thebibliography}
