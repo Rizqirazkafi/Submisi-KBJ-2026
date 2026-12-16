@@ -29,34 +29,36 @@ This repository is an **independent reimplementation in Python/Numba** inspired 
 ```text
 6025261045-Abdurrahman Mubarak/
 ├── README.md                  # Research metadata, abstract, structure, and software versions
-├── LICENSE                    # Dual license (MIT for source code; CC BY 4.0 for paper/results/docs)
-├── datasets.md                # Full provenance & SHA-256 manifest for all 32 benchmark images
+├── LICENSE                    # Dual license index (points to paper/LICENSE & src/LICENSE)
+├── datasets.md                # 32 benchmark sources & SHA-256
 ├── paper/
+│   ├── LICENSE                # CC BY 4.0 license for manuscript, figures, & documentation
 │   ├── latex/
 │   │   ├── main.tex           # IEEE-style LaTeX source
 │   │   ├── references.bib     # Verified BibTeX bibliography
-│   │   └── figures/           # Reproducible TikZ/Python figure sources, PDFs, & reproduce_figures.py
+│   │   └── figures/           # TikZ/Python figures and PDF version
 │   ├── pdf/
 │   │   └── main.pdf           # Compiled final manuscript PDF
 │   └── word/
 │       └── main.docx          # Word (.docx) version of the manuscript
 ├── results/
-│   ├── README.md                  # Findings summary, subfolder guide, file schemas, & figure gallery
-│   ├── 01_main_factorial/         # Core 3x3 factorial matrix (combined_matrix/) & dataset stats (dataset_summaries/)
-│   ├── 02_per_dataset_runs/       # Stage-by-stage raw CSVs for standard5/, confirm3/, & kodak24/
-│   ├── 03_ablations/              # Component/attribute (B1-B5), parameter-grid (C1-C3), & multiseed ablations
-│   ├── 04_audits_and_mechanisms/  # In-band metadata penalty audits, ACC-PSNR correlation, & payload curves
-│   ├── figures/                   # Rendered 250-DPI PNG previews of all 8 manuscript figures
-│   └── logs/                      # Raw execution, benchmark timing, and pytest logs
+│   ├── README.md                  # Results guide & schemas
+│   ├── 01_main_factorial/         # 3x3 matrix & data summaries
+│   ├── 02_per_dataset_runs/       # Per-dataset raw CSVs
+│   ├── 03_ablations/              # Component & grid ablations
+│   ├── 04_audits_and_mechanisms/  # Audits, correlations, & curves
+│   ├── figures/                   # 250-DPI PNG figure previews
+│   └── logs/                      # Benchmark and pytest logs
 └── src/
-    ├── maf_ppvo/              # Independent Python/Numba reimplementation of MAF-PPVO & extensions
-    ├── scripts/               # Experiment runners, statistical aggregators, and audit scripts
-    ├── tests/                 # Unit, reversibility, and numerical regression tests
-    ├── data/                  # Standard-5 BMPs, Confirm-3 (USC-SIPI), & Kodak-24 datasets + manifests
-    ├── reproduce.md           # Step-by-step setup and reproduction commands
+    ├── LICENSE                # MIT License for source code & scripts
+    ├── maf_ppvo/              # Python/Numba implementation of MAF-PPVO & extensions
+    ├── scripts/               # Runner and audit scripts
+    ├── tests/                 # Unit and regression tests
+    ├── data/                  # Benchmark datasets & manifests
+    ├── reproduce.md           # Setup & reproduction guide
     ├── run_experiments.py     # Main experiment runner entry point
     ├── pyproject.toml         # Package metadata
-    ├── pytest.ini             # Pytest discovery configuration
+    ├── pytest.ini             # Pytest config
     └── requirements.txt       # Python package dependencies
 ```
 
@@ -85,26 +87,12 @@ python paper/latex/figures/reproduce_figures.py
 
 ## License Scope
 
-- **Source Code** (`src/` and `paper/latex/figures/*.py`): **MIT License**.
-- **Paper, Figures, Results & Documentation** (`paper/`, `results/`, `README.md`, `datasets.md`): **Creative Commons Attribution 4.0 International (CC BY 4.0)**.
+Separate license files are maintained per artifact category:
+
+- **Source Code ([`src/LICENSE`](src/LICENSE))**: **MIT License** — applies to `src/` and Python figure-generation scripts in `paper/latex/figures/*.py`.
+- **Paper, Figures, Results & Documentation ([`paper/LICENSE`](paper/LICENSE))**: **Creative Commons Attribution 4.0 International (CC BY 4.0)** — applies to `paper/`, `results/`, `README.md`, and `datasets.md`.
 - **Standard-5 Benchmark Images (`src/data/standard5/`) & Upstream Reference**: The five standard grayscale BMPs originate from Mao et al. (2027) and are included solely for reproducible academic benchmarking. For the authors' original MATLAB implementation, see [mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding](https://github.com/mnx-ss/PPVO-Based-on-Multi-Attribute-Fusion-Context-Selection-for-Reversible-Data-Hiding).
 
-See [`LICENSE`](LICENSE) for the complete license texts.
+See [`LICENSE`](LICENSE) for the root index, [`paper/LICENSE`](paper/LICENSE) for the paper license, and [`src/LICENSE`](src/LICENSE) for the code license.
 
 ---
-
-## Software, Language, and Library Versions
-
-Because containerization (Docker/Nix) is not included, exact runtime tool and library versions used to produce and verify the code, experiments, figures, and manuscript are listed below:
-
-| Component | Version | Role |
-| :--- | :--- | :--- |
-| **Python** | `3.10.6` | Primary programming language for experiments, statistical analysis, and figure scripts |
-| **NumPy** | `1.26.2` | Array arithmetic, LSB extraction, and distortion metrics |
-| **SciPy** | `1.15.3` | Two-sided Wilcoxon signed-rank tests and image I/O utilities |
-| **Numba** | `0.68.1` | JIT-accelerated multi-attribute candidate search and prediction loops |
-| **Pillow** | `10.1.0` | Lossless image decoding, BMP/PNG/TIFF handling |
-| **Matplotlib** | `3.8.2` | Data visualization (`fig_worked_example`, `fig_pareto_tradeoff`) |
-| **scikit-image** | `>= 0.18.0` | SSIM evaluation dependency (listed in `src/requirements.txt`) |
-| **pytest** | `>= 7.0.0` | Automated unit and reversibility test runner (`src/requirements.txt`) |
-| **LaTeX / BibTeX** | MiKTeX (`pdflatex` + `bibtex`, `IEEEtran`) | Compilation of `paper/latex/main.tex` and TikZ/PGFPlots vector figures |
