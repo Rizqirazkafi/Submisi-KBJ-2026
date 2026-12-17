@@ -1,0 +1,16 @@
+{
+  "batch": "pee_T8_p0_pendek_nokey",
+  "method": "pee",
+  "T": 8,
+  "prec": 0,
+  "profile": "safe",
+  "gzip_level": 9,
+  "key": false,
+  "message_bytes": 16,
+  "message_sha256": "88f46d70c28700c6301cd2df74eeb426f34a834968bd2dcceaea33a8623d9352",
+  "mode": "both",
+  "covers": 50,
+  "succeeded": 50,
+  "level2_passed": 50,
+  "at": "2026-11-12T14:03:07"
+}
