@@ -1,0 +1,16 @@
+{
+  "batch": "pee_T8_p0_panjang_nokey",
+  "method": "pee",
+  "T": 8,
+  "prec": 0,
+  "profile": "safe",
+  "gzip_level": 9,
+  "key": false,
+  "message_bytes": 128,
+  "message_sha256": "1c1c766f929ffcc432aa58590d8ac9d968f81abfb7216188b0eb21781837474c",
+  "mode": "both",
+  "covers": 50,
+  "succeeded": 50,
+  "level2_passed": 50,
+  "at": "2026-11-11T13:10:36"
+}

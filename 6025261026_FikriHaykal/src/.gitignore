@@ -1,0 +1,26 @@
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+.env
+.DS_Store
+
+# No sticker, dataset, or experiment output is committed. Only the folder skeleton
+# (.gitkeep) stays tracked.
+*.tgs
+data/*/cover/*
+data/*/stego/*
+data/*/restored/*
+data/*/metrics/*
+data/*/results/*
+data/batch/*
+data/analysis/
+data/.dataset/
+!data/*/*/.gitkeep
+!data/batch/.gitkeep
+
+# Bot state
+data/grahaka.sqlite
+*.sqlite-journal
+*.sqlite-wal
+*.sqlite-shm

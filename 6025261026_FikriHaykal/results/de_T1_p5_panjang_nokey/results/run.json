@@ -1,0 +1,16 @@
+{
+  "batch": "de_T1_p5_panjang_nokey",
+  "method": "de",
+  "T": 1,
+  "prec": 5,
+  "profile": "safe",
+  "gzip_level": 9,
+  "key": false,
+  "message_bytes": 128,
+  "message_sha256": "1c1c766f929ffcc432aa58590d8ac9d968f81abfb7216188b0eb21781837474c",
+  "mode": "both",
+  "covers": 50,
+  "succeeded": 50,
+  "level2_passed": 50,
+  "at": "2026-11-12T13:43:02"
+}
