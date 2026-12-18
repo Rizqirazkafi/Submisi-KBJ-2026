@@ -1,0 +1,5 @@
+,,zdr_strict,zdr_strict,zdr_lenient,zdr_lenient,auroc,auroc,rk_fur,rk_fur,macro_f1_open,macro_f1_open,macro_f1_closed,macro_f1_closed,fpr_normal_test,fpr_normal_test
+,,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
+feature_set,arm_name,,,,,,,,,,,,,,
+A,masv_smote,0.0256,,0.0256,,0.7708,,0.1657,,0.8749,,0.9492,,0.0098,
+A,openset_masv_smote,0.3514,,0.3514,,0.7857,,0.1536,,0.8708,,0.9387,,0.0099,

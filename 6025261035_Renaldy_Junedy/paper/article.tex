@@ -1,0 +1,414 @@
+\documentclass[preprint,12pt]{elsarticle}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{adjustbox}
+\usepackage{placeins}
+\usepackage{graphicx}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\usepackage[font=small, labelfont=bf, labelsep=period, justification=centering, skip=6pt]{caption}
+\captionsetup[figure]{name=Fig.}
+\captionsetup[table]{justification=justified, singlelinecheck=true}
+\setlength{\intextsep}{14pt plus 2pt minus 2pt}
+\setlength{\textfloatsep}{14pt plus 2pt minus 2pt}
+\newcommand{\todo}[1]{\textcolor{red}{[TODO: #1]}}
+\newcommand{\pp}{\,pp}
+
+\journal{Computer Networks}
+
+\begin{document}
+
+\begin{frontmatter}
+
+\title{Where Do Unseen Attacks Go? A Leave-One-Family-Out Audit of Open-Set Intrusion Detection under Shortcut Control}
+
+\author[a]{Renaldy Junedy}
+
+\author[a]{Tohari Ahmad\corref{cor1}}
+\ead{tohari@if.its.ac.id}
+
+\cortext[cor1]{Corresponding author.}
+
+\affiliation[a]{organization={Department of Informatics, Institut Teknologi Sepuluh Nopember},
+            city={Surabaya},
+            country={Indonesia}}
+
+\begin{abstract}
+Intrusion detection systems (IDS) are often credited with detecting zero-day attacks because an attack family hidden during training is still labelled malicious at test time. Such a binary result does not show whether the detector recognises the traffic as new, which is what an open-set detector should do. This study audits the distinction with a family-level protocol: each of 19 attack families in CICIDS-2017, CSE-CIC-IDS2018, UNSW-NB15 and the vehicular VeReMi dataset is held out in turn, suspected shortcut features are removed in two steps, seven unknown-scores are compared at a 1\% false-alarm rate set on validation normal traffic, and every claim is tested across families rather than across random seeds. Three findings hold over 10 seeds, three feature sets and de-duplicated data. First, a binary detection rate overstates the recognition of unseen families as unknown about fourfold: with the Energy score, 61.7\% of hidden-family traffic is called malicious but only 14.4\% is flagged as unknown (a gap of 47.4 percentage points), and 18 of 19 families are flagged less than half of the time. Second, hidden attacks are mostly labelled as the most similar known class; the nearest known class predicts the main destination in 12 of 19 families against about 3 expected by chance. Third, dependence on shortcut features differs sharply between datasets and is almost entirely a VeReMi effect once duplicate rows are removed. No alternative score is significantly better than Energy across families, and a pre-specified test on 19 further units did not confirm the best-looking alternative. These results hold for one classifier family and one main operating point. The protocol, WHERE (Where Hidden attacks End up: a REporting protocol), is released with code as a reporting standard for unseen-attack claims.
+\end{abstract}
+
+\begin{keyword}
+intrusion detection \sep open-set recognition \sep zero-day attacks \sep shortcut learning \sep evaluation methodology \sep VANET misbehaviour detection
+\end{keyword}
+
+\end{frontmatter}
+
+%% ===========================================================================================
+\section{Introduction}
+\label{sec:intro}
+
+Network intrusion detection systems (NIDS) play a central role in cybersecurity: they monitor network traffic to detect suspicious activity such as intrusions, cyberattacks and malware propagation. The rapid development of computer networks has increased the number of security threats, which drives research on more effective and reliable detection systems \citep{fang2025osr,apruzzese2023}. Machine-learning-based intrusion detection systems (IDS) are commonly evaluated on public benchmark datasets such as CICIDS-2017 \citep{sharafaldin2018} and UNSW-NB15 \citep{moustafa2015}. A widely used evaluation is the zero-day test, in which one attack class is removed from the training data and the trained model is asked to detect that class at test time \citep{chettri2026,qaisarani2026,sarhan2023zeroshot}. Success is usually judged by how much of the held-out attack traffic the model labels as malicious \citep{sarhan2023zeroshot,chettri2026}.
+
+Such a result does not show that the model recognises the attack as new. Classifiers trained on known classes label unseen attack traffic as one of the attack classes they already know \citep{chettri2026,fawaz2026,du2025ori}, and a detector that only separates normal from malicious traffic does not say what kind of attack it has found \citep{fawaz2026}. Detecting an attack as malicious therefore does not mean that the model treats it as a new class. Open-set recognition addresses this gap: a model classifies the attack types it was trained on and labels traffic from classes it has never seen as \emph{unknown} \citep{fang2025osr,du2025ori}. A malicious label is still a useful detection; on its own, however, it overstates the evidence that a detector recognises unseen attacks as unknown.
+
+Two further issues make reported zero-day results hard to interpret. The first is shortcut learning, in which artefacts unrelated to the security problem create patterns that separate the classes, so that the model learns the artefacts instead of the attack behaviour \citep{arp2022}. Examples include the destination port in CICIDS-2017 \citep{dhooge2022} and the time-to-live (TTL) fields in UNSW-NB15, which can fingerprint the operating systems of the attacking hosts \citep{flood2024badsmells}. A model that relies heavily on such a feature may detect a held-out family only because the same feature also separates that family, and its ability to handle other attacks may be limited. The second is the quality of the evidence: benchmark datasets contain labelling errors \citep{liu2022error,lanvin2022} and many near-duplicate flows \citep{flood2024badsmells}, while machine-learning-based IDS must cope with zero-day attacks that were absent from training \citep{mchina2026,sarhan2023zeroshot}, so a single zero-day number from one split can depend on chance.
+
+This study examines the detection of unseen attacks by considering these three aspects together. Each of 19 attack families from four datasets is excluded from training in turn, a gradient-boosted classifier is trained on the remaining classes, and seven unknown-scores are compared at a fixed false-alarm rate on normal traffic. Every experiment is repeated with suspected shortcut features removed in two steps, on de-duplicated data and over 10 random seeds, and every claim is tested across attack families rather than across seeds. Because the held-out families come from the same captures as the training data, they simulate zero-day attacks rather than reproduce them, and the conclusions hold for the classifier family and operating point tested here (Section~\ref{sec:threats}). The study addresses four research questions:
+
+\begin{description}
+\item[RQ1] How much does a binary detection rate overstate the recognition of unseen attack families as unknown?
+\item[RQ2] Where does hidden-family traffic go, and can that be predicted from class similarity?
+\item[RQ3] How much does unseen-family detection depend on shortcut features, and does this differ between datasets?
+\item[RQ4] Is any commonly used unknown-score significantly better than a simple Energy baseline across families?
+\end{description}
+
+The contributions of this study are:
+\begin{enumerate}
+\item A family-level evaluation protocol for unseen-attack claims that combines leave-one-family-out splits, shortcut control, a fixed false-alarm operating point, a report of where hidden traffic is labelled, and statistics computed across families with multiple-comparison correction (Section~\ref{sec:protocol}). The protocol is named WHERE: \emph{Where Hidden attacks End up: a REporting protocol}.
+\item Evidence that a binary detection rate overstates the recognition of unseen families as unknown about fourfold (61.7\% called malicious, 14.4\% flagged unknown), consistently across seven scores, three feature sets and de-duplicated data (Section~\ref{sec:rq1}).
+\item Evidence that hidden families are mostly labelled as their most similar known class (Section~\ref{sec:rq2}), and that shortcut dependence is dataset-specific, concentrated in VeReMi once duplicates are removed (Section~\ref{sec:rq3}).
+\item A negative result for score choice: no alternative score is significantly better than Energy across families after multiple-comparison correction, two apparent wins from an early 5-seed analysis disappear with more seeds, and a pre-specified test on 19 further units, 14 of them from the VeReMi Extension, does not confirm the best-looking alternative, Mahalanobis distance on logits (Section~\ref{sec:rq4}).
+\item A data-quality audit of the four datasets under the feature sets used here (Section~\ref{sec:quality}), and code to reproduce every table (\url{https://github.com/renaldydjunaeidi/open-set-ids-audit}).
+\end{enumerate}
+
+%% ===========================================================================================
+\section{Related work}
+\label{sec:related}
+
+\subsection{Dataset artefacts and shortcut features}
+\label{sec:related_shortcuts}
+
+The quality of IDS benchmarks has been examined from several angles. \citet{goldschmidt2025} survey network intrusion datasets, discuss their common limitations and give recommendations for their selection and use. For the two CIC datasets used in this study, \citet{liu2022error} report previously undocumented errors at several stages of dataset creation, from attack orchestration and feature generation to documentation and labelling, and release a corrected version together with its labelling logic, while \citet{lanvin2022} show that errors in CICIDS-2017 lead to significant differences in measured detection performance. \citet{cantone2024} find that classifiers that are nearly perfect when trained and tested on the same dataset fall to roughly chance accuracy in most cross-dataset combinations of CIC-IDS-2017, CSE-CIC-IDS2018 and two corrected versions of them, and trace this to anomalies in the data. Beyond intrusion detection, \citet{kapoor2023} show that data leakage, which produces overoptimistic results, affects at least 294 papers across 17 scientific fields, and propose a taxonomy of its forms.
+
+Several studies identify features that act as shortcuts. \citet{dhooge2022} show that metadata features such as addresses, ports and timestamps inflate the scores of machine-learned intrusion detectors. \citet{flood2024badsmells} audit seven benchmark NIDS datasets and identify recurring design flaws, including features that are highly discriminative for reasons unrelated to the attack, such as the TTL fields in UNSW-NB15 and the initial window size in CSE-CIC-IDS2018. On UNSW-NB15, \citet{morshed2026} find that 42.2\% of the training records are exact duplicates, that 10.4\% of the test flows also occur in the training data, and that a single rule on the source TTL value reaches 76.63\% accuracy. Similar audits exist outside flow-based network data: \citet{heydari2026} find identifier, timing and payload cues in frame-level CAN intrusion-detection benchmarks, and \citet{dhaou2026} shows on Edge-IIoTset that correlation-based screening is not enough, because a random forest still separates attacks from benign traffic almost perfectly after four protocol-identity fields are removed, and recommends reporting results both with and without shortcut controls. These studies examine shortcuts mainly with known attacks (closed-set); to the best of the authors' knowledge, none measures where held-out attack families are routed.
+
+\subsection{Open-set and out-of-distribution scores for intrusion detection}
+\label{sec:related_ood}
+
+Scores first developed for out-of-distribution detection in images, such as the maximum softmax probability, the Energy score and the Mahalanobis distance (Section~\ref{sec:scores}), and the deep nearest-neighbour distance \citep{sun2022knn}, have been carried over to network traffic. \citet{talpini2024} argue that standard machine-learning IDS assign misleadingly high scores both to misclassified inputs and to inputs of unknown classes, compare uncertainty-quantification and open-set methods for intrusion detection, and propose a Bayesian neural network with strong out-of-distribution detection. \citet{fang2025osr} combine an information-maximising generative adversarial network with OpenMax to classify known traffic and estimate the probability of an unknown class, with accuracy above 88\% for open-set traffic on CICIDS2017. \citet{fawaz2026} note that a multiclass classifier placed after an anomaly detector can misclassify zero-day attacks as known attacks, and identify such inputs from per-instance feature-importance scores and ensemble uncertainty, evaluated with a leave-one-attack-out strategy on CICIoT2023, NF-ToN-IoT and CIC-DDoS2019. \citet{corsini2023} compare out-of-distribution detectors on CIC-IDS2017 and CSE-CIC-IDS2018 and find $k$NN distance and softmax confidence among the strongest. \citet{souza2025} adapt the Energy-based Flow Classifier to open-set recognition, so that a single-layer model with low computational cost classifies known attacks and flags unknown ones. \citet{farrukh2023} represent packet-level traffic as images and combine stacking with sub-clustering of benign behaviour, reporting an 88\% detection rate for unseen attacks on CIC-IDS2017. \citet{du2025ori} note that a closed-world classifier assigns samples of unknown classes to known classes; their ORI system therefore treats low-density samples as unknown, classifies the remaining samples with a closed-world classifier, and labels the rejected samples by constrained clustering guided by a few analyst-inspected examples. \citet{wu2026opentriids} propose OpenTriIDS, which routes uncertain IoT flows to a memory of known-class prototypes and rejects those far from every prototype, and compare it with MSP, Energy, Mahalanobis scoring and OpenMax, including held-out-family settings with three seeds. \citet{wilkie2026} propose a contrastive loss that learns benign traffic from both benign and known attack samples and extend it to open-set recognition. \citet{samreen2026} report that established confidence- and entropy-based scores rank unseen attacks below training traffic on Internet of Medical Things data, and \citet{thi2026} train an open-set detector on benign traffic only and report AUROC above 0.948 for separating benign traffic from known and unknown attacks. The same problem appears in other communication tasks: in automatic modulation recognition, closed-set training can assign unknown modulation types to known classes, which \citet{zhang2025cir} address with reconstruction guided by class-conditional vectors. These studies compare scores or methods on one or a few datasets; none combines held-out attack families with shortcut control and statistics computed across families.
+
+\subsection{Unseen-attack evaluation}
+\label{sec:related_unseen}
+
+Leave-one-attack-out experiments are common, but most report only one view of the outcome. Binary zero-day evaluations count held-out traffic as detected when it is labelled malicious. \citet{chettri2026} train thirteen shallow and deep classifiers on N\_BaIoT and BoT-IoT with attack classes withheld, report high miss rates on the unseen classes, and observe that the models place samples of the unseen classes into known classes instead of marking them as novel. \citet{sarhan2023zeroshot} report zero-day detection rates for each held-out attack class on UNSW-NB15, and \citet{zoppi2023} compare supervised, unsupervised and meta-learning algorithms on unknown attacks across eleven datasets with binary labels. \citet{morshed2026} retrain XGBoost with each UNSW-NB15 attack family removed and report that detection at a 1\% false-alarm budget falls from 90.1\% to 75.1\% on average, and for Generic attacks from 99.8\% to 51.3\% (23.3\% without the TTL features). \citet{alalawi2026} holds out attack families on UNSW-NB15 and finds that held-out Fuzzers traffic is mostly assigned to the benign class, which agrees with the UNSW-NB15 result of this study (Section~\ref{sec:rq2}). \citet{qaisarani2026} evaluate the zero-day capability of their X-THREAT framework with a leave-one-attack-class-out protocol on CICIDS2017, UNSW-NB15 and ToN-IoT, and \citet{mchina2026} combine a CNN classifier with an autoencoder in a cascade and, with Web\_Attacks and Infiltration excluded from training on CSE-CIC-IDS2018, report an F1-score of 0.9319 at a false-positive rate of 0.0019. \citet{jain2026vanet} combine a calibrated XGBoost classifier with a variational autoencoder under leave-one-attack-out evaluation and raise zero-day DoS detection from 19.1\% to 31.4\% at about 1\% false alarms.
+
+Open-set evaluations instead report how much held-out traffic is flagged as unknown. \citet{arepalli2026conformal} hold out attack families on UNSW-NB15 and CICIDS-2017 and use conformal prediction to flag them, and \citet{younas2026htcca} sets the rejection threshold at 1\% false alarms on benign traffic and shows, for one held-out Botnet family, which classes its traffic is assigned to. \citet{biantoro2026} apply a leakage-aware leave-one-family-out protocol to all nine UNSW-NB15 attack families, label low-confidence predictions as unknown, and report a mean unknown recall of at most 0.235 across four models, with large differences between families and no pairwise model difference that remains significant after Holm correction. \citet{adjewa2025} train a BERT classifier with logit normalisation and report that the detection of unseen attacks rises from 3.9\% to almost 100\% on four datasets, and \citet{cevallos2024nero} propose NERO, a meta-learning approach that detects and categorises zero-day attacks in IoT networks from few training samples. To the best of the authors' knowledge, no prior work measures both views on the same held-out traffic, reports where held-out traffic is labelled for every held-out family across several datasets, or tests shortcut dependence for held-out families.
+
+\subsection{Misbehaviour detection in vehicular networks}
+\label{sec:related_vanet}
+
+VeReMi and its extension (Section~\ref{sec:data}) are the standard benchmarks for misbehaviour detection in vehicular ad hoc networks. Feature-selection work on vehicular IDS data, such as SHAP-MASV \citep{saharuna2025} and its software companion SHAVA \citep{shava2026}, motivates the feature-selection step of this study. For in-vehicle networks, \citet{du2024cluster} formulate CAN-bus intrusion detection as open-set recognition, observing that closed-set models assign unknown attacks to known classes with high confidence; their CLUSTER model trains on the distance between inputs and class centroids so that the training loss matches the rejection threshold, and it is evaluated on the car-hacking dataset. Recent VeReMi studies take care to avoid leakage: \citet{bogotyrev2026} partition VeReMi by sending vehicle so that no vehicle appears in both training and test data, and \citet{bourouis2026} build sender-specific temporal windows on the VeReMi Extension and fit the feature scaler on training data only. At the same time, several pipelines keep absolute positions as model inputs: a preprocessed VeReMi release retains reception time and absolute position as its key features \citep{roy2025veremi}, and VeMisNet uses position among its kinematic features and evaluates on a single stratified 80/20 split \citep{youness2025}. All of these VeReMi studies evaluate known attack classes. To the best of the authors' knowledge, no prior work removes position features from VeReMi and measures the effect on attack families held out from training (Scopus search, 25 November 2026).
+
+%% ===========================================================================================
+\FloatBarrier
+\section{Evaluation protocol}
+\label{sec:protocol}
+
+Figure~\ref{fig:protocol} summarises the protocol, named WHERE (\emph{Where Hidden attacks End up: a REporting protocol}). Steps 2--5 are repeated for each held-out family, feature set and seed, and claims are tested across families, not seeds. Each step is described below.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_protocol.pdf}
+\caption{Overview of the WHERE evaluation protocol.}
+\label{fig:protocol}
+\end{figure}
+
+\subsection{Datasets and attack families}
+\label{sec:data}
+Table~\ref{tab:data} lists the four datasets. CICIDS-2017 \citep{sharafaldin2018} uses the numeric CICFlowMeter features with labels grouped into families. CSE-CIC-IDS2018 \citep{sharafaldin2018} is the same tool on a larger network; its raw labels were mapped to the same families, and the data were subsampled to keep runs tractable (Normal and each raw attack label capped). UNSW-NB15 \citep{moustafa2015} uses the official training partition, with categorical fields label-encoded. For VeReMi \citep{vanderheijden2018}, one row was extracted per received basic safety message, with features a receiving vehicle could compute (claimed position and speed, the receiver's own position and speed, distance, delay, and plausibility features from the previous message of the same sender), keeping 1\% of honest and 5\% of attack messages.
+
+An \emph{attack family} is held out only if it is large enough to evaluate; smaller classes (for example UNSW-NB15 Analysis, Backdoor, Shellcode and Worms, and CICIDS Infiltration) stay in training as known classes. This gives 19 held-out families.
+
+The pre-specified out-of-sample test (Section~\ref{sec:prereg}) used 19 further units that were never held out in the main analysis: CSE-CIC-IDS2018 Infiltration; UNSW-NB15 Analysis, Backdoor, Shellcode and Worms; and 14 attack types of the VeReMi Extension \citep{kamel2020} (low-traffic 14:00--16:00 scenarios, Zenodo DOI \url{10.5281/zenodo.20090854}): ConstSpeed, ConstSpeedOffset, RandomSpeed, RandomSpeedOffset, Disruptive, DataReplay, DelayedMessages, DoS, DoSRandom, DoSDisruptive, GridSybil, DataReplaySybil, DoSRandomSybil and DoSDisruptiveSybil. Each VeReMi Extension scenario contains one attack type; a message is labelled with that type when its sender is an attacker (attacker code in the trace file name) and Normal otherwise. The same receiver-side features as for VeReMi were extracted, 10\% of honest and 30\% of attack messages were kept (3,099,334 rows), and the data were split by sending vehicle, because each scenario is a single simulation. The five attack types that also occur in the original VeReMi stay in training as known classes.
+
+\begin{table}[!htbp]
+\centering
+\caption{Datasets, held-out families and suspected shortcut features. Rows are after cleaning (VeReMi Extension: after sampling); de-duplication is a separate robustness step (Section~\ref{sec:dedup}). The lower block lists the 19 units of the pre-specified out-of-sample test.}
+\label{tab:data}
+\small
+\begin{tabular}{>{\raggedright\arraybackslash}p{2.4cm}r>{\raggedright\arraybackslash}p{4.4cm}>{\raggedright\arraybackslash}p{5.0cm}}
+\toprule
+Dataset & Rows & Held-out families & Removed in Set B / additionally in Set C\\
+\midrule
+CICIDS-2017 & 1,413,922 & DoS/DDoS, PortScan, Brute Force, Web Attack, Bot & Destination Port / initial forward and backward TCP window bytes\\
+CSE-CIC-IDS2018 & 413,648 & DoS/DDoS, Brute Force, Web Attack, Bot & as CICIDS-2017\\
+UNSW-NB15 & 175,341 & Generic, Exploits, Fuzzers, DoS, Reconnaissance & TTL fields (sttl, dttl, ct\_state\_ttl) / protocol, service, state, TCP sequence and window fields\\
+VeReMi & 699,085 & ConstPos, ConstOffset, RandPos, RandOffset, EventualStop & absolute claimed and receiver coordinates / receiver-dependent geometry (distance, relative speed, receiver speed)\\
+\midrule
+\multicolumn{4}{l}{\emph{Out-of-sample units for the pre-specified test (Section~\ref{sec:prereg}), Set~B only}}\\
+\midrule
+CSE-CIC-IDS2018 & same data & Infiltration & as above\\
+UNSW-NB15 & same data & Analysis, Backdoor, Shellcode, Worms & as above\\
+VeReMi Extension & 3,099,334 & ConstSpeed, ConstSpeedOffset, RandomSpeed, RandomSpeedOffset, Disruptive, DataReplay, DelayedMessages, DoS, DoSRandom, DoSDisruptive, GridSybil, DataReplaySybil, DoSRandomSybil, DoSDisruptiveSybil & absolute claimed and receiver coordinates (as VeReMi)\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Leave-one-family-out splits}
+For each held-out family $h$, all rows of $h$ are removed from the data. The remaining known classes are split into 70\% training and 30\% test, stratified by class, and the training part is split again into 80\% fitting and 20\% validation. VeReMi is split by simulation run, so that messages of one run never appear on both sides. The held-out family is used only at test time. Each split is repeated with 10 seeds (45--54); seed 42 was used for development and seeds 43--44 for choosing pipeline variants, and none of these is reported.
+
+\subsection{Feature sets}
+Each experiment is run with three feature sets (Table~\ref{tab:data}). Set~A keeps all features. Set~B removes the features most often reported as shortcuts. Set~C removes further features that can identify a class through protocol or geometry rather than behaviour. Removing a feature is not a claim that it carries no legitimate signal: destination port, for example, is real evidence for a port scan. Comparing the three sets measures how much the results depend on such features.
+
+\subsection{Classifier and feature selection}
+The known-class model is an XGBoost classifier \citep{chen2016xgboost} with 100 trees. Features are ranked once per split by mean absolute SHAP value \citep{lundberg2017shap} on a sample of 20,000 fitting rows, following SHAP-MASV \citep{saharuna2025}; for each feature set the banned features are dropped from the ranking and the top 20\% of features are kept (all features for VeReMi). Sets A, B and C therefore keep the same number of features.
+
+\subsection{Unknown-scores}
+\label{sec:scores}
+All scores use the same trained classifier, except Shortcut-dropout. Higher means more likely unknown.
+\begin{itemize}
+\item \textbf{MSP} \citep{hendrycks2017}: one minus the largest class probability.
+\item \textbf{Energy} \citep{liu2020energy}: $E(x) = -\log \sum_{k} \exp z_k(x)$ over the class logits $z_k$.
+\item \textbf{Mahalanobis (features)} \citep{lee2018maha}: smallest class-conditional Mahalanobis distance in the standardised feature space, with one tied covariance estimated by Ledoit--Wolf shrinkage \citep{ledoit2004}.
+\item \textbf{Mahalanobis (logits)}: the same distance in the space of the $K$ class logits.
+\item \textbf{$k$NN} \citep{sun2022knn}: mean distance to the 5 nearest of 30,000 standardised fitting rows.
+\item \textbf{Isolation Forest} \citep{liu2008iforest}: 100 trees trained on up to 100,000 normal fitting rows.
+\item \textbf{Shortcut-dropout}: a probe introduced in this study; the classifier is retrained with the remaining suspect features (those removed only in Set~C) set to missing in 50\% of training rows, then scored with Energy. In Set~C nothing is left to mask, so it equals Energy.
+\end{itemize}
+
+\subsection{Operating point, destinations and metrics}
+\label{sec:metrics}
+For each score, the threshold $\tau$ is the 99th percentile of the score on validation normal traffic, so that 1\% of validation normal flows are flagged. This rate is a target, not a guarantee: on test normal traffic the realised false-alarm rate of Energy averaged 0.98\% (0.31--1.59\% across individual runs), and deployment traffic may differ further. A test row is labelled unknown if its score exceeds $\tau$, and otherwise receives the classifier's predicted class. For a held-out family, its \emph{destinations} are reported: the share labelled unknown, labelled Normal, and labelled as each known attack class. From these, three quantities are defined:
+\begin{itemize}
+\item \textbf{Detected (binary)}: one minus the share labelled Normal;
+\item \textbf{Flagged unknown}: the share labelled unknown;
+\item \textbf{Gap}: detected minus flagged unknown, in percentage points (pp). It is the share of hidden traffic that is called malicious but labelled as a known attack class.
+\end{itemize}
+Two further measures compare hidden traffic with known attacks rather than with normal traffic, because an unseen-attack detector must separate new attacks from familiar ones. \textbf{AUROC vs known} is threshold-free: it measures how well the score ranks hidden-family rows above known-attack test rows. \textbf{ZD@5\%} is the share of hidden rows flagged when the threshold is set so that 5\% of known-attack test rows are flagged; it equals one minus the false-positive rate at 95\% true-positive rate used in out-of-distribution detection \citep{liang2018odin,liu2020energy}, with known attacks as the in-distribution class. Because its threshold is set with labelled known-attack test traffic, ZD@5\% is an analytical measure of separation, not an operating point that could be deployed; the deployable operating point in this study is the 1\% threshold on normal traffic.
+
+\subsection{Statistics}
+The unit of analysis is a (dataset, family) pair; seeds are averaged within each unit, giving 19 units. Treating seeds as independent samples would overstate certainty, because the seeds share the same families. Paired differences between a method and Energy, or between feature sets, are tested with an exact two-sided sign-flip test over units; 95\% confidence intervals are percentile bootstrap intervals over units (5,000 resamples). Across the six comparisons with Energy, $p$-values are corrected with the Holm procedure \citep{holm1979}, separately per metric. Whether an effect differs between datasets is tested by permuting dataset labels across units (20,000 permutations) with the between-dataset sum of squares as statistic. With only 4 or 5 families per dataset, a per-dataset sign-flip test cannot go below $p = 0.125$ or $p = 0.0625$, so per-dataset results are reported as effect sizes and counts of families.
+
+A decision rule for the method comparison was fixed before the confirmation runs: a score would be called better than Energy only if it improved both AUROC vs known and ZD@5\% in at least two of the three datasets available when the rule was set, and significantly across families after correction.
+
+\paragraph{Pre-specified out-of-sample test}
+\label{sec:prereg}
+Mahalanobis on logits had the highest mean scores in the main analysis (Section~\ref{sec:rq4}), but it was singled out after the 19 units had been seen. A second test was therefore written down on 24 November 2026, before the new units were extracted or run: Mahalanobis (logits) is better than Energy only if the mean difference is positive on both AUROC vs known and ZD@5\%, each with an exact one-sided sign-flip $p \le 0.05$ over all 19 new units (Set~B, 1\% false alarms, seeds 45--54 averaged within each unit, original data). Comparisons with $k$NN and MSP were to be reported only as secondary results. The rule was not changed after the results were known. The test was not registered with an external registry, so it is called pre-specified rather than pre-specified. Because 14 of the 19 units come from the VeReMi Extension, it is a test on new families, mostly vehicular, and not an independent confirmation across many network environments.
+
+\subsection{De-duplication}
+\label{sec:dedup}
+As a robustness check, each dataset is de-duplicated on the columns kept by a feature set: (1) every row whose exact feature vector occurs with more than one label is removed, and (2) of the remaining rows, one copy of each exact feature vector is kept. Sets A and B are run on data de-duplicated for Set~B, and Sets A and C on data de-duplicated for Set~C, so that each comparison uses identical rows. VeReMi has almost no duplicates and is used unchanged. The de-duplicated runs use seeds 45--49. De-duplication is a robustness check, not a correction of the main analysis: for some families it removes most rows and changes what the task represents (Section~\ref{sec:quality}). The original data therefore form the main analysis, and de-duplicated results are reported next to them rather than in their place.
+
+%% ===========================================================================================
+\FloatBarrier
+\section{Results}
+\label{sec:results}
+
+\subsection{RQ1: a binary detection rate overstates recognition as unknown}
+\label{sec:rq1}
+
+Table~\ref{tab:binary} contrasts the share of hidden-family traffic that is detected in the binary sense with the share flagged as unknown. With the Energy score and shortcuts removed (Set~B), 61.7\% of hidden-family traffic is called malicious, but only 14.4\% is recognised as unknown. The gap of 47.4\pp{} (95\% CI 30.1--64.4) means that about three quarters of what a binary metric counts as a zero-day detection is in fact filed under a known attack class. In 18 of 19 families, less than half of the hidden traffic is flagged.
+
+The overstatement does not depend on the score or on the feature set: across the seven scores the gap ranges from 36.4 to 47.8\pp{} in Set~A, 44.6 to 48.9\pp{} in Set~B and 44.2 to 48.2\pp{} in Set~C, and it remains on de-duplicated data (Set~B: 61.5\% detected, 15.4\% flagged, gap 46.1\pp, 95\% CI 28.4--63.6; Set~C: 54.7\% and 9.9\%, gap 44.8\pp, CI 29.0--60.7).
+
+CICIDS-2017 behaves differently. There the gap is small (5.5\pp{} in Set~B) because hidden traffic is rarely detected at all: only 16.6\% is called malicious, and most of the rest is labelled Normal. On CSE-CIC-IDS2018, UNSW-NB15 and VeReMi the gap is 49.0, 63.0 and 72.3\pp, because hidden traffic is detected but assigned to a known attack. A binary metric therefore hides two different failures: missed attacks on CICIDS-2017 and misfiled attacks elsewhere.
+
+The gap also appears on the 19 out-of-sample units of Section~\ref{sec:prereg}, which were not used to develop any part of the analysis. With Energy in Set~B, 86.1\% of their hidden traffic is called malicious but 16.5\% is flagged unknown (gap 69.6\pp), and in 18 of the 19 units less than half is flagged. Mahalanobis on logits narrows the gap (85.4\% and 37.5\%, gap 48.0\pp, 12 of 19 units below half) but does not close it. Because 14 of these units come from the VeReMi Extension, this replication mainly concerns vehicular traffic.
+
+\begin{table}[!htbp]
+\centering
+\caption{Binary detection versus open-set recognition of hidden families (Energy score, 1\% false alarms on normal traffic, 10 seeds). Gap in percentage points with 95\% bootstrap CI over the 19 families.}
+\label{tab:binary}
+\scriptsize
+\input{tables/t_binary.tex}
+\end{table}
+
+\FloatBarrier
+\subsection{RQ2: hidden attacks go to the most similar known class}
+\label{sec:rq2}
+
+Figure~\ref{fig:where} shows where each hidden family is labelled. Most families have one dominant destination. On VeReMi, hidden RandPos traffic is labelled RandOffset 92.6\% of the time, ConstPos is labelled EventualStop 85.5\%, and EventualStop is labelled ConstPos 75.7\%. On CSE-CIC-IDS2018, hidden Brute Force goes to DoS/DDoS (75.0\%), and on UNSW-NB15 hidden DoS goes to Exploits (94.8\%). On CICIDS-2017 the dominant destination is Normal for four of five families (Bot 99.8\%, PortScan 99.7\%), and on UNSW-NB15 hidden Fuzzers traffic is labelled Normal 77.7\% of the time, in line with \citet{alalawi2026}.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=\linewidth]{fig_where_hidden_goes.pdf}
+\caption{Where hidden-family traffic is labelled (Energy score, Set~B, 1\% false alarms on normal traffic, mean of 10 seeds). Each bar is one held-out family; segments show the share flagged unknown, labelled Normal, and labelled as each known attack class.}
+\label{fig:where}
+\end{figure}
+
+To test whether these destinations follow class similarity, the known class holding the nearest training neighbour of each hidden row was determined on the seed-45 split, with all features of Set~B mapped to a normal scale by a quantile transform (known classes capped at 5,000 rows so that large classes do not win by size; up to 3,000 hidden rows). Table~\ref{tab:sim} compares the most frequent nearest class with the main destination. They agree in 12 of 19 families, against 3.2 expected if the nearest class were unrelated to the destination (exact Poisson-binomial test, $p = 6.7\times10^{-6}$). Across classes within a family, the nearest-neighbour shares and the destination shares have a median Spearman correlation of 0.80. A distribution-level measure (mean one-dimensional Wasserstein distance) agrees less well (10 of 19, median correlation 0.37). In contrast, how far a hidden family lies from the training data overall (median nearest-neighbour distance relative to known test rows) does not predict how often it is flagged (Spearman 0.30, $p = 0.21$, 19 families). Hidden attacks are thus labelled by local similarity to a known class, and global novelty does not indicate when they will be flagged.
+
+\begin{table}[!htbp]
+\centering
+\caption{Main destination of each hidden family (Energy, Set~B, 10 seeds) and the known class that holds most nearest training neighbours of its rows (seed-45 split). Unknown: mean share flagged unknown; Range: lowest and highest value over the 10 seeds. Match: the two classes agree.}
+\label{tab:sim}
+\scriptsize
+\adjustbox{max width=\linewidth}{\input{tables/t_similarity.tex}}
+\end{table}
+
+\FloatBarrier
+\subsection{RQ3: shortcut dependence differs by dataset}
+\label{sec:rq3}
+
+Table~\ref{tab:shortcut} reports the drop in Energy's AUROC vs known when suspected shortcuts are removed. On the original data, removing them lowers AUROC by 0.078 across the 19 families ($p = 0.015$; 0.158 from Set~A to C, $p = 0.002$), but the effect differs strongly between datasets ($p < 0.001$). VeReMi depends heavily on absolute coordinates: AUROC falls from 0.760 with all features to 0.496 without coordinates and to 0.307 in Set~C, and all five VeReMi families get worse. The three network datasets change by 0.021 or less from Set~A to B.
+
+De-duplication sharpens this picture. On de-duplicated data the pooled A-to-B drop is no longer significant (0.061, $p = 0.16$), while the difference between datasets remains ($p = 0.021$). The A-to-C drop on CICIDS-2017 (0.124, all five families worse on the original data) reverses on de-duplicated data ($-0.060$, one family worse), so it was produced by duplicate rows. The pooled A-to-C drop on de-duplicated data (0.121, $p = 0.033$) is driven by VeReMi: the three network datasets together change by 0.007 on average. Shortcut dependence of unseen-family detection is therefore not a general property of IDS benchmarks; in the data studied here it is mainly a property of VeReMi's position features.
+
+\begin{table}[!htbp]
+\centering
+\caption{Drop in Energy AUROC vs known when suspected shortcuts are removed (positive = worse without them). Cells: mean drop (families worse / families; sign-flip $p$). Bottom row: permutation test that the drop differs between datasets.}
+\label{tab:shortcut}
+\scriptsize
+\input{tables/t_shortcut.tex}
+\end{table}
+
+\FloatBarrier
+\subsection{RQ4: no score is significantly better than Energy}
+\label{sec:rq4}
+
+Table~\ref{tab:methods} gives the mean AUROC vs known and ZD@5\% of each score, and Table~\ref{tab:tests} tests each score against Energy. Mahalanobis on logits has the highest mean AUROC vs known in every feature set, and it or $k$NN has the highest ZD@5\%; in Set~B, Mahalanobis (logits) improves AUROC by 0.087 and ZD@5\% by 0.088 over Energy, and $k$NN improves ZD@5\% by 0.103. None of these differences is significant after correction (Holm $p \ge 0.41$ for Mahalanobis logits and $\ge 0.74$ for $k$NN in Set~B), because the gains are not consistent across families. The same holds in Set~A (Holm $p \ge 0.22$), Set~C ($\ge 0.33$) and on de-duplicated data ($\ge 0.39$). The pre-set decision rule is met by no score in any setting.
+
+Energy is significantly better than two scores only with all features (Set~A): Mahalanobis on raw features (AUROC difference $-0.225$, Holm $p = 0.024$) and Isolation Forest ($-0.303$, $p = 0.004$). An earlier 5-seed analysis also showed Energy beating MSP on ZD@5\% (Holm $p = 0.026$) and Isolation Forest on AUROC in Set~B ($p = 0.023$); with 10 seeds these become $p = 0.15$ and $0.080$, and on de-duplicated data $0.52$ and $0.16$. These two differences are therefore not claimed. This illustrates how fragile method rankings are when they rest on a few seeds.
+
+Per dataset (Table~\ref{tab:methodsds}), the ranking changes: on VeReMi without coordinates, Mahalanobis on logits keeps an AUROC of 0.774 while Energy falls to 0.496, but on UNSW-NB15 the two are equal.
+
+The pre-specified out-of-sample test (Section~\ref{sec:prereg}) does not confirm Mahalanobis on logits (Table~\ref{tab:prereg}). Over the 19 new units it improves AUROC vs known by 0.131 (12 of 19 units, one-sided $p = 0.046$) but ZD@5\% by only 0.083 (9 of 19 units, $p = 0.169$), so the rule, which requires both, is not met. The gains are large on CSE-CIC-IDS2018 Infiltration and on VeReMi Extension attacks that send implausible values (AUROC vs known: RandomSpeed $+0.67$, DoSRandomSybil $+0.76$, DoS $+0.55$, ConstSpeed $+0.53$), but they reverse on UNSW-NB15 (all four families worse on ZD@5\%) and on attacks that resend genuine-looking messages (DataReplaySybil $-0.26$, GridSybil $-0.21$). As secondary results, Mahalanobis on logits is better than $k$NN (AUROC $+0.154$, $p < 0.001$; ZD@5\% $+0.171$, $p < 0.001$) and MSP ($+0.131$, $p = 0.031$; $+0.185$, $p = 0.014$) on these units. Energy is therefore kept as the reference score, and Mahalanobis on logits is not recommended as a general replacement; which score works depends on the family.
+
+
+\begin{table}[!htbp]
+\centering
+\caption{Mean over 19 families of AUROC vs known and ZD@5\% (1\% false alarms, 10 seeds).}
+\label{tab:methods}
+\small
+\input{tables/t_methods.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Difference from Energy ($\Delta$ = method minus Energy, mean over 19 families) with Holm-corrected sign-flip $p$-values. $\equiv$: identical to Energy by construction.}
+\label{tab:tests}
+\scriptsize
+\input{tables/t_tests.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Per-dataset means in Set~B (10 seeds).}
+\label{tab:methodsds}
+\scriptsize
+\input{tables/t_methods_ds.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Pre-specified out-of-sample test: Mahalanobis (logits) minus Energy (Set~B, 1\% false alarms, mean of 10 seeds per unit). Cells: mean difference (units where Mahalanobis is better / units). Pass rule: both differences positive with one-sided sign-flip $p \le 0.05$ over all 19 units.}
+\label{tab:prereg}
+\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}>{\raggedright\arraybackslash}p{4.6cm}rrr}
+\toprule
+New units & $n$ & $\Delta$ AUROC vs known & $\Delta$ ZD@5\%\\
+\midrule
+CSE-CIC-IDS2018 Infiltration & 1 & $+0.227$ (1/1) & $+0.409$ (1/1)\\
+UNSW-NB15 Analysis, Backdoor, Shellcode, Worms & 4 & $-0.118$ (1/4) & $-0.156$ (0/4)\\
+VeReMi Extension & 14 & $+0.195$ (10/14) & $+0.128$ (8/14)\\
+\midrule
+All new units & 19 & $+0.131$ (12/19) & $+0.083$ (9/19)\\
+One-sided sign-flip $p$ & & 0.046 & 0.169\\
+Decision & & \multicolumn{2}{r}{not passed}\\
+\bottomrule
+\end{tabular*}
+\end{table}
+
+\FloatBarrier
+\subsection{Data quality and robustness}
+\label{sec:quality}
+
+Table~\ref{tab:quality} summarises duplicate and contradictory rows on the Set~B columns. CSE-CIC-IDS2018 and UNSW-NB15 are heavily affected: 22.1\% and 17.4\% of rows share their exact feature vector with a row of a different label, and about 41\% and 43\% of known test rows also occur in the training data. VeReMi is almost free of duplicates. Removing duplicates on the Set~C columns keeps 73.0\% of CICIDS-2017, 58.4\% of CSE-CIC-IDS2018 and 56.5\% of UNSW-NB15, but some classes shrink sharply: CICIDS-2017 PortScan keeps 1.3\% of its rows (1,031 of 79,398), because without port and window fields most PortScan flows become identical to normal flows; UNSW-NB15 Generic keeps 9.7\% and DoS 20.1\%; CSE-CIC-IDS2018 Brute Force keeps 25.1\%. Already in Set~B, 43\% of CICIDS-2017 PortScan rows are identical to normal rows. This supports treating destination port as legitimate evidence for port scans rather than a pure shortcut, and it means that de-duplicated results for these families describe a much smaller, harder subset. For this reason the original-data and de-duplicated results are read together: the gap is present in both (Section~\ref{sec:rq1}), but per-family numbers for PortScan, Generic, DoS and Brute Force after de-duplication describe a different task, not a cleaner version of the same one.
+
+Table~\ref{tab:hidden} breaks these figures down by held-out family. For seven of the 19 families, at least 10\% of the held-out rows already occur, with identical features, in the training data under another label; for example, 79.3\% of UNSW-NB15 DoS rows match training rows labelled mostly Exploits, and once the port fields are removed, 43.1\% of CICIDS-2017 PortScan rows match training rows labelled Normal (0.2\% in Set~A). Because identical inputs receive identical scores, no unknown-score can separate these rows from their training copies.
+
+Results also vary strongly between seeds for some families, even though every split uses the same protocol. With Energy in Set~B, the share of UNSW-NB15 Generic traffic flagged as unknown ranges from 0.1\% to 97.9\% across the 10 seeds (mean 79.7\%), CICIDS-2017 Web Attack from 0.3\% to 85.5\% (mean 41.1\%) and CICIDS-2017 DoS/DDoS from 0.2\% to 36.1\%. VeReMi families are the most stable. A single-seed zero-day experiment on such families can produce almost any number.
+
+\begin{table}[!htbp]
+\centering
+\caption{Duplicates and label conflicts on the columns of each feature set (Set~A: all features, i.e.\ the data as released; Set~B: main analysis, in bold; Set~C: further fields removed). Test rows also in training: mean over held-out families of the share of known test rows whose exact feature vector occurs in the training rows (seed-45 split).}
+\label{tab:quality}
+\footnotesize
+\adjustbox{max width=\linewidth}{\input{tables/t_quality.tex}}
+\end{table}
+
+\begin{table}[!htbp]
+\centering
+\caption{Per held-out family. Duplicates and label conflicts on the Set~B columns. Already in training: share of the held-out family's rows whose exact feature vector occurs in the training rows (from which the family is absent), for Set~A / \textbf{B} / C (seed-45 split). Training label: most common label of those training copies, Set~B.}
+\label{tab:hidden}
+\footnotesize
+\adjustbox{max width=\linewidth}{\input{tables/t_hidden.tex}}
+\end{table}
+
+%% ===========================================================================================
+\FloatBarrier
+\section{Discussion}
+\label{sec:discussion}
+
+\paragraph{What a zero-day claim should report}
+The results suggest that a single binary detection rate is not enough to support a zero-day claim. Unseen-attack evaluations should therefore report, for every held-out family: (i) the share flagged unknown at a stated false-alarm rate on normal traffic, alongside the binary detection rate; (ii) the full destination breakdown, as in Figure~\ref{fig:where}; (iii) results with and without suspected shortcut features; (iv) results on de-duplicated data; and (v) statistics computed across families, with the spread over seeds. Together these five reports form the WHERE protocol; the released code produces all of them from a single run (\url{https://github.com/renaldydjunaeidi/open-set-ids-audit}).
+
+\paragraph{Why hidden attacks are misfiled}
+A classifier trained on known classes partitions the whole feature space among them. Traffic from a new family falls into the region of its nearest known class and receives a confident label there, so confidence- and logit-based scores see nothing unusual. The agreement between nearest-neighbour class and destination (Section~\ref{sec:rq2}) is consistent with this explanation, and with the weak link between global novelty and flagging. For operators, the practical consequence is that the label given to an unknown attack says more about which known attack it resembles than about what it is.
+
+\paragraph{Shortcuts are a dataset property}
+Removing destination port or TTL fields changes unseen-family detection little on the network datasets once duplicates are removed, while removing absolute positions from VeReMi more than halves the AUROC margin. Shortcut audits should therefore be done per dataset rather than assumed from the literature. Removing a feature is also not a verdict that the feature is illegitimate: destination port is genuine evidence for a port scan, and without it most CICIDS-2017 PortScan flows become identical to normal flows (Section~\ref{sec:quality}). The feature sets should therefore be read as controls that show how much a result depends on a feature, not as a list of features that detectors must never use. On VeReMi, a detector without coordinates still has to recognise position attacks from plausibility features alone, and Energy on the classifier used here largely fails to do so.
+
+\paragraph{Scores}
+Simple Energy is a reasonable default: no alternative is significantly better than it across families, in line with \citet{corsini2023}, who found kNN distance and softmax confidence among the strongest detectors on CIC-IDS data. Mahalanobis on logits has the highest mean AUROC vs known in every feature set (Table~\ref{tab:methods}), but its gains are large on some families and negative on others, so they are not significant after correction. Score choice therefore matters for individual families, and method papers should report family-level results rather than pooled means. The pre-specified test makes the same point on new data: the best-looking alternative gained on some new families and lost on others. A score that wins on average over the families it was chosen on should be confirmed on families fixed in advance before it is recommended.
+
+%% ===========================================================================================
+\FloatBarrier
+\section{Threats to validity}
+\label{sec:threats}
+
+\paragraph{Number of families}
+The analysis has 19 units. Per-dataset tests cannot reach conventional significance, and pooled tests weight datasets by their number of families.
+
+\paragraph{Simulated zero-days}
+Held-out families come from the same capture as the training data, so they share its network, hosts, tools and time period. Real zero-day attacks may differ more, or less, from known attacks than the held-out families of this study do, and the results are evidence about held-out families, not about zero-day attacks in deployment.
+
+\paragraph{Choice of shortcut features}
+The Set~B and Set~C lists follow prior reports and protocol knowledge; other features may also act as shortcuts, and some removed features carry legitimate signal (Section~\ref{sec:quality}).
+
+\paragraph{Classifier and settings}
+The study uses one classifier family (gradient-boosted trees) with SHAP-based feature selection and one main operating point (1\% false alarms on normal traffic). Deep models, other selection methods or other operating points may behave differently, so the conclusions are conditional on this setup, although the gap was similar for all seven scores.
+
+\paragraph{Data preparation}
+CSE-CIC-IDS2018 was subsampled and VeReMi messages were sampled; the de-duplicated runs use 5 seeds rather than 10; and de-duplication removes most rows of some classes.
+
+\paragraph{Confidence fields in the VeReMi Extension}
+VeReMi Extension messages carry separate confidence (noise) fields for position, speed, acceleration and heading, which were kept as features. To check whether they act as a shortcut, a classifier was trained on these four fields alone to separate each attack type from Normal, with the split by sending vehicle. No type reached an AUROC of 0.9; 15 of 19 stayed between 0.47 and 0.65. GridSybil (0.86), DoSDisruptiveSybil (0.81), DelayedMessages (0.73) and DataReplaySybil (0.68) showed moderate leakage; in DelayedMessages about 54\% of messages have all confidence fields equal to zero, which never occurs for honest messages. These are the families on which Mahalanobis on logits did worse than Energy, so this leakage cannot explain its gains elsewhere. Following the pre-specified rule, the test was run on Set~B as fixed and not repeated without these fields.
+
+\paragraph{Literature coverage}
+Scopus was searched on 25 November 2026 with five query strings (VeReMi with shortcut or leakage terms, 5 and 9 documents; shortcut learning in intrusion detection, 16; open-set and zero-day intrusion detection with held-out evaluation, 71; out-of-distribution scores for intrusion detection, 102), all titles were screened, and the closest studies were read in full; this was complemented by web search. Relevant work outside Scopus, or published after the search date, may have been missed.
+
+%% ===========================================================================================
+\FloatBarrier
+\section{Conclusion}
+\label{sec:conclusion}
+
+Holding out each of 19 attack families from four IDS datasets showed that a binary detection rate overstates the recognition of unseen attacks as unknown about fourfold: most hidden-family traffic is called malicious, but it is labelled as the most similar known attack rather than recognised as new. A malicious label is still a useful detection, but it hides two different failures, missed attacks and misfiled attacks, which only a destination breakdown separates. This holds for seven unknown-scores, three feature sets, 10 seeds and de-duplicated data, for one classifier family and one main operating point. Shortcut dependence, often assumed to be general, is dataset-specific and, in the data studied here, concentrated in VeReMi. No common unknown-score is significantly better than Energy across families. Zero-day claims should report the share flagged unknown, where hidden traffic goes, results with and without shortcut features and duplicates, and statistics across families; the WHERE protocol and its code produce these reports. A pre-specified test on 19 further units, 14 of them from the VeReMi Extension, reproduced the gap (69.6\pp{} with Energy) and did not confirm that Mahalanobis distance on logits beats Energy.
+
+%% ===========================================================================================
+\FloatBarrier
+\section*{CRediT authorship contribution statement}
+Renaldy Junedy: Conceptualization, Methodology, Software, Investigation, Formal analysis, Writing -- original draft. Tohari Ahmad: Supervision, Conceptualization, Writing -- review \& editing.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Data availability}
+All five datasets (CICIDS-2017, CSE-CIC-IDS2018, UNSW-NB15, VeReMi and the VeReMi Extension, Zenodo DOI \url{10.5281/zenodo.20090854}) are publicly available from their original providers. Code, configuration files and per-run results are available at \url{https://github.com/renaldydjunaeidi/open-set-ids-audit}.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this work the authors used Claude (Anthropic) to help draft and edit the text, write the analysis, statistics and plotting code, and screen and summarise the literature. After using this tool, the authors reviewed and edited the content as needed and take full responsibility for the content of the published article.
+
+\section*{Funding}
+This work was supported by the Indonesia Endowment Fund for Education Agency (LPDP), Ministry of Finance, Republic of Indonesia.
+
+\section*{Acknowledgements}
+The first author thanks the members of the Net-Centric Computing Laboratory, Department of Informatics, Institut Teknologi Sepuluh Nopember, for their discussions and feedback on this work.
+
+\bibliographystyle{elsarticle-num-names}
+\bibliography{refs}
+
+\end{document}

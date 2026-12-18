@@ -1,0 +1,7 @@
+,,zdr_strict,zdr_strict,zdr_lenient,zdr_lenient,auroc,auroc,rk_fur,rk_fur,fur_attacks,fur_attacks,macro_f1_open,macro_f1_open,macro_f1_closed,macro_f1_closed,fpr_normal_test,fpr_normal_test,tau,tau
+,,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std,mean,std
+feature_set,arm_name,,,,,,,,,,,,,,,,,,
+A,masv_smote,0.0518,0.0695,0.2343,0.3868,0.7154,0.187,0.1824,0.117,0.2319,0.1316,0.7338,0.1541,0.79,0.166,0.0099,0.0005,0.0015,0.0014
+A,openset_masv_smote,0.3582,0.3641,0.3621,0.3615,0.7967,0.1937,0.1786,0.0779,0.0606,0.0692,0.7784,0.1826,0.7726,0.1897,0.0099,0.0011,0.0756,0.1239
+B,masv_smote,0.1555,0.186,0.1559,0.1866,0.8201,0.0883,0.2276,0.0883,0.1498,0.1313,0.8336,0.0326,0.854,0.055,0.0103,0.0001,0.0068,0.0068
+B,openset_masv_smote,0.2274,0.3948,0.2384,0.3892,0.8015,0.1963,0.275,0.1469,0.051,0.0382,0.735,0.2356,0.7377,0.2417,0.0103,0.0002,0.047,0.0444

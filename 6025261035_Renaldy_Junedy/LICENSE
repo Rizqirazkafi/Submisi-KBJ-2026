@@ -1,0 +1,53 @@
+This repository folder contains two kinds of work, each under its own license.
+
+  1. Source code (everything in src/ and results/): MIT License
+  2. Paper (everything in paper/: article.tex, article.bib, article.docx,
+     article.pdf and the figures): Creative Commons Attribution-NonCommercial-
+     NoDerivatives 4.0 International (CC BY-NC-ND 4.0)
+
+The datasets used in this research are NOT included and are NOT covered by this
+license. They remain under the terms of their original providers (see datasets.md).
+
+==============================================================================
+PART 1 - SOURCE CODE: MIT License
+==============================================================================
+
+Copyright (c) 2026 Renaldy Junedy
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+
+==============================================================================
+PART 2 - PAPER: CC BY-NC-ND 4.0
+==============================================================================
+
+"Where Do Unseen Attacks Go? A Leave-One-Family-Out Audit of Open-Set
+Intrusion Detection under Shortcut Control"
+Copyright (c) 2026 Renaldy Junedy
+
+This work is licensed under the Creative Commons Attribution-NonCommercial-
+NoDerivatives 4.0 International License. To view a copy of this license, visit
+https://creativecommons.org/licenses/by-nc-nd/4.0/
+
+You are free to share (copy and redistribute) the material in any medium or
+format, under these terms:
+  - Attribution: you must give appropriate credit and link to the license.
+  - NonCommercial: you may not use the material for commercial purposes.
+  - NoDerivatives: you may not distribute modified versions of the material.
+
+This is the author's preprint. If the paper is published, the published
+version is subject to the publisher's terms; please cite the published version.

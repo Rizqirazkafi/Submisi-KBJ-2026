@@ -1,0 +1,16 @@
+compare,metric,n_pairs,mean_diff,ci_low,ci_high,better_in,wilcoxon_p,direction
+openset_masv_smote - masv_smote,zdr_strict,30,0.0873,-0.0136,0.2039,19,0.1772,higher is better
+openset_masv_smote - masv_smote,auroc,30,0.0786,-0.0123,0.1684,19,0.2054,higher is better
+openset_masv_smote - masv_smote,rk_fur,30,-0.0702,-0.12,-0.0168,22,0.0093,lower is better
+openset_masv_smote - masv_smote,fur_attacks,30,-0.0965,-0.1394,-0.057,27,0.0,lower is better
+openset_masv_smote - masv_smote,macro_f1_open,30,0.0644,0.0087,0.113,26,0.0003,higher is better
+masv_smote - smote,zdr_strict,30,-0.0645,-0.1693,0.0215,15,1.0,higher is better
+masv_smote - smote,auroc,30,-0.0549,-0.1314,0.0199,14,0.4645,higher is better
+masv_smote - smote,rk_fur,30,-0.0138,-0.0607,0.0319,15,0.9491,lower is better
+masv_smote - smote,fur_attacks,30,0.0071,-0.0138,0.0307,14,0.7457,lower is better
+masv_smote - smote,macro_f1_open,30,-0.0424,-0.0846,-0.0036,11,0.0667,higher is better
+openset_masv_smote - none,zdr_strict,30,-0.066,-0.1582,0.0192,11,0.195,higher is better
+openset_masv_smote - none,auroc,30,-0.0158,-0.0784,0.047,15,0.8394,higher is better
+openset_masv_smote - none,rk_fur,30,-0.2935,-0.3423,-0.2444,30,0.0,lower is better
+openset_masv_smote - none,fur_attacks,30,-0.1641,-0.2036,-0.1284,30,0.0,lower is better
+openset_masv_smote - none,macro_f1_open,30,0.1369,0.0817,0.176,29,0.0,higher is better

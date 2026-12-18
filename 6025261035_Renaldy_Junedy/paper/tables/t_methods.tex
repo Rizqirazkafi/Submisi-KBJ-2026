@@ -1,0 +1,17 @@
+\adjustbox{max width=\linewidth}{%
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{Set A (all features)} & \multicolumn{2}{c}{Set B (shortcuts removed)} & \multicolumn{2}{c}{Set C (more removed)}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}
+Method & AUROC & ZD@5\% & AUROC & ZD@5\% & AUROC & ZD@5\%\\
+\midrule
+MSP & 0.682 & 0.175 & 0.616 & 0.102 & 0.556 & 0.071\\
+Energy & 0.747 & 0.263 & 0.669 & 0.218 & 0.588 & 0.153\\
+Maha.\ (features) & 0.522 & 0.175 & 0.522 & 0.184 & 0.512 & 0.182\\
+Maha.\ (logits) & 0.765 & 0.371 & 0.756 & 0.306 & 0.660 & 0.205\\
+$k$NN & 0.693 & 0.344 & 0.692 & 0.321 & 0.640 & 0.283\\
+Isolation Forest & 0.443 & 0.085 & 0.440 & 0.080 & 0.437 & 0.095\\
+Shortcut-dropout & 0.697 & 0.238 & 0.652 & 0.204 & 0.588 & 0.153\\
+\bottomrule
+\end{tabular}
+}

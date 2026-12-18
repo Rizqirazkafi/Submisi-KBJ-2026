@@ -1,0 +1,6 @@
+compare,metric,n_pairs,mean_diff,ci_low,ci_high,better_in,direction
+openset_masv_smote - masv_smote,zdr_strict,10,0.1891,0.0185,0.3781,4,higher is better
+openset_masv_smote - masv_smote,auroc,10,0.0313,-0.0605,0.1548,6,higher is better
+openset_masv_smote - masv_smote,rk_fur,10,0.0218,-0.0381,0.0862,6,lower is better
+openset_masv_smote - masv_smote,fur_attacks,10,-0.1351,-0.2305,-0.0586,9,lower is better
+openset_masv_smote - masv_smote,macro_f1_open,10,-0.027,-0.1689,0.1059,5,higher is better

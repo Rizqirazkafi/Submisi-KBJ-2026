@@ -1,0 +1,104 @@
+family,feature,group,value,share
+DoS/DDoS,Destination Port,DoS/DDoS,80.0,1.0
+DoS/DDoS,Destination Port,DoS/DDoS,444.0,0.0
+DoS/DDoS,Destination Port,DoS/DDoS,64869.0,0.0
+DoS/DDoS,Destination Port,Normal,53.0,0.4219
+DoS/DDoS,Destination Port,Normal,443.0,0.2234
+DoS/DDoS,Destination Port,Normal,80.0,0.1038
+DoS/DDoS,Init_Win_bytes_forward,DoS/DDoS,251.0,0.2418
+DoS/DDoS,Init_Win_bytes_forward,DoS/DDoS,256.0,0.184
+DoS/DDoS,Init_Win_bytes_forward,DoS/DDoS,274.0,0.1689
+DoS/DDoS,Init_Win_bytes_forward,Normal,-1.0,0.4406
+DoS/DDoS,Init_Win_bytes_forward,Normal,8192.0,0.1158
+DoS/DDoS,Init_Win_bytes_forward,Normal,29200.0,0.0884
+DoS/DDoS,Init_Win_bytes_backward,DoS/DDoS,235.0,0.46
+DoS/DDoS,Init_Win_bytes_backward,DoS/DDoS,-1.0,0.3159
+DoS/DDoS,Init_Win_bytes_backward,DoS/DDoS,229.0,0.215
+DoS/DDoS,Init_Win_bytes_backward,Normal,-1.0,0.5798
+DoS/DDoS,Init_Win_bytes_backward,Normal,0.0,0.0473
+DoS/DDoS,Init_Win_bytes_backward,Normal,256.0,0.0186
+PortScan,Destination Port,PortScan,80.0,0.0022
+PortScan,Destination Port,PortScan,22.0,0.0017
+PortScan,Destination Port,PortScan,21.0,0.0015
+PortScan,Destination Port,Normal,53.0,0.4219
+PortScan,Destination Port,Normal,443.0,0.2234
+PortScan,Destination Port,Normal,80.0,0.1038
+PortScan,Init_Win_bytes_forward,PortScan,29200.0,0.5048
+PortScan,Init_Win_bytes_forward,PortScan,1024.0,0.4945
+PortScan,Init_Win_bytes_forward,PortScan,251.0,0.0004
+PortScan,Init_Win_bytes_forward,Normal,-1.0,0.4406
+PortScan,Init_Win_bytes_forward,Normal,8192.0,0.1158
+PortScan,Init_Win_bytes_forward,Normal,29200.0,0.0884
+PortScan,Init_Win_bytes_backward,PortScan,0.0,0.9922
+PortScan,Init_Win_bytes_backward,PortScan,28960.0,0.0031
+PortScan,Init_Win_bytes_backward,PortScan,29200.0,0.0029
+PortScan,Init_Win_bytes_backward,Normal,-1.0,0.5798
+PortScan,Init_Win_bytes_backward,Normal,0.0,0.0473
+PortScan,Init_Win_bytes_backward,Normal,256.0,0.0186
+Brute Force,Destination Port,Brute Force,21.0,0.5737
+Brute Force,Destination Port,Brute Force,22.0,0.4263
+Brute Force,Destination Port,Normal,53.0,0.4219
+Brute Force,Destination Port,Normal,443.0,0.2234
+Brute Force,Destination Port,Normal,80.0,0.1038
+Brute Force,Init_Win_bytes_forward,Brute Force,29200.0,0.5006
+Brute Force,Init_Win_bytes_forward,Brute Force,229.0,0.2886
+Brute Force,Init_Win_bytes_forward,Brute Force,259.0,0.2097
+Brute Force,Init_Win_bytes_forward,Normal,-1.0,0.4406
+Brute Force,Init_Win_bytes_forward,Normal,8192.0,0.1158
+Brute Force,Init_Win_bytes_forward,Normal,29200.0,0.0884
+Brute Force,Init_Win_bytes_backward,Brute Force,247.0,0.4027
+Brute Force,Init_Win_bytes_backward,Brute Force,227.0,0.288
+Brute Force,Init_Win_bytes_backward,Brute Force,0.0,0.179
+Brute Force,Init_Win_bytes_backward,Normal,-1.0,0.5798
+Brute Force,Init_Win_bytes_backward,Normal,0.0,0.0473
+Brute Force,Init_Win_bytes_backward,Normal,256.0,0.0186
+Web Attack,Destination Port,Web Attack,80.0,1.0
+Web Attack,Destination Port,Normal,53.0,0.4219
+Web Attack,Destination Port,Normal,443.0,0.2234
+Web Attack,Destination Port,Normal,80.0,0.1038
+Web Attack,Init_Win_bytes_forward,Web Attack,29200.0,0.9183
+Web Attack,Init_Win_bytes_forward,Web Attack,237.0,0.0367
+Web Attack,Init_Win_bytes_forward,Web Attack,1444.0,0.033
+Web Attack,Init_Win_bytes_forward,Normal,-1.0,0.4406
+Web Attack,Init_Win_bytes_forward,Normal,8192.0,0.1158
+Web Attack,Init_Win_bytes_forward,Normal,29200.0,0.0884
+Web Attack,Init_Win_bytes_backward,Web Attack,28960.0,0.8349
+Web Attack,Init_Win_bytes_backward,Web Attack,235.0,0.0468
+Web Attack,Init_Win_bytes_backward,Web Attack,1174.0,0.0376
+Web Attack,Init_Win_bytes_backward,Normal,-1.0,0.5798
+Web Attack,Init_Win_bytes_backward,Normal,0.0,0.0473
+Web Attack,Init_Win_bytes_backward,Normal,256.0,0.0186
+Bot,Destination Port,Bot,8080.0,0.6363
+Bot,Destination Port,Bot,2851.0,0.001
+Bot,Destination Port,Bot,2751.0,0.001
+Bot,Destination Port,Normal,53.0,0.4219
+Bot,Destination Port,Normal,443.0,0.2234
+Bot,Destination Port,Normal,80.0,0.1038
+Bot,Init_Win_bytes_forward,Bot,8192.0,0.6209
+Bot,Init_Win_bytes_forward,Bot,237.0,0.3361
+Bot,Init_Win_bytes_forward,Bot,16393.0,0.0061
+Bot,Init_Win_bytes_forward,Normal,-1.0,0.4406
+Bot,Init_Win_bytes_forward,Normal,8192.0,0.1158
+Bot,Init_Win_bytes_forward,Normal,29200.0,0.0884
+Bot,Init_Win_bytes_backward,Bot,237.0,0.3535
+Bot,Init_Win_bytes_backward,Bot,256.0,0.3094
+Bot,Init_Win_bytes_backward,Bot,0.0,0.2387
+Bot,Init_Win_bytes_backward,Normal,-1.0,0.5798
+Bot,Init_Win_bytes_backward,Normal,0.0,0.0473
+Bot,Init_Win_bytes_backward,Normal,256.0,0.0186
+Infiltration,Destination Port,Infiltration,444.0,1.0
+Infiltration,Destination Port,Normal,53.0,0.4219
+Infiltration,Destination Port,Normal,443.0,0.2234
+Infiltration,Destination Port,Normal,80.0,0.1038
+Infiltration,Init_Win_bytes_forward,Infiltration,255.0,0.5
+Infiltration,Init_Win_bytes_forward,Infiltration,8192.0,0.2778
+Infiltration,Init_Win_bytes_forward,Infiltration,3294.0,0.1667
+Infiltration,Init_Win_bytes_forward,Normal,-1.0,0.4406
+Infiltration,Init_Win_bytes_forward,Normal,8192.0,0.1158
+Infiltration,Init_Win_bytes_forward,Normal,29200.0,0.0884
+Infiltration,Init_Win_bytes_backward,Infiltration,1452.0,0.3333
+Infiltration,Init_Win_bytes_backward,Infiltration,3294.0,0.1667
+Infiltration,Init_Win_bytes_backward,Infiltration,3977.0,0.1111
+Infiltration,Init_Win_bytes_backward,Normal,-1.0,0.5798
+Infiltration,Init_Win_bytes_backward,Normal,0.0,0.0473
+Infiltration,Init_Win_bytes_backward,Normal,256.0,0.0186

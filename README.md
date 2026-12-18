@@ -37,4 +37,3 @@ This repository is a place for uploading research results in the form of paper d
 Clone -> Add -> Commit -> Pull Request
 
 LICENSE are individualy applied for respective author's work and not globaly applied on the whole repository.
-
