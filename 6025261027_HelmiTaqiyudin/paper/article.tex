@@ -1,0 +1,1010 @@
+\documentclass[conference]{IEEEtran}
+% Based on the IEEE conference template (version 6/27/2024).
+% Build: tectonic paper/main.tex   (see paper/README.md)
+
+% Tectonic runs XeTeX, whose default Unicode encoding has no Times, so the text silently fell back
+% to Latin Modern (OpenType). T1 lets IEEEtran's Times (Type 1) load, as with pdflatex.
+\usepackage[T1]{fontenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc,backgrounds}
+
+% Draft helpers: remove before submission.
+\newcommand{\todo}[1]{\textcolor{red!70!black}{[TODO: #1]}}
+\newenvironment{outline}{\color{blue!55!black}\small\begin{itemize}}{\end{itemize}}
+
+% Notation used throughout.
+\newcommand{\nstar}{n^{*}}
+
+% Shared look for the measured TTFB charts.
+\pgfplotsset{
+  ttfb/.style={
+    width=\columnwidth, height=0.72\columnwidth,
+    xlabel={Queries per page ($n$)}, ylabel={Median TTFB (ms)},
+    xtick={0,1,2,3,4,6}, xmin=-0.2, xmax=6.2, ymin=0,
+    grid=major, grid style={gray!25},
+    legend style={font=\scriptsize, draw=none, fill=white, fill opacity=0.85, text opacity=1},
+    legend cell align=left, tick label style={font=\scriptsize}, label style={font=\footnotesize},
+    every axis plot/.append style={thick, mark size=1.5pt},
+  },
+}
+
+\begin{document}
+
+\title{When Does Edge Rendering Stop Paying Off? A Model-Validated Break-Even Analysis of Data-Dependent SSR from Indonesia}
+
+\author{\IEEEauthorblockN{Helmi Taqiyudin}
+\IEEEauthorblockA{\textit{Department of Informatics} \\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia \\
+helmi.taqiyudin@its.ac.id \\
+ORCID: 0009-0006-8895-0482}
+\and
+\IEEEauthorblockN{M.~Rizqi~R.}
+\IEEEauthorblockA{\textit{Department of Informatics} \\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia}
+\and
+\IEEEauthorblockN{Tohari Ahmad}
+\IEEEauthorblockA{\textit{Department of Informatics} \\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia}
+}
+
+\maketitle
+
+% =========================================================================================
+\begin{abstract}
+Edge platforms render a page in the data center nearest the user, but a page that runs $n$ dependent
+database queries then pays the trip to a distant database $n$ times. We ask at which query count
+$\nstar$ edge rendering stops being faster. Our model says $\nstar \approx h$, where $h$ is the number of round trips from the user that travel all the way to
+the database region when the page renders next to the database. We deployed one Next.js application
+in four ways (a Cloudflare Worker at the edge, the same Worker placed near the database, a Vercel
+Function and a VPS), each with a Postgres database in Singapore and in US East, and measured
+33{,}585 time-to-first-byte (TTFB) samples from a home and a campus network in Indonesia. With the database in US East, the measured $\nstar$ on new connections
+from home is 1.13, 0.81 and 2.73 (predicted 1, 1 and 3), and 0.93--1.16 on reused connections
+(predicted 1). All nine estimates from the three runs lie within 0.4 queries of $h$, and an
+equivalence test with a margin of $\pm 0.5$ queries passes for all nine. With the database in
+Singapore, the edge is slower than the Function and the VPS on new connections even with no query,
+and on reused connections its lead of 2--8~ms is gone before the first query. For a distant
+database, the rule is to render at the edge only when the page needs fewer than $h$ dependent
+queries.
+\end{abstract}
+
+\begin{IEEEkeywords}
+edge computing, server-side rendering, latency, serverless, break-even analysis
+\end{IEEEkeywords}
+
+% =========================================================================================
+\section{Introduction}
+\label{sec:intro}
+A web page cannot start to load until the first byte of its HTML reaches the browser. The time until
+then is called the time to first byte (TTFB), and because it comes before the browser can paint
+anything, a slow TTFB delays everything after it~\cite{webdevttfb}. The usual fix is to answer from a
+server near the user. Content delivery networks (CDNs) keep content on a network of servers close to
+users~\cite{webdevoptimizettfb}; we call each of their sites a point of presence (PoP). In a 2020
+study that measured from 8{,}456 end users around the world, 58\% of them could reach a nearby edge server in less than 10~ms, while only 29\% got a similar latency from a
+nearby cloud location~\cite{charyyev2020}.
+
+A static or cached page needs no database, so a PoP can answer it alone. Edge platforms also let the
+PoP run application code. Cloudflare Workers can run code in all of Cloudflare's locations and tries
+to route each request to a nearby one~\cite{enberg2024}. Each Worker runs in an isolate, a small
+sandbox inside a process that is already running, instead of in a virtual machine of its
+own~\cite{cfhowworkers}.
+Schirmer et~al.\ report that platforms built on isolates at the edge lower the latency of requests
+that reach an already running instance, and make cold starts (the wait while a new instance starts)
+much less of a problem~\cite{schirmer2026}. Our measurements show that cold starts still happen: in
+our home runs, a new instance served 13--30\% of Workers requests on new connections
+(Section~\ref{sec:res-pop}).
+
+With server-side rendering (SSR), where the server builds the HTML for each request, a product page
+or a dashboard has to fetch its data before it can send anything. Edge functions often keep that data
+in a cloud database, and each access then needs a network round trip (a message there and
+back)~\cite{enberg2024}. In one lab setup that imitated an edge and a cloud, four requests to a cloud data store,
+each with an added 50~ms, made one function call 200~ms slower~\cite{pfandzelter2023}. When each query
+needs the result of the one before, the queries cannot run in parallel and the round trips add up.
+Cloudflare describes this case in its documentation and offers placement, which runs a Worker near
+its back-end instead of near the user~\cite{cfplacement}; the announcement of the feature states that
+moving compute closer to the user can sometimes slow an application down~\cite{cfsmartplacement}.
+
+With a distant database, the edge is fastest when the page has no query, since its request never
+crosses that distance. Each query then adds one long round trip for the edge while a server near the
+database pays almost nothing extra, so at some query count, which we call $\nstar$, the edge stops
+being faster. Among journal articles from 2022 to 2026 we found none that measures this point for a
+real rendered page on commercial platforms (Section~\ref{sec:related}). We therefore ask three
+questions. RQ1: at what query count $\nstar$ does edge rendering stop being faster? RQ2: does a simple
+round-trip model predict $\nstar$? RQ3: how do connection reuse and database region change the answer?
+
+We measure from Indonesia. Neither Vercel (hosting) nor Neon (Postgres) has a region in the country;
+the nearest is Singapore~\cite{vercelregions,neonregions}. Cloudflare does list several Indonesian
+cities in its network~\cite{cfnetwork}, but in our main runs every connection to Cloudflare and Vercel
+entered at Singapore (Section~\ref{sec:results}). The data may sit far away: new Vercel Functions run
+in Washington, D.C., unless the developer picks another region, and Vercel says this keeps them close
+to most external data sources~\cite{vercelfnregion}. Neon's API marks US East as its default
+region~\cite{neonapi}. For an app built on these defaults, each query from Singapore needs a round trip
+to US East, which added 231--241~ms per query in our data (the extra cost per query of Edge). By
+contrast, a connection from home reached the Cloudflare PoP in 27~ms, one round trip to the PoP.
+
+Our testbed runs a Next.js web application as four setups on three platforms (Table~\ref{tab:setups}).
+Edge renders at the PoP on Cloudflare Workers, Edge near DB is the same Worker placed in the database
+region, Function runs on Vercel in the database region, and VPS is a virtual private server near the
+database region with no CDN in front. Each setup is deployed once with a database in Singapore and
+once with one in US East. From home we measured TTFB on new and on reused connections. A new
+connection first needs a TCP handshake (TCP is the protocol that carries the request) and then a TLS
+handshake that sets up encryption, one round trip each; a reused connection stays open and skips
+both. A campus network repeated the run on new connections.
+
+The model we test says $\nstar \approx h$, where $h$ is the number of round trips from the user that
+must travel all the way to the database region. For the VPS on a new connection, the TCP handshake,
+the TLS handshake and the request all make that trip, so $h = 3$. With the database in US East, the measured $\nstar$ (point estimates) stays within 0.4 queries of
+$h$, and an equivalence test with a margin of $\pm 0.5$ queries passes for all nine. With the database in Singapore, Edge has nothing to
+gain once the page runs a query. In the home medians on new connections, it is already slower with no
+query (137~ms) than the VPS (107~ms) and Function (115~ms). On reused connections its lead of
+2--8~ms is gone before the first query ($\nstar = 0.29$ against the VPS and 0.92 against Function).
+
+We make four contributions: (1) the $\nstar \approx h$ model, in which the distance to the database
+cancels out, because the head start of the edge and its extra cost per query both grow with the same
+long round trip; (2) a controlled testbed in which four setups run the same code; (3) measurements
+from two networks in Indonesia that confirm the model for the US East database; and (4) two platform
+findings, namely that Vercel finishes TLS at its edge and that Workers with placement restart often.
+
+Section~\ref{sec:background} gives background and related work, and Sections~\ref{sec:model}
+to~\ref{sec:discussion} cover the model, the method, the results and their discussion.
+
+% =========================================================================================
+\section{Background and Related Work}
+\label{sec:background}
+The setups in this paper differ in where the code runs. Cloudflare Workers runs one script in all of
+Cloudflare's locations~\cite{cfworkers}, each instance in an isolate~\cite{cfhowworkers}, and tries to
+serve a request at a location near the user~\cite{enberg2024}. We call the location where a
+connection enters the network its entry PoP. With placement turned on, Cloudflare runs the Worker near
+the back-end it calls instead~\cite{cfplacement}. Vercel Functions run in the region that the
+developer picks, one region on the Hobby plan we use~\cite{vercelfunctions,vercelfnregion}. A virtual private server (VPS) runs in one data
+center and answers every packet itself, with no network in front of it.
+
+On serverless platforms the provider starts and stops instances of the code as requests come in.
+Instances therefore start and stop often, and opening a new database connection for every request
+is slow, so providers place a pool of open connections between the code and the database. Hyperdrive
+keeps such a pool next to the database for Workers~\cite{cfhyperdrive}, and Neon offers its own
+connection pooling~\cite{neonpooling}. A pool saves the cost of opening a connection, but every query
+still has to travel to the database and back. This per-query trip is the cost our model counts.
+
+An HTTPS request on a new connection first needs a TCP handshake~\cite{rfc9293} and a TLS~1.3
+handshake~\cite{rfc8446}, one round trip each. HTTP/2 then carries many requests over the same
+connection~\cite{rfc9113}, so a client that keeps the connection open pays for the handshakes only
+once. TLS~1.3 can also resume an earlier session; we turn this off so that every new connection runs
+a full handshake (Section~\ref{sec:method}). Where a handshake ends matters: when a PoP near the user
+ends it, the round trip is short even if the server is far away.
+
+\subsection{Related Work}
+\label{sec:related}
+Surveys describe how serverless platforms are built and which problems are still
+open~\cite{li2022survey,li2023serverless,wen2023review}. Much of the latency research is about cold
+starts, where a request waits for a new instance to start~\cite{ebrahimi2024}. Schirmer
+et~al.~\cite{schirmer2026} identify a second generation of platforms that run lightweight isolates at
+the edge. Across seven platforms, they report that this cuts warm request latency from about 40~ms
+to about 10~ms and makes cold starts a minor cost, though the execution environment is more limited.
+De Palma et~al.~\cite{depalma2024} run functions as WebAssembly on small private edge machines. We
+look at the same kinds of platforms, but the page's data sits in a database in another region.
+
+Other work asks whether a function should run at the edge, in the cloud, or somewhere in between.
+Russo Russo et~al.~\cite{russorusso2024} make this choice for each request, weighing the low latency
+of the edge against the larger resources of the cloud. Moreno-Vozmediano
+et~al.~\cite{morenovozmediano2023} measure how starting instances early and reusing them change the
+latency of an image-classification function, and add edge servers near the data source. Carpio
+et~al.~\cite{carpio2023} benchmark functions on a testbed of virtual machines and Raspberry Pis under
+different network conditions. These studies use testbeds or simulation. We measure commercial
+platforms serving a web page that waits on a chain of database queries.
+
+CDNs use anycast: many sites share one IP address, and the Internet's routing should bring each
+client to a nearby site. Load balancing on the way, however, can send one client's connections to
+different sites. Hendriks et~al.~\cite{hendriks2026} found this to be common: where a destination
+had two paths, their round-trip times differed by 30~ms on average, and by more than 100~ms for 8\%
+of destinations. It may explain why, in the early campus tests of Section~\ref{sec:res-pop},
+some connections entered Cloudflare at Hong Kong or Tokyo. From a
+home network, Yu et~al.~\cite{yu2025} found that 11 of the top 100 services with nearby
+servers often serve users from at least 1{,}000~km farther away. HTTP/3 runs over QUIC, which merges
+the TCP and TLS handshakes, and Perna et~al.~\cite{perna2022} saw clear gains from it only on
+high-latency or mobile networks. We measure TCP, TLS~1.3 and HTTP/2. Over QUIC the model would give
+the VPS $h = 2$ instead of 3 on new connections; we did not test this.
+
+Repeated runs of one serverless function can differ a lot. Across 72 functions, Wen
+et~al.~\cite{wen2025} saw response latency vary by up to 339\% between runs (44\% on average), and
+for 61\% of the functions the few repetitions common in the literature gave unreliable results.
+Eismann et~al.~\cite{eismann2022} studied how stable performance tests of serverless applications
+are. For this reason the main runs take 300 samples per cell in random block order, and we report
+bootstrap intervals (Section~\ref{sec:method}).
+
+The idea behind the break-even point is old: run the code near whatever it waits on most. What we
+add is a test of a simple formula for the break-even point against measured TTFB, with real server-side rendering
+and a real database, on commercial platforms and from two networks. Among journal articles from 2022
+to 2026 we found none that measures this point.
+
+% =========================================================================================
+\section{Break-Even Model}
+\label{sec:model}
+We split one page load into four parts. The client opens a connection with a TCP three-way
+handshake, which needs one round trip before the client can send data~\cite{rfc9293}, and then with a
+full TLS~1.3 handshake, which needs one more round trip~\cite{rfc8446}. Next it sends the
+request, and the server runs the $n$ queries one after another, each waiting for the answer to the
+one before. Only then does the server send the page back. On a reused connection both handshakes are
+skipped. For a setup $X$, the TTFB of a page with $n$ queries is
+\begin{equation}
+  \mathrm{TTFB}_X(n) = A_X + C_X + S_X + n D_X ,
+  \label{eq:ttfb}
+\end{equation}
+where $A_X$ is the network time of the handshakes, the request and the first byte of the answer, and
+$C_X$ is the time the server needs to get a database connection, paid once per request rather than
+once per query. $S_X$ is the time it needs to build the page, which we take to be the same for every
+$n$, and $D_X$ is the time of one query as the server sees it, including the trip to the database and
+back. If a page with no query skips the database connection, $C_X$ drops out at $n = 0$.
+Equation~\eqref{eq:ttfb} assumes that the server does not stream, so the first byte waits for the
+last query, that one database connection serves all queries of a request, and that the queries are
+alike, with no caching or batching. It counts only full handshakes, so it does not cover reusing an
+earlier TLS session, sending data in the first message (0-RTT) or QUIC, and it leaves DNS out of $A_X$.
+
+We compare Edge (subscript $E$) with a setup $Y$ that builds the page next to the database. We say a
+step goes \emph{the long way} when it has to travel to the database region and back. Edge finishes
+some round trips near the user that $Y$ sends the long way, so Edge starts with a head start
+$G = A_Y - A_E$. Each query then works against it. Edge has to reach the database region every time,
+so one query costs it $D_E - D_Y$ more than it costs $Y$. As long as $D_E > D_Y$, setting
+$\mathrm{TTFB}_E(n) = \mathrm{TTFB}_Y(n)$ and solving for $n$ gives the break-even point
+\begin{equation}
+  \nstar = \frac{G - \Delta S - \Delta C}{D_E - D_Y} ,
+  \label{eq:nstar}
+\end{equation}
+where $\Delta S = S_E - S_Y$ is how much longer Edge takes to build the page and
+$\Delta C = C_E - C_Y$ is how much longer it takes to get its database connection. Edge is then
+faster for $n < \nstar$ and slower for $n > \nstar$. If $D_E$ were smaller than $D_Y$, the order
+would flip, and if the two were equal, the lines would run in parallel and never cross. The break-even
+$\nstar$ does not have to be a whole number; it marks where the two TTFB lines cross.
+
+Equation~\eqref{eq:nstar} needs measured times, but counting round trips gives a simpler form. Let
+$h$ be the number of steps (TCP handshake, TLS handshake, request) that $Y$ sends the long way while
+Edge finishes them near the user. Edge itself has $h = 0$ by this definition. Let $L_Y$ be the time
+that one long step adds for $Y$, and $L_Q$ the time that one query adds for Edge compared with $Y$.
+We assume that the part of each step between the user and the PoP takes the same time in both
+setups. We also assume that the work inside the database is the same on both sides. Then
+$G \approx hL_Y$ and $D_E - D_Y \approx L_Q$, and~\eqref{eq:nstar} becomes
+\begin{equation}
+  \nstar \approx h\,\frac{L_Y}{L_Q} - \frac{\Delta S + \Delta C}{L_Q} .
+  \label{eq:general}
+\end{equation}
+Suppose now that every long trip adds about the same time $L$, whether it carries a handshake, a
+request or a query, so $L_Y = L_Q = L$. Suppose also that $\Delta S$ and $\Delta C$ are much smaller
+than $L$. Then
+\begin{equation}
+  \nstar \approx h - \frac{\Delta S + \Delta C}{L} \approx h .
+  \label{eq:approx}
+\end{equation}
+In this case the distance cancels out, because a farther database makes the head start and the cost
+per query grow together. The model describes a typical request. Section~\ref{sec:method} estimates
+$\nstar$ from median TTFB, and medians do not add up exactly like the terms in~\eqref{eq:ttfb}, so
+the model is a guide to the median rather than an exact equation.
+
+If an assumption does not hold, $\nstar$ moves in a direction that~\eqref{eq:general} shows. A
+positive $\Delta S$ or $\Delta C$ pulls it below $h$. Long trips of $Y$ that are shorter than one
+query from Edge ($L_Y < L_Q$) also pull it below $h$, and longer ones push it above; an extra hop on
+the way, such as from one Worker to another, makes $L_Y$ longer. Section~\ref{sec:results} uses these
+terms to explain the small offsets in the data. The model also needs the database to be far away.
+When the database is in the same city as the PoP, both $G$ and $D_E - D_Y$ are close to zero,
+and~\eqref{eq:nstar} becomes a ratio of two small numbers, so the model makes no prediction for
+$\nstar$. The page with no query still says something. At $n = 0$, Edge is ahead only if $G$ is
+larger than its extra work ($\Delta S$, plus $\Delta C$ if the page opens a database connection), and
+with $G$ close to zero, Edge can lose before the first query.
+
+\subsection{Values of $h$ for Each Setup}
+The value of $h$ depends on where each handshake ends. A step ends near the user when a PoP in front
+of the setup answers it; otherwise it goes the long way. Edge finishes every step at its PoP, giving
+$h = 0$ in Table~\ref{tab:setups}. In Edge near DB, the same PoP ends TCP and TLS. Only the request
+goes on to the Worker in the database region, so $h = 1$. For Function we first expected TLS to end
+in the function region, which would give $h = 2$. The step timings in Section~\ref{sec:res-h} show
+that Vercel ends both handshakes at its edge near the user, so Function also has $h = 1$. Nothing sits
+in front of the VPS, and all three steps travel to it, which makes $h = 3$. A reused connection has no
+handshakes and only the request goes the long way, so there $h = 1$ for all three setups. We
+therefore expect $\nstar$ close to 1 against Edge near DB and Function and close to 3 against the VPS
+on new connections, and close to 1 against all three on reused connections.
+
+The model also assumes that each connection enters the CDN at the PoP nearest to the user. Suppose a
+user in Indonesia enters at Hong Kong instead of Singapore. Every round trip through that PoP then gets
+longer by a routing slack $\sigma$. The steps that Edge finishes at the PoP become slower, which
+shrinks its head start against a setup that does not use the PoP, such as the VPS. Edge's queries
+also leave from Hong Kong, so $L_Q$ changes as well. We take $\sigma = 0$ as the base case and record
+the entry PoP of every connection (Section~\ref{sec:res-pop}).
+
+% =========================================================================================
+\section{Methodology}
+\label{sec:method}
+
+\begin{table}[t]
+\caption{Setups. All run the same Next.js code; only the render location changes.}
+\label{tab:setups}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Setup & Platform & Renders at & $h$ (new conn.) \\
+\midrule
+Edge & Cloudflare Workers & Entry PoP & 0 \\
+Edge near DB & Workers + placement & DB region & 1 \\
+Function & Vercel Functions & DB region & 1 \\
+VPS & nginx on Vultr & DB region & 3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}[t]
+\centering
+\begin{tikzpicture}[
+  node distance=4mm and 3.6mm,
+  box/.style={draw, rounded corners=2pt, fill=#1, align=center, font=\scriptsize,
+              text width=2.05cm, minimum height=1.6cm, inner sep=2pt,
+              execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
+  box/.default={blue!5},
+  dec/.style={draw, diamond, aspect=1.6, fill=orange!12, align=center, font=\scriptsize,
+              inner sep=0pt, text width=1.05cm},
+  arr/.style={-{Stealth[length=1.6mm]}, semithick},
+  lbl/.style={font=\scriptsize\itshape, fill=white, inner sep=1pt},
+]
+% Procedure, left to right.
+\node[box] (s1) {\textbf{1. Deploy}\\8 targets, same page code; seed both databases};
+\node[box, right=of s1] (s2) {\textbf{2. Before a run}\\DNS once; save \texttt{/meta}; 5 warm-ups per target};
+\node[box=green!8, right=of s2] (s3) {\textbf{3. Pilot gate}\\new connections, 20 per cell (960 requests)};
+\node[dec, right=of s3] (g) {gate checks pass?};
+\node[box=green!8, right=of g] (s4) {\textbf{4. Main runs, home}\\new connections, 300 per cell; then reused, 300 per cell};
+\node[box=green!8, right=of s4] (s5) {\textbf{5. Campus replication}\\pilot, 20 per cell; then new connections, 100 per cell};
+\node[box=gray!12, right=of s5] (s6) {\textbf{6. Analysis}\\medians, $\nstar$ at the crossing, bootstrap CI, compare with $h$};
+\draw[arr] (s1) -- (s2);
+\draw[arr] (s2) -- (s3);
+\draw[arr] (s3) -- (g);
+\draw[arr] (g) -- node[lbl, above=1pt] {yes} (s4);
+\draw[arr] (s4) -- (s5);
+\draw[arr] (s5) -- (s6);
+\coordinate (top) at ($(s2.north)+(0,3mm)$);
+\draw[arr] (g.north) -- (g.north |- top) -| node[lbl, pos=0.25] {no: fix the deployment} (s1.north);
+\node[below=0.5mm of g, font=\tiny, align=left, text width=2.3cm,
+      execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}] (checks)
+  {placement active; TLS short where expected; no cache hits; no TLS resumption; spread per cell};
+
+% One run, left to right, with its two loops underneath.
+\node[box, below=21mm of s1] (b1) {\textbf{a. Shuffle}\\all 48 cells: 8 targets $\times$ $n \in \{0,1,2,3,4,6\}$};
+\node[box, right=of b1, text width=2.6cm] (b2) {\textbf{b. Connect}\\new: TCP, TLS 1.3, HTTP/2, no resumption\\reused: keep one open connection};
+\node[box, right=of b2, text width=2.45cm] (b3) {\textbf{c. GET /q/$n$}\\the page runs $n$ dependent queries, then sends the HTML};
+\node[box, right=of b3, text width=2.6cm] (b4) {\textbf{d. Save one row}\\TCP, TLS and TTFB times plus server timing, to JSONL};
+\node[dec, right=of b4] (c1) {block done?};
+\node[dec, right=of c1] (c2) {quota per cell met?};
+\draw[arr] (b1) -- (b2);
+\draw[arr] (b2) -- (b3);
+\draw[arr] (b3) -- (b4);
+\draw[arr] (b4) -- (c1);
+\draw[arr] (c1) -- node[lbl, above=1pt] {yes} (c2);
+\coordinate (low1) at ($(b2.south)+(0,-4mm)$);
+\coordinate (low2) at ($(b1.south)+(0,-9mm)$);
+\draw[arr] (c1.south) -- (c1.south |- low1) -| node[lbl, pos=0.25] {no: next cell, after 200 ms} (b2.south);
+\draw[arr] (c2.south) -- (c2.south |- low2) -| node[lbl, pos=0.25] {no: start a new block} (b1.south);
+\draw[arr] (c2.east) -- ++(4mm,0) node[right, font=\scriptsize, align=left] {yes:\\run\\ends};
+\begin{scope}[on background layer]
+  \node[draw=gray!70, dashed, rounded corners=3pt, inner sep=2.5mm, fit=(b1)(c2)(low2)(b4),
+        label={[font=\scriptsize\bfseries, anchor=south west, inner sep=1pt]north west:Inside every run (steps 3, 4 and 5)}] {};
+\end{scope}
+\end{tikzpicture}
+\caption{Experiment flow. Top: the procedure from deployment to analysis; the main runs start only
+after the pilot gate passes. Bottom: the loop inside every run. A block visits all 48 cells once in
+random order, and blocks repeat until every cell has its quota of samples (20, 300 or 100).}
+\label{fig:flow}
+\end{figure*}
+
+\subsection{Test Application}
+We wrote one Next.js application and deployed it eight times. Its page \texttt{/q/$n$} runs $n$
+database queries before it renders, with $n$ from 0 to 6. The queries walk a chain of six tables:
+user, order, order item, product, seller and review. Each one is a primary-key lookup that needs the
+id returned by the one before it, so the page cannot batch them or run them in parallel. The first
+row is drawn at random from 1{,}000 on every request. Labels in the page have a fixed width, which
+keeps the HTML at about 7.5~KB for every $n$. The page does not stream: it sends nothing until the
+last query returns. Responses carry \texttt{Cache-Control: no-store}, and no
+layer caches pages or query results. Each page also embeds its own timing as JSON: how long it took
+to get a database connection, how long each query took, and an id and request counter for the
+runtime instance that served it.
+
+\subsection{Databases}
+Two Neon Postgres databases~\cite{neondocs} hold the same 1{,}000 rows per table, written by one
+seed script that always produces the same rows. One runs in Singapore (\texttt{aws-ap-southeast-1}) and the other in
+Virginia (\texttt{aws-us-east-1}). Both run at a fixed 0.25 compute units with scale-to-zero turned off, so no request waits
+for a database to wake up.
+
+\subsection{Setups}
+Table~\ref{tab:setups} lists the four setups. Each one is deployed once per database region, which
+makes eight targets. All eight run the same page code on Next.js 16.4.4; the deployed commits differ
+only in deployment scripts.
+
+Edge runs on Cloudflare Workers~\cite{cfworkers} (Paid plan) through OpenNext, a tool that packages Next.js for Workers, and renders at the PoP
+where the connection enters. It reaches the database through Hyperdrive~\cite{cfhyperdrive}, which
+keeps a pool of connections next to the database, with query caching turned off. Edge near DB is the
+same Worker with placement turned on, so Cloudflare runs it in the database region while the PoP
+still ends the handshakes and forwards the request. Function runs as Vercel Functions~\cite{vercelfunctions} (Hobby plan) in \texttt{sin1} or \texttt{iad1}, with a \texttt{node-postgres}
+pool of up to five connections per instance. VPS is the Next.js server in Docker behind nginx 1.29, with the same \texttt{node-postgres} pool, on a Vultr machine
+with one shared vCPU and 2~GB of memory in Singapore or New York, since Vultr has no
+region in Virginia. nginx accepts only TLS 1.3 over HTTP/2, with session tickets and the session
+cache turned off. Nothing sits in front of the VPS, so every round trip goes all the way to the
+machine.
+
+\subsection{Measurement Client}
+The client is a Node.js script with no dependencies. It resolves each hostname once before a run, so
+DNS never enters a sample, and it uses IPv4 for every target because Vercel has no IPv6. It has two
+modes. In \emph{cold} mode every request opens a new connection: TCP, then TLS 1.3~\cite{rfc8446}
+without session resumption, then HTTP/2~\cite{rfc9113}. The client records when TCP and TLS
+complete and when the first byte of the response body arrives, all counted from the start of the TCP
+handshake. In \emph{warm} mode it keeps one HTTP/2 connection open per target and counts from the
+moment it sends the request. The first request on each warm connection is a warm-up and does not
+count. Before measuring, the client sends five requests per target on new connections, which are not
+saved, so that runtime instances are running after a deploy. It also saves each target's
+\texttt{/meta} response, which names the build, platform and region. A request with no answer
+after 30~s is saved as a failure. In this paper TTFB is the time to the first byte of the response
+body.
+
+\subsection{Design and Procedure}
+A cell is one target at one value of $n \in \{0,1,2,3,4,6\}$, so there are 8 $\times$ 6 = 48 cells.
+Fig.~\ref{fig:flow} shows the procedure. Each run is split into blocks. A block visits every cell
+once in random order, with 200~ms between requests, and blocks repeat until each cell has its quota.
+Slow drifts in the network therefore spread over all cells instead of landing on one setup. Every
+request is written to a JSONL file as soon as it ends. Warm-ups and failures are kept too, marked as
+not counted.
+
+A pilot gate came first, with 20 samples per cell on new connections (960 requests). The main runs
+started only after it passed five checks: Edge near DB ran in the database region, the TLS step was
+short wherever the handshake should end nearby, no response came from a cache, no TLS session was
+resumed, and the spread within each cell was known. The main runs used home broadband in Surabaya (Biznet) with a PC on
+ethernet. The run on new connections took place on 17 November 2026 from 23:17 to 01:55 local time
+(UTC+7), and the run on reused connections followed until 03:47, both with a quota of 300 samples per cell. The
+replication used a university campus network with a laptop on Wi-Fi on 18 November from 13:18 to
+14:28: another 20-sample pilot, then 100 samples per cell on new connections. The study saved
+35{,}520 requests in all.
+
+\subsection{Analysis}
+We summarize each cell by its median TTFB. For Edge against each other setup, $\nstar$ is the point
+where the two median curves cross, found by joining neighbouring values of $n$ with straight lines.
+As a check, we also fit a straight line to each curve. The lines cross at a second estimate of
+$\nstar$, and the difference of their slopes estimates $D_E - D_Y$. For a 95\% interval we resample
+the requests of every cell with replacement 2{,}000 times, recompute the medians and the crossing each
+time, and take the 2.5th and 97.5th percentiles~\cite{efron1979}. The handshake steps come from the
+same rows: the TCP time, the TLS time minus the TCP time, and the first byte minus the TLS time.
+Requests served by a newly started runtime instance (request counter 1) stay in the data, and we
+report how far leaving them out moves $\nstar$. All numbers in Section~\ref{sec:results} come from two scripts, \texttt{bench/analyse.mjs} and
+\texttt{bench/tost.mjs}, which use the same fixed bootstrap seed and resampling order, so a rerun
+gives the same intervals.
+
+To check whether $\nstar$ is close to $h$, we use an equivalence test. A usual test asks whether two
+values differ; an equivalence test asks whether they differ by less than a chosen margin $\delta$. We
+use the two one-sided tests procedure (TOST)~\cite{schuirmann1987}. It runs one test at each end
+of the margin, and the two values count as equivalent only if both tests pass. The claim being tested
+is that $\nstar$ lies inside $h \pm \delta$. We set $\delta = 0.5$ queries, so for the VPS
+on a new connection ($h = 3$) the margin runs from 2.5 to 3.5. Half a query is the widest symmetric
+margin that keeps $\nstar$ closer to $h$ than to any other whole number, so rounding $\nstar$ to the
+nearest whole number still gives $h$. The margin is our choice; it is not derived from the rule for
+choosing where to render.
+
+Each one-sided test runs at the 5\% level, so TOST reaches the same conclusion as checking that the
+90\% confidence interval lies inside the margin~\cite{schuirmann1987}.
+We take that interval from the same bootstrap as above. As an approximate bootstrap p-value we report
+the larger of two shares of the bootstrap estimates: the share at or below $h - \delta$ and the share
+at or above $h + \delta$. A value below 0.05 means the test passes. We test only the US East database,
+because the model makes no prediction for $\nstar$ when the database is in Singapore
+(Section~\ref{sec:model}). The claim we report is that all nine estimates are equivalent to $h$, so
+all nine tests must pass. Because the claim needs every test to pass, not just one, the overall error
+rate stays at 5\% without a correction for the number of tests~\cite{berger1982}. The checks with
+tighter margins in Section~\ref{sec:res-tost} are extra checks and not corrected.
+
+The test has limits. Because we set the margin after seeing the data, we treat the test as supporting
+evidence, not as final proof. The bootstrap treats every request as independent and ignores
+when it was sent, so drifts within a run do not show up in the intervals. The three comparisons in one
+run also share the same Edge samples, and the three runs are not fully independent, since they used
+the same deployments on nearby days.
+
+% =========================================================================================
+\section{Results}
+\label{sec:results}
+
+\subsection{Data Set and Validity Checks}
+Both main runs finished on 17--18 November 2026, after a 960-request pilot. The run on new
+connections sent 14{,}400 requests in 2~h~39~min, and the run on reused connections sent another
+14{,}400 in 1~h~51~min. In the second run, 12 requests were warm-ups that opened a new connection:
+one per target at the start and four after a connection closed. Only three requests failed (two
+dropped connections and one empty response), less than 0.02\% of the total. Each warm-up and each
+failure took a place in the quota, so 28{,}785 requests were measured, and a few cells have 298 or
+299 samples instead of 300. No response came from a cache. Every new connection used HTTP/2 over
+TLS 1.3 and started a fresh TLS session. All connections to Cloudflare and Vercel entered at their
+Singapore PoP, so the routing slack $\sigma$ is zero in this data. For Edge near DB in US East, every
+response confirmed that the Worker ran in IAD, next to the database, and each query after the first
+took a median of 8~ms.
+
+\subsection{Where the Handshakes End}
+\label{sec:res-h}
+Before the first byte of a page arrives, a new connection makes three round trips: the TCP
+handshake, the TLS handshake and the request itself. Table~\ref{tab:handshake} times each of them
+for the US East deployments at $n = 0$. We call a step \emph{long} when it has to travel to the
+database region. Edge finishes all three steps nearby (27, 31 and 73~ms), so $h = 0$. Edge near DB
+finishes TCP and TLS at the Singapore PoP and sends only the request on to IAD (323~ms), so $h = 1$.
+The VPS in New York has no PoP in front of it, so all three steps go the long way, about 250~ms each,
+and $h = 3$.
+
+We expected Function to have $h = 2$, with TLS ending in the function region. It does not. Vercel
+finishes TCP (15~ms) and TLS (48~ms) at its Singapore edge, and only the request travels to
+\texttt{iad1} (276~ms).
+So Function has $h = 1$, the same as Edge near DB.
+
+\begin{table}[t]
+\caption{Median duration of each step on new connections, US East database, $n = 0$
+(1{,}800 connections per setup). Long steps travel to the database region.}
+\label{tab:handshake}
+\centering
+\footnotesize
+\begin{tabular}{@{}lrrrc@{}}
+\toprule
+Setup & TCP (ms) & TLS (ms) & Request (ms) & $h$ \\
+\midrule
+Edge & 27 & 31 & 73 & 0 \\
+Edge near DB & 27 & 31 & \textbf{323} & 1 \\
+Function & 15 & 48 & \textbf{276} & 1 \\
+VPS & \textbf{252} & \textbf{253} & \textbf{277} & 3 \\
+\bottomrule
+\multicolumn{5}{@{}l@{}}{\scriptsize Request: time after TLS to the first byte, warm runtime instances only.}
+\end{tabular}
+\end{table}
+
+\subsection{Break-Even on New Connections}
+Fig.~\ref{fig:us-cold} shows the median TTFB on new connections with the database in US East, and
+Table~\ref{tab:nstar} lists the break-even points. Each query costs Edge 231--241~ms more than the
+other setups, which is about one round trip between Singapore and US East. The other three curves
+stay almost flat and grow by only 2--12~ms per query. Edge starts ahead because it keeps some round
+trips nearby, but it loses that lead at $\nstar = 1.13$ against Edge near DB, $0.81$ against Function
+and $2.73$ against VPS. The model predicts 1, 1 and 3. The 95\% bootstrap intervals are narrow
+(1.08--1.17, 0.78--0.83 and 2.71--2.76), and a linear fit gives the same values within 0.03.
+Table~\ref{tab:cells} lists the median of every US East cell.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ttfb, ymax=1700, legend pos=north west]
+  \addplot[blue!70!black, mark=*] coordinates {(0,136.9) (1,391.8) (2,629.9) (3,878.3) (4,1119.2) (6,1600.8)};
+  \addplot[orange!85!black, mark=square*] coordinates {(0,393.3) (1,420.1) (2,433.4) (3,439.9) (4,446.6) (6,473.6)};
+  \addplot[green!50!black, mark=triangle*] coordinates {(0,339.9) (1,343.5) (2,345.1) (3,347.3) (4,346.6) (6,354.4)};
+  \addplot[black, mark=diamond*] coordinates {(0,781) (1,792.2) (2,803.8) (3,813.6) (4,822.3) (6,841.9)};
+  \legend{Edge, Edge near DB, Function, VPS}
+  \draw[gray, dashed] (axis cs:1,0) -- (axis cs:1,1700);
+  \draw[gray, dashed] (axis cs:3,0) -- (axis cs:3,1700);
+  \node[font=\scriptsize, gray, anchor=south west] at (axis cs:3,1450) {$h=3$};
+  \node[font=\scriptsize, gray, anchor=south west] at (axis cs:1,1450) {$h=1$};
+\end{axis}
+\end{tikzpicture}
+\caption{Median TTFB on new connections, US East database, about 300 samples per point. Dashed lines mark
+the predicted break-even $h$.}
+\label{fig:us-cold}
+\end{figure}
+
+\begin{table}[t]
+\caption{Break-even $\nstar$ of Edge against each setup, US East database.
+Crossing of the median curves with 95\% bootstrap intervals.}
+\label{tab:nstar}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llccc@{}}
+\toprule
+Conn. & vs. & $h$ & $\nstar$ [95\% CI] & $D_E - D_Y$ (ms) \\
+\midrule
+New    & Edge near DB & 1 & 1.13 [1.08, 1.17] & 231 \\
+       & Function & 1 & 0.81 [0.78, 0.83] & 241 \\
+       & VPS & 3 & 2.73 [2.71, 2.76] & 233 \\
+\midrule
+Reused & Edge near DB & 1 & 1.16 [1.14, 1.17] & 232 \\
+       & Function & 1 & 0.93 [0.92, 0.94] & 241 \\
+       & VPS & 1 & 0.93 [0.93, 0.94] & 233 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Break-Even on Reused Connections}
+A reused connection skips both handshakes, so only the request travels far and $h = 1$ for every setup.
+In Fig.~\ref{fig:us-warm} the three flat curves start at 268--312~ms at $n = 0$. Edge starts at 44~ms
+and climbs by the same 231--241~ms per query. The measured break-even is 1.16 against Edge near DB and
+0.93 against both Function and VPS (Table~\ref{tab:nstar}). All six US estimates from home lie within 0.3
+queries of $h$, and they follow the order the model predicts: 1--1--3 on new connections and 1 on
+reused ones.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ttfb, ymax=1600, legend pos=north west]
+  \addplot[blue!70!black, mark=*] coordinates {(0,43.5) (1,292.5) (2,535.7) (3,778) (4,1019.4) (6,1500.3)};
+  \addplot[orange!85!black, mark=square*] coordinates {(0,311.9) (1,329.1) (2,342.4) (3,349.8) (4,361.9) (6,378.1)};
+  \addplot[green!50!black, mark=triangle*] coordinates {(0,274.7) (1,274.5) (2,277.4) (3,280.4) (4,281.3) (6,284.6)};
+  \addplot[black, mark=diamond*] coordinates {(0,267.8) (1,276.8) (2,285.8) (3,296.4) (4,306.5) (6,324.4)};
+  \legend{Edge, Edge near DB, Function, VPS}
+  \draw[gray, dashed] (axis cs:1,0) -- (axis cs:1,1600);
+  \node[font=\scriptsize, gray, anchor=south west] at (axis cs:1,1380) {$h=1$};
+\end{axis}
+\end{tikzpicture}
+\caption{Median TTFB on reused connections, US East database, 298--300 samples per point.}
+\label{fig:us-warm}
+\end{figure}
+
+\subsection{Database in Singapore}
+With the database in Singapore, the user's PoP and the database are in the same city. Edge then has
+no long round trip to save, so its head start $G$ is close to zero (Table~\ref{tab:sg},
+Fig.~\ref{fig:sg}). On new connections VPS
+(107~ms) and Function (115~ms) are already faster than Edge (137~ms) at $n = 0$, and the gap grows
+with $n$, so there is no break-even. On reused connections Edge is 2--8~ms ahead at $n = 0$,
+but loses that lead at $\nstar = 0.29$ [0.09, 0.47] against VPS and $0.92$ [0.74, 1.13] against
+Function. Edge and Edge near DB both run in Singapore here, so their curves never separate.
+
+\begin{table}[t]
+\caption{Median TTFB at $n = 0$ with the database in Singapore (ms).}
+\label{tab:sg}
+\centering
+\footnotesize
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Connection & Edge & Edge near DB & Function & VPS \\
+\midrule
+New    & 137 & 147 & 115 & \textbf{107} \\
+Reused & \textbf{41} & 46 & 49 & 43 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}
+\begin{axis}[ttfb, ymax=230, height=0.62\columnwidth, legend columns=4, legend pos=south east]
+  \addplot[blue!70!black, mark=*] coordinates {(0,136.6) (1,153.9) (2,159.9) (3,174.7) (4,174.5) (6,196.4)};
+  \addplot[orange!85!black, mark=square*] coordinates {(0,147.1) (1,164.5) (2,171.4) (3,174.4) (4,184) (6,195.2)};
+  \addplot[green!50!black, mark=triangle*] coordinates {(0,115.3) (1,118.8) (2,118.7) (3,123.4) (4,122.5) (6,127.6)};
+  \addplot[black, mark=diamond*] coordinates {(0,107) (1,114.2) (2,119.6) (3,121.3) (4,122) (6,134.5)};
+  \legend{Edge, Edge near DB, Function, VPS}
+\end{axis}
+\end{tikzpicture}
+\caption{Median TTFB on new connections, Singapore database. Function and VPS lead from $n = 0$.}
+\label{fig:sg}
+\end{figure}
+
+\subsection{Runtime Instances and Entry PoP}
+\label{sec:res-pop}
+A runtime instance is the small process that runs the page code, and a new one needs time to start.
+Even after the warm-up, many new connections reached an instance that had just started
+(\texttt{isolate.requests} $= 1$): 16--17\% for Edge, 13\% for Edge near DB in Singapore and 30\% for
+Edge near DB in US East. On reused connections Edge near DB in US East still hit a new instance on
+21\% of requests, so the placed Worker in IAD restarts often even while the client connection stays
+open. These samples widen the spread of the Workers cells. We measure spread with the interquartile
+range, the width of the middle half of the samples. At $n = 0$ it reaches 0.92 of the median for
+Edge near DB in US East, against 0.02--0.04 for Function and VPS there.
+Leaving them out moves the US estimates of $\nstar$ from home by at most 0.04, to 1.10, 0.84 and
+2.77 on new connections. On campus (Section~\ref{sec:res-campus}) the shift reaches 0.09: 1.09, 0.80
+and 2.72 instead of 1.13, 0.73 and 2.63. In early tests from the campus network on 4 and 11 November, up to a third of
+Cloudflare connections entered at Hong Kong (HKG) or Tokyo (NRT). From the home network, every
+Cloudflare and Vercel connection entered at Singapore. In the campus replication
+(Section~\ref{sec:res-campus}) they all did too.
+
+\subsection{Why the Estimates Sit Slightly Off $h$}
+\label{sec:res-offset}
+The intervals in Table~\ref{tab:nstar} are narrow and do not include the whole numbers 1 and 3, so
+the small offsets of 0.1--0.3 are real and not noise. The step timings show where each one comes from:
+\begin{itemize}
+  \item \emph{VPS below 3.} Edge takes longer to build the page. At $n = 0$ on new connections it needs 76~ms after TLS, counting all instances as for $\nstar$, against 45~ms for the VPS and
+        51~ms for Function in Singapore (73~ms with warm instances only, as in
+        Table~\ref{tab:handshake}). This extra 25--31~ms is $\Delta S$ in~\eqref{eq:nstar}, and it eats into Edge's head start. Also,
+        one long trip to the VPS in New York (about 225~ms beyond the local part) is a little shorter
+        than one query from Edge to the US East database (233~ms). The gap at $n = 0$, 644~ms,
+        divided by 233~ms gives 2.76.
+  \item \emph{Function below 1.} The trip from Vercel's Singapore edge to \texttt{iad1} adds about
+        225~ms, less than one query from Edge (about 242~ms). A long trip is not the same length on
+        every provider's network.
+  \item \emph{Edge near DB above 1.} Its request takes longer (323~ms) than Function's, which fits an
+        extra hop from the Worker in Singapore to the Worker in IAD.
+\end{itemize}
+On reused connections Edge builds the page as fast as the others (44~ms, against 43~ms for the VPS in
+Singapore at $n = 0$), so the remaining offsets come only from the different trip lengths.
+
+\subsection{Replication from a Campus Network}
+\label{sec:res-campus}
+To see whether the result holds on another network, we repeated the run on new connections
+from a university campus network on 18 November 2026, with a laptop on Wi-Fi and the same settings
+as at home. After a 960-request pilot, the replication sent 100 requests per cell, 4{,}800 in all,
+over 54~min. None failed. Every Cloudflare connection entered at SIN and every Vercel connection at
+\texttt{sin1}, so the distant PoPs from the early campus test did not come back.
+
+Local round trips were a little slower than at home: TCP took 33~ms to the Cloudflare PoP, against
+27~ms. The long steps fell in the same places, though. On a new connection to US East, Edge near DB
+sent only the request the long way (392~ms), Function did the same (279~ms), and the VPS made all
+three steps long (247, 262 and 273~ms). So $h$ is again 0, 1, 1 and~3.
+
+Table~\ref{tab:campus} puts the campus break-even next to the home values. Against Edge near DB it is
+1.13 on both networks. Against Function and VPS it comes out 0.08 and 0.10 lower than at home. The
+cause is the $\Delta S$ from the previous subsection, only larger. On campus, Edge needed 102~ms
+after TLS at $n = 0$, against 43~ms for the VPS and 56~ms for Function in Singapore, a gap of
+46--59~ms where the home data had 25--31~ms (all instances in both cases; with warm instances only,
+30--43~ms against 22--28~ms). The VPS gap at $n = 0$ (588~ms) divided by the extra cost per
+query (228~ms) gives 2.58, close to the measured 2.63.
+
+The Workers cells were noisier on campus. A new runtime instance served 19--21\% of Edge requests
+and 32\% of Edge near DB requests in US East, and the spread (interquartile range) of Edge in US East at
+$n = 0$ was 1.39 times its median, against 0.06--0.07 for Function and VPS. With only 100 samples a
+cell, this shows up in the curve of Edge near DB, which drops from 573~ms at $n = 0$ to 452~ms at
+$n = 1$; 41 of the 100 requests at $n = 0$ hit a new instance. The crossing lies between $n = 1$
+and $n = 2$, so that point does not move it, but it pulls the linear fit up to 1.27.
+
+With the database in Singapore, the campus data agrees with the home data. Function
+(133~ms) and VPS (125~ms) were faster than Edge (187~ms) at $n = 0$, and the curves never crossed.
+
+\begin{table}[t]
+\caption{Break-even $\nstar$ on new connections, US East database, home and campus networks.
+Campus: 100 samples per cell, 95\% bootstrap intervals.}
+\label{tab:campus}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+vs. & $h$ & Home & Campus [95\% CI] & $D_E - D_Y$ (ms) \\
+\midrule
+Edge near DB & 1 & 1.13 & 1.13 [1.05, 1.22] & 248 \\
+Function & 1 & 0.81 & 0.73 [0.66, 0.78] & 236 \\
+VPS & 3 & 2.73 & 2.63 [2.51, 2.71] & 228 \\
+\bottomrule
+\multicolumn{5}{@{}l@{}}{\scriptsize $D_E - D_Y$: campus, from a linear fit of the medians.}
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Median TTFB per cell, US East database (ms), all samples.}
+\label{tab:cells}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Conn. & Setup & $n{=}0$ & 1 & 2 & 3 & 4 & 6 \\
+\midrule
+New    & Edge & 137 & 392 & 630 & 878 & 1119 & 1601 \\
+       & Edge near DB & 393 & 420 & 433 & 440 & 447 & 474 \\
+       & Function & 340 & 344 & 345 & 347 & 347 & 354 \\
+       & VPS & 781 & 792 & 804 & 814 & 822 & 842 \\
+\midrule
+Reused & Edge & 44 & 293 & 536 & 778 & 1019 & 1500 \\
+       & Edge near DB & 312 & 329 & 342 & 350 & 362 & 378 \\
+       & Function & 275 & 275 & 277 & 280 & 281 & 285 \\
+       & VPS & 268 & 277 & 286 & 296 & 307 & 324 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Equivalence Test}
+\label{sec:res-tost}
+Table~\ref{tab:tost} gives the TOST result for the nine US East estimates. With a margin of
+$\pm 0.5$ queries all nine pass: each 90\% interval lies inside $h \pm 0.5$, and the largest p-value
+is 0.018, below the 0.05 threshold. So in all three runs the measured $\nstar$ lies within half a
+query of $h$. Passing the test does not mean $\nstar = h$, because the 95\% intervals in
+Tables~\ref{tab:nstar} and~\ref{tab:campus} still exclude the whole numbers, and the offsets
+explained earlier in this section remain. The home intervals are no wider than 0.07 queries, so eight
+of the nine estimates pass far from the bounds, and the test says most about the campus data.
+
+The closest case is the VPS on campus, where the lower end of the 90\% interval, 2.52, is just above
+the bound of 2.50. Its point estimate of 2.63 lies within 0.4 queries of $h = 3$, but its 90\%
+interval does not, so at a margin of $\pm 0.4$ it no longer passes ($p = 0.36$). At $\pm 0.3$ campus
+Function fails too ($p = 0.18$), and the VPS interval falls at or below the new lower bound of 2.70
+($p = 0.97$). Campus Edge near DB passes at all three margins, and so do all six home estimates; the
+largest home p-value is 0.010, for the VPS on new connections at $\pm 0.3$. Only the campus run, with
+100 samples per cell, fails at the tighter margins. These are extra checks only.
+
+\begin{table}[t]
+\caption{Equivalence test (TOST) of $\nstar$ against $h$, US East database, margin $\pm 0.5$
+queries. 90\% bootstrap intervals; $p$ is the larger one-sided bootstrap share (2{,}000 resamples).}
+\label{tab:tost}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llcccc@{}}
+\toprule
+Run & vs. & $h$ & $\nstar$ & 90\% CI & $p$ (bootstrap) \\
+\midrule
+Home, new    & Edge near DB & 1 & 1.13 & [1.09, 1.16] & $<$0.0005 \\
+             & Function     & 1 & 0.81 & [0.79, 0.83] & $<$0.0005 \\
+             & VPS          & 3 & 2.73 & [2.71, 2.75] & $<$0.0005 \\
+\midrule
+Home, reused & Edge near DB & 1 & 1.16 & [1.15, 1.17] & $<$0.0005 \\
+             & Function     & 1 & 0.93 & [0.92, 0.93] & $<$0.0005 \\
+             & VPS          & 1 & 0.93 & [0.93, 0.94] & $<$0.0005 \\
+\midrule
+Campus, new  & Edge near DB & 1 & 1.13 & [1.06, 1.20] & 0.0045 \\
+             & Function     & 1 & 0.73 & [0.67, 0.77] & 0.0005 \\
+             & VPS          & 3 & 2.63 & [2.52, 2.70] & 0.0180 \\
+\bottomrule
+\multicolumn{6}{@{}l@{}}{\scriptsize $<$0.0005: no resample fell outside the margin. The test passes when $p < 0.05$.}
+\end{tabular}
+\end{table}
+
+% =========================================================================================
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Answers to the Research Questions}
+\emph{RQ1: where does Edge stop being faster?} With the database in US East and a new connection, Edge
+is faster than Function only for a page with no query, faster than Edge near DB up to one query, and
+faster than the VPS up to two. The measured break-even points are 1.13, 0.81 and 2.73 from home and
+1.13, 0.73 and 2.63 from campus. On a reused connection the break-even is close to one query against
+all three setups. With the database in Singapore there is little to win. On a new connection Edge is
+already slower than the VPS and Function at $n = 0$, and on a reused one its lead of a few
+milliseconds is gone at $\nstar = 0.29$ against the VPS and $0.92$ against Function.
+
+\emph{RQ2: does the round-trip model predict it?} Yes, once $h$ is right. All nine point estimates
+lie within 0.4 queries of $h$, and a TOST with a margin of $\pm 0.5$ queries finds all nine
+equivalent to $h$ (Section~\ref{sec:res-tost}). One prediction was wrong before we measured: we
+expected $h = 2$ for Function, because we assumed TLS ends in the function region. The step timings
+showed that Vercel ends TLS in Singapore, and with $h = 1$ the measured value fits. So the model needs
+the right handshake path as input. The step timings show that path clearly; the campus run, with only
+100 requests per cell, found the same long steps as the home run (Section~\ref{sec:res-campus}).
+
+\emph{RQ3: what do connection reuse and database region change?} Reuse removes the two handshakes, so
+$h$ drops to 1 for every setup. The VPS changes most, from 2.73 to 0.93, because its handshakes are
+the ones that travel the long way. The database region matters through $G$. When the database sits in
+the same city as the PoP, Edge has no long round trip to save and $G$ is close to zero. The distance
+itself drops out of the result as long as a long step and a query cost about the same
+($L_Y \approx L_Q$ in~\eqref{eq:general}); then $G$ and $D_E - D_Y$ grow together and the distance
+cancels in~\eqref{eq:approx}. Section~\ref{sec:disc-bends} shows where this holds only roughly, as
+for Function, whose long trip is shorter than a query from Edge.
+
+\subsection{A Rule for Choosing Where to Render}
+For a database far from the users, the model gives a simple rule, with one exception described
+below. Count $h$, the number of round trips a new visitor makes to the database region when the page
+renders next to the database. Then render at the edge only if the page needs fewer than $h$ dependent
+queries, that is, queries that each wait for the one before. Behind Vercel Functions or a Worker with
+placement, $h = 1$, so the edge wins only for a page with no query. A bare VPS has $h = 3$ on new
+connections, and there the edge stays ahead up to two queries; on reused connections its $h$ drops to
+1 as well. The rule needs no figures for the distance or for the database latency. It needs the
+handshake path, which the time of each step reveals (Section~\ref{sec:res-h}).
+
+The rule rests on the assumptions of Section~\ref{sec:model}. One long round trip has to be much
+longer than the extra work at the edge ($\Delta S$ and $\Delta C$), which is itself a comparison of
+latencies. The data have to sit in one region, with no copy of the database near the PoP, no cache in
+front of the queries and no further fetches from other servers, and pages that run their queries in parallel or
+stream their HTML are not covered, since our test page did neither. When the database is in the same
+city as the PoP, the head start is gone. With our Singapore database, the VPS and Function were faster
+than Edge at every measured $n$ on new connections, and on reused connections the 2--8~ms lead of Edge
+at $n = 0$ was gone within about one query (Fig.~\ref{fig:sg}, Section~\ref{sec:results}).
+
+The exception is Edge near DB, whose break-even lies just above 1: at $n = 1$ the edge is still ahead
+by 28~ms from home, 32~ms on campus and 37~ms on reused connections. Each further query costs the edge
+228--248~ms, so the lead is gone at the second query.
+
+\subsection{Where the Rule Bends}
+\label{sec:disc-bends}
+The measured break-even points do not sit exactly on $h$, and Section~\ref{sec:results} traces the
+offsets to three causes, each worth tens of milliseconds against a long round trip of about 230~ms.
+Edge takes longer to build the page. Counting all instances, as for $\nstar$, this $\Delta S$ is about
+25--31~ms from home and 46--59~ms on campus (22--28 and 30--43~ms if new instances are left out), and
+it pulls $\nstar$ down. Vercel's path from Singapore to \texttt{iad1} is shorter than one query from
+Edge ($L_Y < L_Q$), so the Function estimate falls below 1, while the extra hop of placement lengthens
+the request of Edge near DB and lifts its estimate above 1. Each cause moves $\nstar$ by less than half
+a query, in the direction that~\eqref{eq:general} predicts.
+
+The equivalence test supports $\nstar \approx h$ within half a query. It does not show that the rule
+picks the faster setup in every case: against Edge near DB, $\nstar$ is above $h$ and the edge still
+wins at $n = 1$. Two limits also apply. We chose the $\pm 0.5$ margin after measuring, and the campus
+VPS passed only narrowly and fails at $\pm 0.4$ (Section~\ref{sec:res-tost}).
+
+All of this concerns the median request. New runtime instances served 13--32\% of Workers requests on
+new connections, yet leaving them out moves $\nstar$ by at most 0.04 from home and 0.09 on campus. The
+slowest requests behave far less predictably. We look at the 95th percentile (p95), the time that 95\%
+of requests stay under. From home on new connections, the p95 TTFB of Edge is already
+above that of Function at $n = 0$, and the p95 crossings against Edge near DB and the VPS move out to
+2.32 and 4.35. On campus the crossing against Edge near DB rises from 1.13 to 1.50, while the one
+against the VPS falls from 2.63 to 1.41. Leaving out new instances changes these crossings again: from
+home they become 0 against Edge near DB and 4.79 against the VPS, and on campus 1.17, 0.53 and 2.75
+against Edge near DB, Function and the VPS. The campus values are weak, because each campus p95 rests
+on the top five of 100 requests and 32\% of the campus Edge near DB requests reached a new instance.
+In our data these slow requests move the crossing in both directions, and the model does not predict
+them.
+
+The routing slack $\sigma$ stays untested, because in all three measured runs every connection to
+Cloudflare and Vercel entered at Singapore. Only the early campus tests, which were not part of the
+measured runs, entered at Hong Kong or Tokyo (Section~\ref{sec:res-pop}).
+
+\subsection{Platform Observations}
+In our test, Vercel ended TCP and TLS at its Singapore edge even for a function in \texttt{iad1}, so
+for the handshakes a regional Vercel function behaved like a Worker with placement rather than a
+plain server in its region. Modelling it as a plain regional server would overestimate $h$, which is
+the input error behind our first prediction for Function (RQ2). We saw this for one PoP (Singapore),
+one function region (\texttt{iad1}) and the Hobby plan.
+
+The placed Worker in IAD restarted often: even on reused connections, 21\% of its requests reached a
+new instance. With warm instances, its request step on new connections took 323~ms, about 50~ms more
+than the 276~ms of Function (Table~\ref{tab:handshake}), which fits the extra hop from the Worker at
+the PoP to the Worker in IAD. We did not find out why it restarts so often, and both observations
+describe only the plans and versions we tested.
+
+% =========================================================================================
+\section{Threats to Validity}
+\label{sec:threats}
+We measured TTFB, not what a user sees: there is no Largest Contentful Paint (LCP, the time until the
+main content appears) from a real browser, and DNS was resolved before each run. The test page, built to isolate round trips
+(Section~\ref{sec:method}), runs dependent primary-key lookups and does not stream. Hyperdrive
+caching was off, so every query reached the database, and both Neon databases ran at 0.25 compute
+units without scale-to-zero. Our claim covers only such pages. Heavier queries would add the same
+database time to $D_E$ and $D_Y$ and cancel in~\eqref{eq:nstar}, but that is the model's assumption,
+not a measurement. Distance was tested at one long range, Singapore to US East with about 230~ms per
+query, and within one city, where Edge has no head start; middle distances are missing. Streaming
+SSR, Hyperdrive caching and other database connection modes are left for future work
+(Section~\ref{sec:conclusion}).
+
+Our clients sat on two networks in Indonesia. The main runs used one PC on home broadband in Surabaya
+during a single night. The campus replication used one laptop on Wi-Fi in the afternoon, with new
+connections only and 100 samples per cell, so reused connections were measured from home alone.
+Campus differs from home in network and time of day at once. Two networks do not tell us about other
+cities or mobile networks. Every measured connection entered at Singapore, which leaves the routing
+slack $\sigma$ untested (Section~\ref{sec:disc-bends}). The client used IPv4 and HTTP/2 over TLS~1.3,
+while a browser may use HTTP/3 over QUIC, where the VPS would need one round trip less to connect
+(Section~\ref{sec:related}). One client sent one request every 200~ms, so nothing queued for the VPS
+CPU, Neon or a connection pool; real traffic may differ.
+
+Each comparison also mixes location with platform. Edge and Edge near DB run on Workers and reach the
+database through Hyperdrive, while Function and the VPS run on Node.js with a \texttt{node-postgres}
+pool on different hardware. Only Edge against Edge near DB changes the location alone; in the other
+pairs, $\Delta S$ and $\Delta C$ include the platform difference. The platforms are a snapshot too:
+Workers on the Paid plan, Vercel on the Hobby plan, one shared Vultr vCPU, Next.js 16.4.4 and one
+database provider. Any of them can change where handshakes end or how often instances restart; new
+Workers instances already served 13--32\% of requests on new connections, all counted in the medians
+(Section~\ref{sec:disc-bends}). The VPS ran in New York because Vultr has no region in Virginia, so
+its long trip follows a different path from an Edge query to the database. It was a little shorter,
+which helps put the VPS estimate below 3 (Section~\ref{sec:res-offset}).
+
+Our intervals rest on a bootstrap that treats requests as independent. It ignores timing, and the
+three comparisons in one run share their Edge samples. All three runs also tested the same builds
+(Section~\ref{sec:method}). The equivalence margin was set after measuring, and the results for the slowest requests rest
+on few requests (Sections~\ref{sec:res-tost} and~\ref{sec:disc-bends}).
+
+% =========================================================================================
+\section{Conclusion and Future Work}
+\label{sec:conclusion}
+We measured when rendering at the edge stops paying off for a page that runs dependent database
+queries, using one Next.js app on four setups, two database regions and two networks in Indonesia.
+With the database in US East, the break-even query count follows the number of round trips $h$
+that a user makes to the database region when the page renders next to the database. All nine point
+estimates of $\nstar$ lie within 0.4 queries of $h$, and a TOST with a margin of $\pm 0.5$ queries
+finds all nine equivalent to $h$. In practice, the edge wins only for a page with no query against
+Vercel Functions, up to one query against a Worker with placement, and up to two against a bare VPS on
+new connections. On reused connections the break-even is close to one query against all three
+setups. With the database in Singapore, the edge has almost nothing to gain: on new connections its
+median TTFB was above that of Function and the VPS at every measured $n$, and on reused connections
+its lead of 2--8~ms was gone before the first query. The rule needs the handshake path as input, and
+our first guess for Vercel was wrong until the step timings showed that Vercel ends TLS at its edge.
+
+The results hold for the median request, for one city and for the plans and versions we tested.
+Future work should measure from mobile networks and other cities, over HTTP/3, with pages that run
+queries in parallel or stream their HTML, with query caching or database copies near the PoP, and with
+page-load metrics in a real browser, such as Largest Contentful Paint, instead of TTFB alone.
+
+\section*{Data Availability}
+The test app, deployment files, measurement client (\texttt{bench/run.mjs}), analysis scripts
+(\texttt{bench/analyse.mjs}, \texttt{bench/tost.mjs}) and summary results are available at
+\url{https://github.com/Rizqirazkafi/Submisi-KBJ-2026}, in the folder
+\texttt{6025261027\_HelmiTaqiyudin}. The raw measurements (one JSON line per request) are available
+at \url{https://drive.google.com/file/d/1dJhIbqe8lJU2VKbTMyL3lfEZpXh-261D/view?usp=sharing}.
+
+\section*{Use of AI Tools}
+Generative AI tools (Claude by Anthropic and Gemini by Google, used through an agent platform) assisted
+this work. They helped to outline the paper, to draft and revise parts of the text, to find and
+summarize related work, to format tables, to write the equivalence-test script
+(\texttt{bench/tost.mjs}), and to check the text against the data and across sections. The author set
+the research questions, ran the measurements, and reviewed, edited and approved every part of the paper,
+and takes full responsibility for its content.
+\bibliographystyle{IEEEtran}
+\bibliography{article}
+
+\end{document}

@@ -1,0 +1,33 @@
+results/main/2026-11-17T18-55-49-946Z-warm-q.jsonl
+rows 14400: 14386 measured, 2 failed, 12 warm-ups
+
+Entry PoP, new runtime instances, spread at n = 0 (IQR / median)
+  Edge (Singapore)           SIN 100%               new instance   0%   spread 0.32
+  Edge (US East)             SIN 100%               new instance   0%   spread 0.13
+  VPS (Singapore)            direct 100%            new instance   0%   spread 0.21
+  VPS (US East)              direct 100%            new instance   0%   spread 0.03
+  Edge near DB (Singapore)   SIN 100%               new instance   0%   spread 0.23
+  Edge near DB (US East)     SIN 100%               new instance  21%   spread 0.15
+  Function (Singapore)       sin1 100%              new instance   0%   spread 0.18
+  Function (US East)         sin1 100%              new instance   1%   spread 0.05
+
+Filters: all instances, all entries -> 14386 rows
+
+Median TTFB (ms), n = 0, 1, 2, 3, 4, 6
+  Edge (Singapore)              41    51    56    62    67    78
+  Edge (US East)                43   293   536   778  1019  1500
+  VPS (Singapore)               43    46    51    55    56    64
+  VPS (US East)                268   277   286   296   306   324
+  Edge near DB (Singapore)      46    58    62    68    72    83
+  Edge near DB (US East)       312   329   342   350   362   378
+  Function (Singapore)          49    50    52    54    55    59
+  Function (US East)           275   275   277   280   281   285
+
+Break-even of Edge against each setup, 95% bootstrap interval from 2000 resamples
+  n*: median curves cross; fit: straight lines through the medians cross; slope: D_E - D_Y (ms per query); p95: 95th percentiles cross
+  Edge vs Edge near DB (Singapore)   n*  none - (2000 resamples without a crossing) fit 383.70  slope    0  p95 0.00
+  Edge vs Function (Singapore)       n*  0.92 [0.74, 1.13]     fit  1.23  slope    4  p95 2.51
+  Edge vs VPS (Singapore)            n*  0.29 [0.09, 0.47]     fit  0.04  slope    2  p95 2.29
+  Edge vs Edge near DB (US East)     n*  1.16 [1.14, 1.17]     fit  1.16  slope  232  p95 3.78
+  Edge vs Function (US East)         n*  0.93 [0.92, 0.94]     fit  0.94  slope  241  p95 1.02
+  Edge vs VPS (US East)              n*  0.93 [0.93, 0.94]     fit  0.94  slope  233  p95 1.09

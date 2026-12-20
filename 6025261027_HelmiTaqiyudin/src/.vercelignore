@@ -1,0 +1,15 @@
+# Keep local secrets and other platforms' build output out of the Vercel upload.
+# Each project gets its own DATABASE_URL from Vercel environment variables instead.
+.env
+.env.*
+.dev.vars
+.neon
+.next
+.open-next
+.wrangler
+node_modules
+results
+bench/targets.json
+deploy/vps/.env
+# Vercel picks its package manager from the lockfile; package-lock.json is the one the repo tracks.
+bun.lock

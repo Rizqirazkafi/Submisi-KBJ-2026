@@ -1,0 +1,51 @@
+// Cloudflare Workers config for setups E (edge) and P (placed next to the database).
+// Build once with `npm run cf:build`, then deploy each environment:
+//   npx wrangler deploy --env edge-sg      npx wrangler deploy --env placed-sg
+//   npx wrangler deploy --env edge-us      npx wrangler deploy --env placed-us
+// `vars`, `hyperdrive` and `placement` are not inherited,
+// so each environment spells them out.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "eb-edge-sg",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "observability": { "enabled": false },
+
+  "env": {
+    // E: runs in whichever PoP receives the request (no placement).
+    // ALLOW_DB_OVERRIDE lets sub-experiments S1/S2 pick ?db=tcp|neon-http|hyperdrive|hyperdrive-cached.
+    "edge-sg": {
+      "name": "eb-edge-sg",
+      "vars": { "PLATFORM": "E", "DB_REGION": "sg", "DB_MODE": "hyperdrive", "ALLOW_DB_OVERRIDE": "1" },
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_ID_SG>" },
+        { "binding": "HYPERDRIVE_CACHED", "id": "<HYPERDRIVE_CACHED_ID_SG>" }
+      ]
+    },
+    "edge-us": {
+      "name": "eb-edge-us",
+      "vars": { "PLATFORM": "E", "DB_REGION": "us", "DB_MODE": "hyperdrive", "ALLOW_DB_OVERRIDE": "1" },
+      "hyperdrive": [
+        { "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_ID_US>" },
+        { "binding": "HYPERDRIVE_CACHED", "id": "<HYPERDRIVE_CACHED_ID_US>" }
+      ]
+    },
+
+    // P: same code, placed next to the database with an explicit placement hint.
+    // Check the cf-placement response header: remote-* means the hint took effect.
+    "placed-sg": {
+      "name": "eb-placed-sg",
+      "placement": { "region": "aws:ap-southeast-1" },
+      "vars": { "PLATFORM": "P", "DB_REGION": "sg", "DB_MODE": "hyperdrive" },
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_ID_SG>" }]
+    },
+    "placed-us": {
+      "name": "eb-placed-us",
+      "placement": { "region": "aws:us-east-1" },
+      "vars": { "PLATFORM": "P", "DB_REGION": "us", "DB_MODE": "hyperdrive" },
+      "hyperdrive": [{ "binding": "HYPERDRIVE", "id": "<HYPERDRIVE_ID_US>" }]
+    }
+  }
+}

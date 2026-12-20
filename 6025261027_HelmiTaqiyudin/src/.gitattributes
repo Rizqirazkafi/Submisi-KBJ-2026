@@ -1,0 +1,2 @@
+# Keep LF everywhere: the VPS files (.env, nginx.conf, Dockerfile) run on Linux.
+* text=auto eol=lf
