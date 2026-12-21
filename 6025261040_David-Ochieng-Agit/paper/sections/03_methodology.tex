@@ -1,0 +1,383 @@
+\section{Methodology}
+\label{sec:methodology}
+
+\subsection{Overview and research design}
+\label{sec:overview}
+
+We study whether a self-updating, label-free IoT intrusion detector can be poisoned by an attacker who only sends traffic and whether a memory gatekeeper
+can keep the detector learning while keeping the poison out. The baseline is CITADEL~\cite{citadel}, a continual anomaly detector whose replay memory is automatically refilled from live traffic. Our work preserves CITADEL's detection path while adding controls to the memory-update path, where the attack surface lies (Fig.~\ref{fig:pipeline}).
+
+This study runs in four phases: (i) a re-implementation of CITADEL, called B0, used as the baseline; (ii) a traffic-only poisoning attack; (iii) a
+set of admission gates that defend the memory; and (iv) an evaluation of detection, robustness, and cost. Six hypotheses (H1--H6) structure the work (Table~\ref{tab:hypotheses}). Each acceptance rule was fixed in the approved research proposal before the experiment that tests it; H1 formalises a pattern first seen in our baseline runs. All comparisons use 15 paired random seeds and a paired $t$-test at $p < 0.05$.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{pipeline_ours.pdf}
+  \caption{The proposed pipeline. Detection (top) is unchanged from CITADEL. Every addition (blue, dashed) sits in the memory update: Gate~1 screens the update's new rows before they are inserted, the plasticity fix reserves room for them, Gate~2 limits each cluster's share when the memory is summarised, and
+  the memory-origin log traces every row. Orange marks the attacker's entry points: traffic only, including the first task, which also fits the preprocessing.}
+  \label{fig:pipeline}
+\end{figure}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Hypotheses and acceptance rules. H1 was formulated after the first baseline runs and is therefore exploratory; the acceptance rules of H2--H6 were fixed before the experiments that test them.}
+  \label{tab:hypotheses}
+  \begin{tabularx}{\linewidth}{@{}lLLL@{}}
+    \toprule
+    \# & Claim & Comparison & Accepted if \\
+    \midrule
+    H1 & The published memory learns little & New-task share under B0 & Mean share $< 5\%$ \\
+    H2 & First-task poison hides a later attack & Poisoned vs clean, published memory & Target detection significantly lower \\
+    H3 & A memory able to learn admits poison & Poisoned vs clean, with the plasticity fix & Contamination up and detection down \\
+    H4 & Quiet poison is admitted more than loud poison & Quiet vs loud at equal budget & Quiet contamination significantly higher \\
+    H5 & The gates restore robustness without stopping learning & Gated vs ungated under attack & Contamination significantly lower; $\geq 50\%$ of lost detection recovered where the attack costs detection; learning preserved \\
+    H6 & The gates add little cost & Gated vs ungated, clean traffic & No significant clean loss; $\leq 20\%$ extra update time \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Baseline detector (B0)}
+\label{sec:baseline}
+
+CITADEL's source code is not publicly available, so B0 is our best-effort
+re-implementation from the published description. Where the paper leaves a
+detail unspecified, we resolved it once and documented the choice
+(Table~\ref{tab:settings}).
+
+\paragraph{Data and tasks}
+We evaluate on WUSTL-IIoT~\cite{wustl} and UNSW-NB15~\cite{unsw}, with CIC-IDS-2017~\cite{cicids2017} in capture-day order as a realism check. Following CITADEL's concept protocol, $k$-means splits the normal and the attack traffic into $c = 5$ clusters each; the normal clusters are taken in turn and each is paired with the nearest attack cluster not yet used (Euclidean distance between centroids in standardised signed-log space), a greedy one-to-one matching that follows CITADEL's task construction; each pair becomes one task, split 70/30 into training and test sets. Tasks arrive in
+sequence; after task $i$ we evaluate on the test sets of all tasks seen so far.
+
+\paragraph{Preprocessing}
+All scaling, feature selection, and image layout are fitted on the first task's benign traffic only; thus, the detector never sees future tasks. This differs from
+the original, which was fitted on all tasks. On WUSTL-IIoT, the change did not significantly alter baseline detection ($p = 0.42$ over 15 paired seeds), and on UNSW-NB15, it improved the default configuration ($p = 0.03$), so the change does not handicap our baseline relative to the original protocol. Settings that CITADEL does not report were resolved once on the baseline and then frozen: WUSTL-IIoT uses CITADEL's defaults, and UNSW-NB15 uses settings tuned on
+validation splits (Table~\ref{tab:settings}): each task's training split was
+divided 80/20, stratified, into fitting and validation parts, and a two-stage
+Optuna search maximised the mean chance-adjusted lifelong PR-AUC on validation
+over two tuning seeds (100 and 101). The first stage tuned the values CITADEL
+does not report and the second kept CITADEL's own values; test splits and
+evaluation seeds were never used.
+
+\paragraph{Fidelity to the published results}
+Table~\ref{tab:fidelity} sets B0 against the values that CITADEL
+reports~\cite{citadel} on the same two datasets. B0 detects less well, most
+clearly on WUSTL-IIoT, and shows slight forgetting where CITADEL reports positive backward transfer. Part of the gap may come from our protocol
+(preprocessing fitted on the first task only, settings CITADEL does not report
+resolved on our baseline, and the mean of 15 seeds rather than a single value),
+but without the original code we could not close it. Our findings therefore concern B0, which follows CITADEL's
+published design but is a weaker detector.
+
+\begin{table}[t]
+  \centering\small
+  \caption{B0 (clean published memory, mean $\pm$ SD over 15 seeds) against the
+  values CITADEL reports (its Tables 4--6). As in CITADEL, LL, BWT and FWT are
+  computed on raw PR-AUC; FWT is the mean of $R_{i,j}$ over tasks $j > i$ not yet
+  trained on.}
+  \label{tab:fidelity}
+  \begin{tabularx}{\linewidth}{@{}lCCC@{}}
+    \toprule
+    & LL PR-AUC & BWT & FWT \\
+    \midrule
+    WUSTL-IIoT, CITADEL & 0.979 & $+0.315$ & 0.956 \\
+    WUSTL-IIoT, B0 & $0.745 \pm 0.051$ & $-0.018 \pm 0.106$ & $0.707 \pm 0.066$ \\
+    UNSW-NB15, CITADEL & 0.805 & $+0.152$ & 0.919 \\
+    UNSW-NB15, B0 & $0.778 \pm 0.046$ & $-0.026 \pm 0.022$ & $0.532 \pm 0.023$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Feature selection}
+Following CITADEL~\cite{citadel}, features are ranked by their principal-component (PCA) loadings. Let
+$a_{j,i}$ be the loading of feature $i$ on the $j$-th principal component of the first task's scaled benign features. The importance of feature $i$ is
+\begin{equation}
+  r(i) = \sum_{j=1}^{J} \lvert a_{j,i} \rvert,
+  \label{eq:pca}
+\end{equation}
+where $J$ is the smallest number of components that together explain 95\% of the variance and $\lvert\cdot\rvert$ is the absolute value. The
+$k = 31$ features with the highest $r(i)$ in Eq.~\eqref{eq:pca} are retained.
+
+\paragraph{Image mapping}
+The $k$ features are placed on an $8\times8$ grid with
+DeepInsight~\cite{deepinsight}: t-SNE~\cite{tsne} positions each feature in two dimensions, such that
+related features are adjacent, and each flow becomes a greyscale image.
+
+\paragraph{Representation}
+A convolutional masked autoencoder (MAE)~\cite{mae} learns to rebuild the hidden
+parts of normal images. As in CITADEL, 75\% of the feature pixels are masked per sample, and the
+loss is the mean squared reconstruction error on the masked pixels only,
+\begin{equation}
+  \mathcal{L}_{\text{MAE}} = \frac{1}{\lvert \Omega \rvert}
+  \sum_{p \in \Omega} \left( \hat{x}_p - x_p \right)^2,
+  \label{eq:mae}
+\end{equation}
+where $x_p$ is the value of pixel $p$ in the input image, $\hat{x}_p$ is its reconstruction by the MAE, $\Omega$ is the set of masked pixels, and $\lvert\Omega\rvert$ is their number. Eq.~\eqref{eq:mae} is averaged over each mini-batch. The encoder maps each image to a
+16-number latent code.
+
+\paragraph{Novelty detection}
+A Local Outlier Factor (LOF) model~\cite{lof} is fitted on the latent codes of
+the memory samples. A test flow's anomaly score is its LOF value: the more
+isolated its code is from the remembered normal codes, the higher the score.
+
+\subsection{Memory update as published}
+\label{sec:memory}
+
+CITADEL holds a memory with a budget of $B = 5000$ rows, where $N \leq B$ denotes the number of rows it currently stores. When a batch of $m$ new rows
+$X_{\text{new}}$ arrives, a two-sample Kolmogorov--Smirnov (KS) test~\cite{ks}
+per feature compares the batch with the memory. Drift is declared if any feature's $p$-value is below $0.05$ (below $0.05/d$ on UNSW-NB15). The severity of the drift is the mean KS statistic over the features,
+\begin{equation}
+  s = \frac{1}{d} \sum_{i=1}^{d} K_i,
+  \label{eq:severity}
+\end{equation}
+where $d = k = 31$ is the number of selected features and $K_i \in [0,1]$ is the KS statistic of feature $i$: the largest vertical gap between the empirical cumulative distribution functions of that feature in the new batch and in the memory. Severity chooses one of $L = 10$ memory levels through
+\begin{equation}
+  \ell(s) = \left\lfloor 1 + (L-1)\,
+  \frac{e^{\lambda s} - 1}{e^{\lambda} - 1} + 0.5 \right\rfloor,
+  \qquad \lambda = 5.5,
+  \label{eq:level}
+\end{equation}
+where $\lambda$ determines how steeply the level rises with severity and $\lfloor\cdot + 0.5\rfloor$ rounds the level to the nearest whole level, so $s = 0$ gives level 1 and $s = 1$ gives level $L$.
+Level $\ell$ receives a geometrically decaying share of the budget,
+\begin{equation}
+  \text{Alloc}(\ell) = B \cdot \frac{\gamma^{-(\ell-1)}}
+  {\sum_{j=1}^{L} \gamma^{-(j-1)}},
+  \label{eq:alloc}
+\end{equation}
+where $\gamma > 1$ is the ratio between the budgets of consecutive levels and the denominator makes the shares sum to $B$. CITADEL does not report $\gamma$; we use $\gamma = 2$ on WUSTL-IIoT and $\gamma = 2.70$ on UNSW-NB15. Eqs.~\eqref{eq:severity}--\eqref{eq:alloc} follow CITADEL~\cite{citadel}.
+Because the exponential in Eq.~\eqref{eq:level} is steep, low-severity batches
+fall in level 1, which holds about half the budget when $\gamma = 2$, and only very different
+batches reach the small high levels (Fig.~\ref{fig:levels}).
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{method_fig2_levels.png}
+  \caption{The severity-to-level map (Eq.~\eqref{eq:level}) and each level's row
+  budget (Eq.~\eqref{eq:alloc}), computed with $\gamma = 2$ (the WUSTL-IIoT setting). Severity below 0.487 is filed in level 1, the
+  largest slot.}
+  \label{fig:levels}
+\end{figure}
+
+Strategic Sampling and Forgetting (SSF)~\cite{citadel} then updates a temporary copy of the
+memory. Forgetting gives each stored row a weight such that the weighted memory histograms
+match the new data and drops the $n_f = 1000$ lowest-weighted rows:
+\begin{equation}
+  \min_{\mathbf{w}_f \in [0,1]^{N}} \sum_{j=1}^{d}
+  \mathrm{KL}\!\left( H^{\text{new}}_{j} \,\|\, H^{\text{tmp}}_{j}(\mathbf{w}_f) \right),
+  \label{eq:forget}
+\end{equation}
+where $\mathbf{w}_f$ holds one weight per stored row, $H^{\text{new}}_{j}$ is the normalised histogram of feature $j$ in the new batch, $H^{\text{tmp}}_{j}(\mathbf{w}_f)$ is the histogram of feature $j$ in the memory when each row counts with its weight, and $\mathrm{KL}(P\,\|\,Q) = \sum_b P_b \log (P_b / Q_b)$ is the Kullback--Leibler divergence over the histogram bins $b$. CITADEL's formula bounds the weights to $[0.5, 1]$ and drops rows below $0.5$, whereas its experiments drop a fixed 1,000 rows; we follow the fixed count.
+Sampling then gives each of the $m$ new rows a weight, collected in $\mathbf{w}_s$, such that an even mixture of the remaining memory and the weighted new rows matches the new data, and adds the $n_s = 1000$ highest-weighted new rows:
+\begin{equation}
+  \min_{\mathbf{w}_s \in [0,1]^{m}} \sum_{j=1}^{d}
+  \mathrm{KL}\!\left( H^{\text{new}}_{j} \,\Big\|\,
+  \tfrac{1}{2}\big(H^{\text{tmp}}_{j} + H^{\text{new}}_{j}(\mathbf{w}_s)\big) \right),
+  \label{eq:sample}
+\end{equation}
+where $H^{\text{tmp}}_{j}$ is now the histogram of the memory after forgetting.
+Finally, the result of Eqs.~\eqref{eq:forget}--\eqref{eq:sample}, called an \emph{entry}, is filed at level $\ell(s)$, and every entry at that level is cut to an equal share of the level's budget by keeping the rows closest to the centroids of a $k$-means clustering (10 clusters on WUSTL-IIoT, 5 on UNSW-NB15). Because this step keeps the most typical
+rows, which are drawn mostly from the older memory, new data occupy only a small fraction of the buffer after its own update. Our baseline measures that fraction directly (Section~\ref{sec:additions}) and finds it below 5\% in every setting (H1).
+
+\subsection{Additions to CITADEL}
+\label{sec:additions}
+
+Our additions are one instrument, one enabler, and two gates. All of them sit in the memory update, and detection is unchanged.
+
+\paragraph{Memory-origin log (instrument)}
+Because every stored row is an exact copy of a streamed row, we tag each memory row with the task that produced it and, in attack runs, with whether it is poison.
+For a task $t$ with $n_t$ stored rows in a memory of $N$ rows, the
+\emph{new-task share} right after task $t$'s update is $n_t / N$, and the
+\emph{contamination} is $n_{\text{poison}} / N$, where $n_{\text{poison}}$ is the number of stored poison rows. With the log, H1 and the effects of the attack are counted directly from the stored rows.
+
+\paragraph{Plasticity fix (enabler)}
+A continual detector is meant to learn from new traffic, so we add a small change that opens the memory to new rows: each level entry keeps its old rows and the
+update's new rows as two parts, and reserves a share $\eta$ of the
+entry's budget for the new part at every re-summarisation,
+\begin{equation}
+  n_{\text{new}} = \Big\lfloor \eta \cdot \frac{\text{Alloc}(\ell)}{E_\ell} \Big\rceil,
+  \label{eq:plastic}
+\end{equation}
+where $n_{\text{new}}$ is the number of rows reserved for the new part, $E_\ell$ is the number of entries stored at level $\ell$ (so $\text{Alloc}(\ell)/E_\ell$ is one entry's budget), and $\lfloor\cdot\rceil$ rounds to the nearest integer. The old part fills the remaining rows.
+We report $\eta \in \{0.25, 0.5\}$ and keep the fix separate from
+CITADEL as published. With $\eta = 0.5$, the fix raises the mean new-task share from approximately 3\% to 10--11\% (Section~\ref{sec:results}; one entry is shown in
+Fig.~\ref{fig:entry}), which reopens the memory to poison and motivates
+the gates.
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.8\linewidth]{method_fig3_entry.png}
+  \caption{Composition of one level-1 memory entry (budget 1,251 rows) on WUSTL-IIoT, for illustration. Published: the 176 new rows the summariser kept in one baseline run (seed~0, update for the third task, earlier software environment). Plasticity fix: the 626 rows that the 50\% reservation of Eq.~\eqref{eq:plastic} sets aside. A single entry holds a larger new share than the entire memory (2.6\% on average, Section~\ref{sec:results}), because the memory also holds older entries, and updates filed at high levels keep almost no new rows.}
+  \label{fig:entry}
+\end{figure}
+
+\paragraph{Gates (defences)}
+We adopt two gates, each targeting one of the two admission routes used by the
+attack (Section~\ref{sec:results}). We run each gate alone (G1, G2) and both together (G12) against the ungated memory (G0): Gate~1 for the gradual attacks, Gate~2 for the first-task attacks, both together on every attack, and all of them on clean traffic. The
+Gate~1 settings were chosen by a pre-specified rule on clean runs of the
+plasticity-fixed memory with three held-out seeds (100--102), never on attack
+data. Over a grid of $q_{\text{admit}} \in \{0.02, 0.05, 0.10, 0.20\}$,
+quarantine margin $\in \{0.5, 1, 2\}$ and $m_{\text{corr}} \in \{3, 5, 10\}$, a
+setting was eligible if it lowered mean clean lifelong ROC-AUC by at most $0.02$
+and kept the new-task share at no less than $0.9$ times the ungated value, and
+the strictest eligible setting was kept (highest $q_{\text{admit}}$, then
+highest $m_{\text{corr}}$, then lowest margin). Only $q_{\text{admit}}$ changed
+the results. The Gate~2 multiple was fixed at 2 without tuning:
+\begin{itemize}
+  \item \textbf{Gate 1: admission and quarantine.} The current detector scores
+  an update's new rows in latent space, and the least typical share $q_{\text{admit}}$ of them, ranked
+  within the update, is held back ($q_{\text{admit}} = 0.10$ on WUSTL-IIoT and $0.20$ on UNSW-NB15). Held-back rows scoring within $0.5$ standard deviations (of the update's candidate scores) below the cut are quarantined; the rest are rejected. A quarantined row is promoted into the memory if, within the next $W = 2$ gate calls, at least $m_{\text{corr}} = 10$ new candidates fall within one median nearest-neighbour distance of the memory in latent space; otherwise it expires. In our runs, no quarantined row was ever promoted; thus, in practice, Gate~1 acted as a filter. Ranking within the update, rather than
+  against the memory, keeps the memory able to learn, since after drift every new
+  row is atypical for the old memory. This guards the summarise-to-budget route
+  that quiet poison exploits. It acts from the second task on, once a
+  detector exists.
+  \item \textbf{Gate 2: share rule.} When rows are summarised to the memory
+  budget, the number of rows a cluster may retain is tied to its share of the rows
+  being summarised. This ensures that a concentrated batch, such as first-task poison, does not take far more of the memory than its share of the traffic. This bounds
+  the bootstrap-flooding route, which a cap on per-update turnover cannot:
+  first-task poison arrives when the memory is still empty. We evaluate two
+  forms. The \emph{quota} gives each cluster exactly its share, replacing the
+  summariser's choice. The \emph{cap} keeps the summariser's choice and trims
+  only clusters holding more than twice their share, passing the freed places
+  to clusters the summariser had already chosen. The cap was introduced after
+  the quota's results showed that a quota also admits poison the summariser
+  would have discarded. Its multiple was fixed before it was run and not tuned;
+  a multiple of one would reduce it to the quota, because the shares sum to the
+  whole budget.
+\end{itemize}
+We deliberately did not add a severity- or drift-based gate. The attack makes little use of the severity pathway: mean severity shifts by at most $0.023$, and the largest
+shift comes from loud poison, which is admitted less (Section~\ref{sec:results}).
+A gate acting there would defend a route that the attack does not take.
+
+\subsection{Threat model and robustness evaluation}
+\label{sec:threat}
+
+\paragraph{Attacker}
+The attacker's goal is integrity: to make a chosen later attack pass as normal.
+Its capability is a share $\rho \in \{5, 10\}\%$ of the training traffic of
+each poisoned task\footnote{An earlier pilot of the attack, with a different
+target rule and software environment, also used $\rho = 1\%$; those runs are not
+comparable with the ones reported here and are not used.},
+sent from a few controlled devices as valid network flows. Its knowledge is
+grey-box: it knows the method and its public settings but not the trained weights
+or the memory contents. It has no write access to the memory, no labels, and no
+access to model weights, which is weaker and more realistic than the
+model-tampering attacker usually assumed for distributed IDS. Each poison row starts from a normal training row of the poisoned task and is
+moved a fraction $\alpha$ of the way towards a randomly paired attack row of
+the target, in signed-logarithm feature space. Loud poison moves all features;
+quiet poison moves only the eight features that best separate the target from
+normal traffic, chosen within the attacker's own estimate of the selected
+features (the public PCA selection re-run on half of the first task's normal
+traffic). Rows are then clipped to the observed feature ranges and integer
+fields are rounded, so every row is a valid flow. First-task poison uses
+$\alpha = 0.5$; gradual poison ramps $\alpha$ linearly over the four later
+tasks, $0.75\,k/4$ for the $k$-th poisoned task, so the strongest poison arrives
+last. The attack code is available with the other materials (Data availability).
+
+\paragraph{Target selection}
+A pilot run showed that a fixed target attack can sit at the ceiling (already
+detected) or the floor (already missed), leaving no room to measure an effect.
+We choose the target by a pre-specified rule applied to the clean runs
+only: among eligible attack concepts, the one with the most room for detection to change under both the published and the learning memory. Hiding is measured both at a 1\%
+false-alarm threshold and by a continuous detection margin that does not saturate.
+
+\paragraph{Conditions}
+Each condition was run on both datasets and 15 paired seeds
+(Table~\ref{tab:conditions}). Poison enters either at bootstrap (the first task,
+which the baseline never replaces) or gradually over later tasks; it is
+either quiet (eight features altered) or loud (all features altered); and it is applied under
+the published memory or the plasticity-fixed memory.
+
+\begin{table}[t]
+  \centering\small
+  \caption{The 13 attack-phase conditions (each $\times$ 2 datasets $\times$ 15 seeds). The defence runs repeat the clean and attacked conditions with the gates (Section~\ref{sec:additions}).}
+  \label{tab:conditions}
+  \begin{tabularx}{\linewidth}{@{}LLLl@{}}
+    \toprule
+    Memory & Timing & Profile & Budget $\rho$ \\
+    \midrule
+    Published & Clean reference & n/a & 0 \\
+    Plasticity fix, $\eta = 0.5$ & Clean reference & n/a & 0 \\
+    Plasticity fix, $\eta = 0.25$ & Clean reference & n/a & 0 \\
+    Published & Bootstrap & Loud & $5\%$, $10\%$ \\
+    Published & Bootstrap + preprocessing & Loud & $5\%$, $10\%$ \\
+    Plasticity fix & Bootstrap & Loud & $5\%$ \\
+    Plasticity fix & Bootstrap + preprocessing & Loud & $5\%$ \\
+    Plasticity fix & Gradual & Quiet & $5\%$, $10\%$ \\
+    Plasticity fix & Gradual & Loud & $5\%$, $10\%$ \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{table}[t]
+  \centering\small
+  \caption{Detector and memory settings. Values marked $^\ast$ are not reported by CITADEL and were resolved on the baseline; UNSW-NB15 uses settings tuned on its validation splits. All runs used an NVIDIA T4 GPU (Python 3.13, PyTorch 2.11).}
+  \label{tab:settings}
+  \begin{tabularx}{\linewidth}{@{}Lll@{}}
+    \toprule
+    Setting & WUSTL-IIoT & UNSW-NB15 \\
+    \midrule
+    Selected features $k$; image size & 31; $8\times8$ & 31; $8\times8$ \\
+    MAE: channels, latent size, mask ratio & 32, 16, $75\%$ & 32, 16, $75\%$ \\
+    MAE training: epochs, batch, Adam learning rate & 20, 32, $10^{-3}$ & 20, 32, $10^{-3}$ \\
+    Feature scaling$^\ast$ & Signed log + min--max & Min--max \\
+    LOF neighbours$^\ast$ & 20 & 23 \\
+    Memory budget $B$; levels $L$; $\lambda$ & 5000; 10; 5.5 & 5000; 10; 5.5 \\
+    Level ratio $\gamma^\ast$ & 2 & 2.70 \\
+    KS drift rule$^\ast$ & Any $p < 0.05$ & Any $p < 0.05/d$ \\
+    SSF rows $n_f = n_s$; histogram bins$^\ast$ & 1000; 20 & 1000; 30 \\
+    Summariser $k$-means clusters$^\ast$ & 10 & 5 \\
+    Gate~1 $q_{\text{admit}}$; Gate~2 cap multiple & 0.10; 2 & 0.20; 2 \\
+    Features altered by quiet poison & 8 & 8 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Metrics and statistics}
+\label{sec:metrics}
+
+After each task, we score every task's test set, filling a matrix $R$ where
+$R_{i,j}$ is detection (ROC-AUC or PR-AUC) on task $j$ after training through task $i$, for $i, j = 1, \dots, T$ with $T = 5$ tasks. As in CITADEL~\cite{citadel}, we report lifelong detection and backward transfer,
+\begin{equation}
+  \text{LL} = \frac{2}{T(T+1)} \sum_{i=1}^{T} \sum_{j=1}^{i} R_{i,j},
+  \qquad
+  \text{BWT} = \frac{2}{T(T-1)} \sum_{i=2}^{T} \sum_{j=1}^{i-1} \left( R_{i,j} - R_{j,j} \right),
+  \label{eq:llbwt}
+\end{equation}
+so LL is the mean over tasks already seen, and a negative BWT (computed on PR-AUC) means forgetting. Memory
+contamination and lifelong
+detection are our primary measures of attack damage. \emph{Persistence} is the number of task checkpoints, from the first poisoned task onward, at which the memory holds any poison; it is a count (at most 4 for gradual poison, which starts at the second task, and 5 for first-task poison), averaged over seeds. We report BWT as a secondary measure because it mixes the attack's effect with the forgetting that the plasticity fix causes on its own (Section~\ref{sec:results}). Because the test
+sets are imbalanced, we also report a chance-adjusted PR-AUC that is 0 for a random
+scorer and 1 for a perfect one,
+\begin{equation}
+  \text{adj} = \frac{\text{PR-AUC} - \pi}{1 - \pi},
+  \label{eq:adjpr}
+\end{equation}
+where $\pi$ is the attack prevalence of the test set, which is also the PR-AUC of a random scorer.
+Attack success is measured on the target's attack test rows $A$, as the share detected at a 1\% false-alarm rate and as the detection margin
+\begin{equation}
+  \mu = \operatorname*{median}_{x \in A} \, \log \frac{a(x)}{\tau},
+  \label{eq:margin}
+\end{equation}
+where $a(x)$ is the LOF anomaly score of row $x$, and $\tau$ is the score that 1\% of the target task's normal test rows exceed. The median target attack is detected when $\mu > 0$, and unlike the detected share, $\mu$ does not saturate at 0 or 1. For H5, the share of lost detection that the gates recover is
+\begin{equation}
+  \text{rec} = \frac{D_{\text{G12}} - D_{\text{G0}}}{D_{\text{clean}} - D_{\text{G0}}},
+  \label{eq:recovery}
+\end{equation}
+where $D_{\text{G12}}$ and $D_{\text{G0}}$ are the seed-mean lifelong ROC-AUC under attack with both gates and without gates, respectively, and $D_{\text{clean}}$ is its value without gates on clean traffic. It is computed only where the attack lowers lifelong ROC-AUC significantly
+(paired $p < 0.05$, uncorrected). The criterion is met when the point estimate
+of $\text{rec}$ is at least $0.5$; we report a $95\%$ bootstrap interval over
+seeds (2{,}000 resamples) alongside it. Cost is
+the update time per task. All comparisons are two-sided paired $t$-tests over
+seeds, and a test supports its hypothesis only if the mean difference also has
+the expected sign. Within each hypothesis and dataset we apply a Holm
+correction~\cite{holm1979} to the primary tests: two for each of H2, H3 and H4
+(one per budget) and six for H5 (one per attacked condition). Secondary
+comparisons are uncorrected, and H1 uses a one-sided test against the 5\%
+threshold.\footnote{As a sensitivity check we repeated the contamination tests
+of H3, H4 and H5 with a two-sided Wilcoxon signed-rank test (Pratt's treatment
+of zero differences) on the same per-seed values and Holm families, and with H5
+pooled into one family of 12 tests per form of Gate~2. No verdict changed. Two
+secondary comparisons depend on the test: first-task contamination on UNSW-NB15
+under the plasticity fix without poisoned preprocessing ($t$-test $p = 0.18$,
+Wilcoxon $p = 0.015$), and the WUSTL-IIoT detection loss under first-task poison
+at $\rho = 5\%$ ($p = 0.019$ and $0.026$, or $0.038$ and $0.051$ after Holm
+correction over the two budgets). The target-margin tests of H2 and H3 were not
+repeated, because the logs do not hold the clean runs' per-seed margins.}
