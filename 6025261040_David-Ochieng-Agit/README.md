@@ -45,8 +45,8 @@ See [`LICENSE`](./LICENSE) for full details:
     └── figures/                    # result and methodology figures
 ```
 
-`src/` keeps the layout of the code repository (https://github.com/Agitdavid/citadel-memory-poisoning, private
-until publication), so the notebooks and tests run inside it unchanged. See `src/README.md` for which notebook
+`src/` is a snapshot of the public code repository https://github.com/Agitdavid/citadel-memory-poisoning
+(commit b817901) and keeps its layout, so the notebooks and tests run inside it unchanged. See `src/README.md` for which notebook
 section produces each paper item.
 
 ## Environment & Reproducibility
