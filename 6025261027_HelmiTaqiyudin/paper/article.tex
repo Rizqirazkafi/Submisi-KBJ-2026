@@ -1,6 +1,6 @@
 \documentclass[conference]{IEEEtran}
 % Based on the IEEE conference template (version 6/27/2024).
-% Build: tectonic paper/main.tex   (see paper/README.md)
+% Build: pdflatex article && bibtex article && pdflatex article && pdflatex article
 
 % Tectonic runs XeTeX, whose default Unicode encoding has no Times, so the text silently fell back
 % to Latin Modern (OpenType). T1 lets IEEEtran's Times (Type 1) load, as with pdflatex.
@@ -16,10 +16,6 @@
 \pgfplotsset{compat=1.18}
 \usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,calc,backgrounds}
 
-% Draft helpers: remove before submission.
-\newcommand{\todo}[1]{\textcolor{red!70!black}{[TODO: #1]}}
-\newenvironment{outline}{\color{blue!55!black}\small\begin{itemize}}{\end{itemize}}
-
 % Notation used throughout.
 \newcommand{\nstar}{n^{*}}
 
@@ -30,8 +26,8 @@
     xlabel={Queries per page ($n$)}, ylabel={Median TTFB (ms)},
     xtick={0,1,2,3,4,6}, xmin=-0.2, xmax=6.2, ymin=0,
     grid=major, grid style={gray!25},
-    legend style={font=\scriptsize, draw=none, fill=white, fill opacity=0.85, text opacity=1},
-    legend cell align=left, tick label style={font=\scriptsize}, label style={font=\footnotesize},
+    legend style={font=\small, draw=none, fill=white, fill opacity=0.85, text opacity=1},
+    legend cell align=left, tick label style={font=\small}, label style={font=\small},
     every axis plot/.append style={thick, mark size=1.5pt},
   },
 }
@@ -46,22 +42,13 @@
 Surabaya, Indonesia \\
 helmi.taqiyudin@its.ac.id \\
 ORCID: 0009-0006-8895-0482}
-\and
-\IEEEauthorblockN{M.~Rizqi~R.}
-\IEEEauthorblockA{\textit{Department of Informatics} \\
-\textit{Institut Teknologi Sepuluh Nopember}\\
-Surabaya, Indonesia}
-\and
-\IEEEauthorblockN{Tohari Ahmad}
-\IEEEauthorblockA{\textit{Department of Informatics} \\
-\textit{Institut Teknologi Sepuluh Nopember}\\
-Surabaya, Indonesia}
 }
 
 \maketitle
 
 % =========================================================================================
 \begin{abstract}
+\boldmath
 Edge platforms render a page in the data center nearest the user, but a page that runs $n$ dependent
 database queries then pays the trip to a distant database $n$ times. We ask at which query count
 $\nstar$ edge rendering stops being faster. Our model says $\nstar \approx h$, where $h$ is the number of round trips from the user that travel all the way to
@@ -79,7 +66,7 @@ queries.
 \end{abstract}
 
 \begin{IEEEkeywords}
-edge computing, server-side rendering, latency, serverless, break-even analysis
+Edge computing, serverless computing, server-side rendering, network latency, performance evaluation
 \end{IEEEkeywords}
 
 % =========================================================================================
@@ -344,15 +331,15 @@ VPS & nginx on Vultr & DB region & 3 \\
 \begin{figure*}[t]
 \centering
 \begin{tikzpicture}[
-  node distance=4mm and 3.6mm,
-  box/.style={draw, rounded corners=2pt, fill=#1, align=center, font=\scriptsize,
+  node distance=4mm and 3mm,
+  box/.style={draw, rounded corners=2pt, fill=#1, align=center, font=\small,
               text width=2.05cm, minimum height=1.6cm, inner sep=2pt,
               execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}},
   box/.default={blue!5},
-  dec/.style={draw, diamond, aspect=1.6, fill=orange!12, align=center, font=\scriptsize,
+  dec/.style={draw, diamond, aspect=1.6, fill=orange!12, align=center, font=\small,
               inner sep=0pt, text width=1.05cm},
   arr/.style={-{Stealth[length=1.6mm]}, semithick},
-  lbl/.style={font=\scriptsize\itshape, fill=white, inner sep=1pt},
+  lbl/.style={font=\small\itshape, fill=white, inner sep=1pt},
 ]
 % Procedure, left to right.
 \node[box] (s1) {\textbf{1. Deploy}\\8 targets, same page code; seed both databases};
@@ -370,12 +357,12 @@ VPS & nginx on Vultr & DB region & 3 \\
 \draw[arr] (s5) -- (s6);
 \coordinate (top) at ($(s2.north)+(0,3mm)$);
 \draw[arr] (g.north) -- (g.north |- top) -| node[lbl, pos=0.25] {no: fix the deployment} (s1.north);
-\node[below=0.5mm of g, font=\tiny, align=left, text width=2.3cm,
+\node[below=0.5mm of g, font=\small, align=left, text width=2.7cm,
       execute at begin node={\hyphenpenalty=10000\exhyphenpenalty=10000}] (checks)
   {placement active; TLS short where expected; no cache hits; no TLS resumption; spread per cell};
 
 % One run, left to right, with its two loops underneath.
-\node[box, below=21mm of s1] (b1) {\textbf{a. Shuffle}\\all 48 cells: 8 targets $\times$ $n \in \{0,1,2,3,4,6\}$};
+\node[box, below=33mm of s1] (b1) {\textbf{a. Shuffle}\\all 48 cells: 8 targets $\times$ $n \in \{0,1,2,3,4,6\}$};
 \node[box, right=of b1, text width=2.6cm] (b2) {\textbf{b. Connect}\\new: TCP, TLS 1.3, HTTP/2, no resumption\\reused: keep one open connection};
 \node[box, right=of b2, text width=2.45cm] (b3) {\textbf{c. GET /q/$n$}\\the page runs $n$ dependent queries, then sends the HTML};
 \node[box, right=of b3, text width=2.6cm] (b4) {\textbf{d. Save one row}\\TCP, TLS and TTFB times plus server timing, to JSONL};
@@ -387,13 +374,13 @@ VPS & nginx on Vultr & DB region & 3 \\
 \draw[arr] (b4) -- (c1);
 \draw[arr] (c1) -- node[lbl, above=1pt] {yes} (c2);
 \coordinate (low1) at ($(b2.south)+(0,-4mm)$);
-\coordinate (low2) at ($(b1.south)+(0,-9mm)$);
+\coordinate (low2) at ($(b1.south)+(0,-11mm)$);
 \draw[arr] (c1.south) -- (c1.south |- low1) -| node[lbl, pos=0.25] {no: next cell, after 200 ms} (b2.south);
 \draw[arr] (c2.south) -- (c2.south |- low2) -| node[lbl, pos=0.25] {no: start a new block} (b1.south);
-\draw[arr] (c2.east) -- ++(4mm,0) node[right, font=\scriptsize, align=left] {yes:\\run\\ends};
+\draw[arr] (c2.east) -- ++(4mm,0) node[right, font=\small, align=left, inner sep=1pt] {yes:\\run\\ends};
 \begin{scope}[on background layer]
   \node[draw=gray!70, dashed, rounded corners=3pt, inner sep=2.5mm, fit=(b1)(c2)(low2)(b4),
-        label={[font=\scriptsize\bfseries, anchor=south west, inner sep=1pt]north west:Inside every run (steps 3, 4 and 5)}] {};
+        label={[font=\small\bfseries, anchor=south west, inner sep=1pt]north west:Inside every run (steps 3, 4 and 5)}] {};
 \end{scope}
 \end{tikzpicture}
 \caption{Experiment flow. Top: the procedure from deployment to analysis; the main runs start only
@@ -580,8 +567,8 @@ Table~\ref{tab:cells} lists the median of every US East cell.
   \legend{Edge, Edge near DB, Function, VPS}
   \draw[gray, dashed] (axis cs:1,0) -- (axis cs:1,1700);
   \draw[gray, dashed] (axis cs:3,0) -- (axis cs:3,1700);
-  \node[font=\scriptsize, gray, anchor=south west] at (axis cs:3,1450) {$h=3$};
-  \node[font=\scriptsize, gray, anchor=south west] at (axis cs:1,1450) {$h=1$};
+  \node[font=\small, gray, anchor=south west] at (axis cs:3,1450) {$h=3$};
+  \node[font=\small, gray, anchor=south west] at (axis cs:1,1450) {$h=1$};
 \end{axis}
 \end{tikzpicture}
 \caption{Median TTFB on new connections, US East database, about 300 samples per point. Dashed lines mark
@@ -629,7 +616,7 @@ reused ones.
   \addplot[black, mark=diamond*] coordinates {(0,267.8) (1,276.8) (2,285.8) (3,296.4) (4,306.5) (6,324.4)};
   \legend{Edge, Edge near DB, Function, VPS}
   \draw[gray, dashed] (axis cs:1,0) -- (axis cs:1,1600);
-  \node[font=\scriptsize, gray, anchor=south west] at (axis cs:1,1380) {$h=1$};
+  \node[font=\small, gray, anchor=south west] at (axis cs:1,1380) {$h=1$};
 \end{axis}
 \end{tikzpicture}
 \caption{Median TTFB on reused connections, US East database, 298--300 samples per point.}
@@ -663,7 +650,7 @@ Reused & \textbf{41} & 46 & 49 & 43 \\
 \begin{figure}[t]
 \centering
 \begin{tikzpicture}
-\begin{axis}[ttfb, ymax=230, height=0.62\columnwidth, legend columns=4, legend pos=south east]
+\begin{axis}[ttfb, ymax=230, height=0.62\columnwidth, legend columns=2, legend pos=south east]
   \addplot[blue!70!black, mark=*] coordinates {(0,136.6) (1,153.9) (2,159.9) (3,174.7) (4,174.5) (6,196.4)};
   \addplot[orange!85!black, mark=square*] coordinates {(0,147.1) (1,164.5) (2,171.4) (3,174.4) (4,184) (6,195.2)};
   \addplot[green!50!black, mark=triangle*] coordinates {(0,115.3) (1,118.8) (2,118.7) (3,123.4) (4,122.5) (6,127.6)};
@@ -991,11 +978,12 @@ queries in parallel or stream their HTML, with query caching or database copies 
 page-load metrics in a real browser, such as Largest Contentful Paint, instead of TTFB alone.
 
 \section*{Data Availability}
+{\raggedright
 The test app, deployment files, measurement client (\texttt{bench/run.mjs}), analysis scripts
 (\texttt{bench/analyse.mjs}, \texttt{bench/tost.mjs}) and summary results are available at
 \url{https://github.com/Rizqirazkafi/Submisi-KBJ-2026}, in the folder
 \texttt{6025261027\_HelmiTaqiyudin}. The raw measurements (one JSON line per request) are available
-at \url{https://drive.google.com/file/d/1dJhIbqe8lJU2VKbTMyL3lfEZpXh-261D/view?usp=sharing}.
+at \url{https://drive.google.com/file/d/1dJhIbqe8lJU2VKbTMyL3lfEZpXh-261D/view?usp=sharing}.\par}
 
 \section*{Use of AI Tools}
 Generative AI tools (Claude by Anthropic and Gemini by Google, used through an agent platform) assisted

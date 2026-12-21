@@ -4,7 +4,6 @@
 | --- | --- |
 | **Name** | Helmi Taqiyudin |
 | **NRP** | 6025261027 |
-| **Co-authors** | M. Rizqi R. (teaching assistant), Tohari Ahmad (lecturer) |
 | **Course** | Komputasi Berbasis Jaringan (Network Centric Computing), 2026 |
 | **Department** | Informatics, Institut Teknologi Sepuluh Nopember |
 
@@ -28,7 +27,7 @@ fewer than *h* dependent queries.
 
 ## Keywords
 
-edge computing, server-side rendering, latency, serverless, break-even analysis
+Edge computing, serverless computing, server-side rendering, network latency, performance evaluation
 
 ## License Scope
 
@@ -49,12 +48,13 @@ their own license (LaTeX Project Public License).
 ```text
 6025261027_HelmiTaqiyudin/
 ├── README.md            this file
+├── .gitignore           keeps LaTeX build files (aux, log, bbl) out of the repository
 ├── LICENSE              MIT (code) + CC BY 4.0 (paper, results, data)
 ├── datasets.md          where the raw measurements and the test database come from
 ├── paper/
 │   ├── article.tex      paper source (IEEE conference template)
 │   ├── article.bib      references
-│   ├── article.pdf      compiled paper
+│   ├── article.pdf      compiled paper (pdflatex, bibtex, pdflatex, pdflatex)
 │   ├── article.docx     Word version
 │   ├── fig-*.png        figures (method flow, TTFB curves)
 │   └── IEEEtran.cls/.bst
