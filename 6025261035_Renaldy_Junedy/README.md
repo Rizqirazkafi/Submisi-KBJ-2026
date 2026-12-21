@@ -5,8 +5,6 @@
 Code, configuration and per-run results for the paper by **Renaldy Junedy**
 (Department of Informatics, Institut Teknologi Sepuluh Nopember, Surabaya, Indonesia).
 
-> Status: manuscript submitted to *Computer Networks* (Elsevier).
-
 ---
 
 ## Abstract
