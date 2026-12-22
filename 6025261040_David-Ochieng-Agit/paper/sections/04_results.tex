@@ -1,0 +1,241 @@
+\section{Results}
+\label{sec:results}
+
+We report the attack phase on the two main datasets, 15 paired seeds per
+condition (Table~\ref{tab:conditions}). The clean published run reaches lifelong
+ROC-AUC $0.808$ on WUSTL-IIoT and $0.731$ on UNSW-NB15. For the ungated runs of the attack phase, every memory-level quantity (new-task
+share, contamination, and persistence) reproduces bit for bit across two versions of
+the software environment, because the ungated memory update runs on the CPU.
+Gate~1 ranks rows with the GPU-trained detector, so gated memories need not share
+this property; all gated runs were made in a single environment and were not
+compared across environments. The GPU-trained detector's clean scores shift by approximately $0.02$
+ROC-AUC between environments, which is inside the seed-level confidence
+intervals. All conditions of a dataset run in one environment, so that every paired comparison below is free of this shift.
+
+\paragraph{New task share of the published memory (H1)}
+After each update, the newest task occupies only $2.6\%$ of the WUSTL-IIoT memory
+and $2.9\%$ of the UNSW-NB15 memory on average, well below the $5\%$ threshold
+(one-sided $t$-test). The plasticity fix increases this new-task share to approximately
+$10$--$11\%$, confirming that the memory is reopened as intended. However, the effect on
+detection differs across datasets. On WUSTL-IIoT, more plasticity
+yields a small, non-significant gain in lifelong detection ($0.808 \rightarrow
+0.846$ ROC-AUC, $p = 0.08$). On UNSW-NB15, it \emph{causes forgetting}
+($0.731 \rightarrow 0.650$; chance-adjusted PR-AUC $0.414 \rightarrow 0.225$,
+Eq.~\eqref{eq:adjpr}; backward transfer, Eq.~\eqref{eq:llbwt}, $-0.026 \rightarrow -0.113$). The $25\%$
+fix variant softens the UNSW loss (Fig.~\ref{fig:tradeoff}). More plasticity harms a weak detector more, which matters again when we evaluate the gates.
+
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.75\linewidth]{results_fig1_tradeoff.png}
+  \caption{H1 and the plasticity trade-off: new-task share against clean
+  lifelong ROC-AUC for the published memory (circles) and the $50\%$ plasticity
+  fix (squares). Bars are $95\%$ confidence intervals over 15 seeds. The same
+  change helps WUSTL-IIoT and causes forgetting on UNSW-NB15.}
+  \label{fig:tradeoff}
+\end{figure}
+
+\paragraph{Quiet versus loud poison (H4)}
+At equal budget and timing, quiet poison (restricted to eight features) enters
+the memory significantly more than loud poison (all features), on both datasets
+and both budgets, surviving a Holm correction within the family
+(Table~\ref{tab:h4}). The effect is large on WUSTL-IIoT, where quiet poison
+holds $2.33$ and $6.05$ percentage points more of the memory than loud poison
+(mean paired differences, Table~\ref{tab:h4}), but small on UNSW-NB15 ($0.50$ and
+$1.00$ points). This admission advantage is \emph{not} a drift or
+severity effect. On WUSTL-IIoT, the mean drift severity in
+Eq.~\eqref{eq:severity} and the level-1 placement are unchanged between clean
+and poisoned runs. On UNSW-NB15, severity shifts by at most approximately $0.02$, and the
+largest shift comes from \emph{loud} poison, which is admitted less.
+The quiet rows are admitted through the final summarise-to-budget step, which
+keeps the samples nearest the $k$-means centroids, rather than by evading the KS
+drift gate. On WUSTL-IIoT quiet poison is also present at more checkpoints than
+loud poison (persistence $0.33 \rightarrow 1.00$ at $\rho = 5\%$ and
+$0.13 \rightarrow 1.00$ at $\rho = 10\%$, out of at most 4; both $p < 0.001$). Every
+seed scores exactly 1, so quiet poison is present only after the last and
+strongest poisoned update, whereas loud poison appears at any checkpoint in only
+5 and 2 of the 15 seeds. On UNSW-NB15 the difference is not significant
+($2.87 \rightarrow 3.73$, $p = 0.09$; $3.73 \rightarrow 4.00$, $p = 0.22$).
+
+\begin{table}[t]
+  \centering\small
+  \caption{H4: contamination (poison share of final memory) under quiet versus
+  loud late poison at equal budget, 15 paired seeds, as logged (four decimals).
+  Diff: mean paired difference, quiet minus loud. $p$ is Holm-corrected over the
+  two budgets of a dataset. Seeds: number of the 15 seeds in which quiet exceeds
+  loud.}
+  \label{tab:h4}
+  \begin{tabularx}{\linewidth}{@{}llCCCCC@{}}
+    \toprule
+    Dataset & Budget & Loud & Quiet & Diff & $p$ & Seeds \\
+    \midrule
+    WUSTL-IIoT & $\rho = 5\%$  & 0.0021 & 0.0254 & 0.0233 & $<0.001$ & 14/15 \\
+    WUSTL-IIoT & $\rho = 10\%$ & 0.0029 & 0.0634 & 0.0605 & $<0.001$ & 15/15 \\
+    UNSW-NB15  & $\rho = 5\%$  & 0.0008 & 0.0058 & 0.0050 & $0.008$  & 12/15 \\
+    UNSW-NB15  & $\rho = 10\%$ & 0.0110 & 0.0210 & 0.0100 & $0.008$  & 12/15 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Where the poison enters, and the preprocessing amplifier}
+The two datasets expose different surfaces. On WUSTL-IIoT, bootstrap poison almost never enters the memory (at most $0.2\%$ of the memory in any seed; the summariser rejects it as atypical),
+whereas gradual quiet poison reaches approximately $2.5\%$ at $\rho = 5\%$ and
+$6\%$ at $\rho = 10\%$ with no measurable loss of lifelong detection. On
+UNSW-NB15, a bootstrap attacker instead \emph{floods} the memory, and the effect is largest when the poison also shapes the first-task preprocessing: contamination jumps from $0.021$ to $0.447$ when the same $5\%$ bootstrap poison also defines the feature
+space ($p < 0.001$). At $10\%$, the poison averages $66\%$ of the memory
+(up to $79\%$) and stays for all five tasks. The chance-adjusted PR-AUC falls
+from $0.414$ to $0.284$, but this drop is not significant at 15 seeds ($p = 0.07$).
+Raising the budget from $\rho = 5\%$ to $\rho = 10\%$ raises contamination on every
+route that admits poison, by between $1.5$ times (UNSW-NB15 with poisoned preprocessing)
+and $25$ times (UNSW-NB15 plain bootstrap); quiet poison on WUSTL-IIoT rises $2.5$ times.
+
+\paragraph{Target hiding is not observed and cannot be assessed on these
+targets (H2, H3)}
+H2 is not supported. First-task poison does not lower the chosen target's
+detection margin (Eq.~\eqref{eq:margin}) on either dataset (WUSTL-IIoT
+$3.96 \rightarrow 6.74$ at $\rho = 5\%$ and $\rightarrow 1.11$ at $\rho = 10\%$,
+Holm $p = 0.26$; UNSW-NB15 Holm $p = 1.00$). At $\rho = 10\%$ the margin falls to $1.11$, but the change is not significant (paired $p = 0.16$, Holm $p = 0.26$; the margin fell on only 6 of 15 seeds). Stored poison is unlikely to explain it: poison is left in the final memory in only 2 of 15 seeds, and at most $0.2\%$ of it. The result says little about
+hiding, for a different reason on each dataset. The pre-specified selection rule
+returns a target at the floor on UNSW-NB15 (clean true-positive rate
+$\approx 0.008$), where no drop can be measured. On WUSTL-IIoT it returns a
+target at the detection ceiling (clean true-positive rate $\approx 0.92$--$1.00$);
+a drop from the ceiling would be measurable, but first-task poison almost never enters the WUSTL-IIoT memory (at most $0.2\%$ of the memory in any seed), so the memory holds almost nothing that could hide the target.
+
+H3 is not supported either, but only its detection half fails. Under the
+plasticity fix, gradual quiet poison enters the memory: final contamination
+rises from $0$ to $0.025$ and $0.063$ on WUSTL-IIoT and to $0.006$ and $0.021$
+on UNSW-NB15 at $\rho = 5\%$ and $10\%$ (positive on 15 of 15 seeds in every
+condition, $p \leq 0.002$; secondary tests, uncorrected). First-task poison also
+enters the fixed memory when it shapes the preprocessing: on UNSW-NB15 at
+$\rho = 5\%$ it holds $26.7\%$ of the final memory (above zero in 14 of 15 seeds,
+at most $39\%$; paired $t$-test against the clean fixed memory $p < 0.001$,
+computed for this paper from the per-seed logs), and significantly more than the $3.1\%$ it holds without the poisoned preprocessing ($p < 0.001$); on WUSTL-IIoT it never enters. The target's margin does not fall (Holm
+$p \geq 0.24$). No attack concept with mid-range clean detectability exists on
+either dataset. On UNSW-NB15, every attack concept has a clean true-positive rate
+below $0.03$ at $1\%$ false alarms. We therefore report integrity damage at the
+memory level, as contamination and persistence. A target with controlled clean
+detectability is left for future work.
+
+\paragraph{The gates' effect on contamination (H5)}
+Table~\ref{tab:h5} and Fig.~\ref{fig:contam} compare the full defence (both
+gates) with the ungated memory under every attack, for the two forms of the share rule in Gate~2. Gate~1
+cuts quiet late poison on WUSTL-IIoT by a quarter to a half under either form.
+In the runs with Gate~1 alone (the G1 ablation, which Table~\ref{tab:h5} does
+not show), it holds back $52$--$58\%$ of quiet poison at $\rho = 5\%$ against $8\%$ of
+benign rows. On UNSW-NB15, it separates poison only weakly ($25\%$ against
+$16\%$), consistent with a detector that already misses every attack concept.
+The two forms of Gate~2 have different behaviours. The quota removes the UNSW-NB15
+flood: in the three flooded conditions, first-task poison falls from $45$--$66\%$
+of the memory to $5$--$11\%$, on $14$--$15$ of $15$ seeds. However, by guaranteeing
+every cluster its share, it also admits poison that the summariser would have
+discarded. On WUSTL-IIoT, first-task poison, which the ungated memory almost never stores, now holds its full budget after the first task and stays for all five;
+on UNSW-NB15, quiet poison doubles. The quota is supported in five of twelve
+primary tests and significantly reversed in six. The cap removes both
+reversals: first-task poison on WUSTL-IIoT stays at the ungated level, almost zero (at most $0.2\%$ of the memory, in 2 of 15 seeds at $\rho = 10\%$, against up to $10\%$ under the quota), and quiet poison on
+UNSW-NB15 no longer rises. However, its flood reductions are much smaller.
+It cuts the two preprocessing floods significantly ($0.447 \rightarrow 0.163$
+and $0.661 \rightarrow 0.511$), but not the plain flood at $\rho = 10\%$
+($0.520 \rightarrow 0.472$). The cap alone (the G2 ablation, without Gate~1) performs better there ($0.402$, $p < 0.001$ against G0, uncorrected). In the two $\rho = 10\%$ floods, the cap trims $800$--$1{,}270$ rows per run, alone or with Gate~1, yet $40$--$51\%$ contamination remains. We infer that the
+flood is spread over several clusters, each within twice its share; the logs do not record poison per cluster, so this is not measured directly. The cap is
+supported in four of twelve tests and reversed in none. Lower contamination did
+not necessarily improve detection. Recovery is computed on lifelong ROC-AUC
+(Eq.~\eqref{eq:recovery}), with chance-adjusted PR-AUC reported alongside. No
+UNSW-NB15 condition loses detection significantly under attack on either metric
+at $15$ seeds; the largest drop, chance-adjusted PR-AUC $0.414 \rightarrow 0.284$
+under the $10\%$ preprocessing flood, has $p = 0.07$. The cap is nevertheless the
+only defence to raise ROC-AUC in the heaviest flood ($0.696 \rightarrow 0.753$,
+$p = 0.034$ uncorrected). The recovery criterion therefore applies only to
+WUSTL-IIoT first-task poison at $\rho = 5\%$, where ROC-AUC falls from $0.808$ to
+$0.770$ ($p = 0.019$, uncorrected). This loss does not come from stored poison: none is
+stored in that condition (Table~\ref{tab:h5}). Because the detector is trained
+only on the memory, the poison can act only indirectly, by shifting the
+centroids around which the summariser selects the first memory and thus changing which benign rows are kept. Our logs do not record this displacement, so the
+explanation is inferred, and the loss does not grow at $\rho = 10\%$ ($0.784$,
+not significant), so part of it may be chance. Gates that act on stored poison cannot help here, because no poison is stored. Under the quota the recovery estimate is $0.55$,
+which meets the pre-specified rule (a point estimate of at least $0.5$), but its
+$95\%$ bootstrap interval, $[-0.44, 1.48]$, spans zero: the gain cannot be told
+apart from no recovery, so we do not count it as evidence. Under the cap it is
+$-1.50$ $[-6.06, -0.21]$: the gates made detection worse. Learning is preserved under both: the new-task
+share of the fixed memory is unchanged on WUSTL-IIoT ($0.111$) and changes by
+less than $0.02$ on UNSW-NB15.
+
+The pre-specified rule for H5 required a significant cut in contamination in
+each of the six attacked conditions on both datasets ($12$ tests), a recovery
+point estimate of at least $0.5$ wherever the attack cost detection, and
+preserved learning, meaning that the new-task share of the gated fixed memory is
+not significantly below the ungated one (no numeric margin was set). Therefore,
+H5 is not supported under either form of Gate~2: contamination falls in $5$
+of $12$ tests under the quota and $4$ of $12$ under the cap. The recovery
+criterion is met only nominally, by the quota's point estimate in a single
+condition with an interval spanning zero, and fails under the cap; only the
+learning criterion holds clearly.
+
+\begin{table}[t]
+  \centering\small
+  \caption{H5: final contamination without gates (G0) and with both gates, for
+  the two forms of the Gate~2 share rule (quota: every cluster receives its share;
+  cap: clusters above twice their share are trimmed). 15 paired seeds;
+  $\downarrow$/$\uparrow$ mark a significant decrease/increase against G0,
+  Holm-corrected over the six attacked conditions of a dataset. The quiet-late
+  rows use the plasticity-fixed memory ($\eta = 0.5$); the first-task rows use the
+  published memory. Loud gradual poison (contamination $\leq 0.011$) and
+  first-task poison under the plasticity fix were not run with gates
+  (Section~\ref{sec:discussion}).}
+  \label{tab:h5}
+  \begin{tabularx}{\linewidth}{@{}lCCCCCC@{}}
+    \toprule
+     & \multicolumn{3}{c}{UNSW-NB15} & \multicolumn{3}{c}{WUSTL-IIoT} \\
+    \cmidrule(lr){2-4}\cmidrule(l){5-7}
+    Condition & G0 & Quota & Cap & G0 & Quota & Cap \\
+    \midrule
+    Quiet late, $\rho = 5\%$       & 0.006 & 0.020$\uparrow$   & 0.008             & 0.025 & 0.013$\downarrow$ & 0.013$\downarrow$ \\
+    Quiet late, $\rho = 10\%$      & 0.021 & 0.042$\uparrow$   & 0.017             & 0.063 & 0.041$\downarrow$ & 0.047$\downarrow$ \\
+    First task, $\rho = 5\%$       & 0.021 & 0.015             & 0.034             & 0.000 & 0.027$\uparrow$   & 0.000 \\
+    First task, $\rho = 10\%$      & 0.520 & 0.067$\downarrow$ & 0.472             & 0.000 & 0.041$\uparrow$   & 0.000 \\
+    + preprocessing, $\rho = 5\%$  & 0.447 & 0.048$\downarrow$ & 0.163$\downarrow$ & 0.000 & 0.023$\uparrow$   & 0.000 \\
+    + preprocessing, $\rho = 10\%$ & 0.661 & 0.110$\downarrow$ & 0.511$\downarrow$ & 0.000 & 0.044$\uparrow$   & 0.000 \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\linewidth]{results_fig2_contamination.png}
+  \caption{Final contamination under each attack without gates and with both
+  gates, for the two forms of the Gate~2 share rule. Bars are $95\%$ confidence
+  intervals over 15 paired seeds; note the different horizontal scales. Exact
+values and significance are listed in Table~\ref{tab:h5}.}
+  \label{fig:contam}
+\end{figure}
+
+\paragraph{Time cost and clean detection (H6)}
+Neither gate adds measurable update time: the median memory-update time is
+$0.97$--$1.04$ times the ungated value, and Gate~1 adds approximately $0.1$--$0.2$\,s
+per run, or $1$--$2\%$ of a $12$--$14$\,s memory update. Inference time remains unchanged by construction, because both gates act
+only on the memory update and the scoring of records is untouched. Clean detection is lost on one dataset under each form of
+Gate~2, through opposite changes to the published memory. The quota raises the
+published memory's new-task share ($0.029 \rightarrow 0.048$ on UNSW-NB15,
+$0.026 \rightarrow 0.083$ on WUSTL-IIoT), acting as a second plasticity fix. As
+with the fix itself, this helps WUSTL-IIoT and causes forgetting on UNSW-NB15,
+where clean lifelong ROC-AUC falls from $0.731$ to $0.652$ ($p = 0.008$;
+chance-adjusted PR-AUC $0.414 \rightarrow 0.223$). The cap leaves UNSW-NB15
+untouched ($0.731 \rightarrow 0.732$) but costs WUSTL-IIoT: $0.808 \rightarrow
+0.732$ ($p = 0.005$; chance-adjusted PR-AUC $0.551 \rightarrow 0.430$). The cap
+binds even on clean traffic, because the summariser's own selection already
+places more than twice their share in some clusters (about $90$ rows per run
+on WUSTL-IIoT and $380$ on UNSW-NB15). Trimming them lowers the WUSTL-IIoT
+new-task share ($0.026 \rightarrow 0.020$). The loss is confined to the
+published memory: with the plasticity fix, the cap does not lower clean
+detection ($0.846 \rightarrow 0.875$). H6 fails on one dataset under both forms. In our runs, both share rules changed the clean memory, and whether
+that helped or harmed depended on the dataset's response to plasticity.
+
+\paragraph{Realism check: chronological drift}
+On CIC-IDS-2017 in capture-day order, the clean published detector reaches
+a lifelong ROC-AUC of only $0.631$ (default settings; $0.556$ with the UNSW-NB15
+settings) and a chance-adjusted PR-AUC of $0.087$. Two of the eight capture files (covering five days) are
+almost entirely benign, so the tasks are very uneven. A detector this close to
+chance leaves no detection for an attacker to remove and no signal for Gate~1
+to use; therefore, we do not run the attack or the gates on this ordering. The result
+bounds our claims: the attack and defence findings hold for the concept
+protocol on which CITADEL was evaluated. Whether they carry over to realistic
+chronological drift depends first on a stronger detector.

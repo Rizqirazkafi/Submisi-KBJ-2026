@@ -1,0 +1,5 @@
+Traffic-only poison enters a continual IDS memory through its summariser step
+Quiet poison is admitted more than loud poison on both datasets (Holm p < 0.01)
+Poisoned first task and preprocessing fill 66% of UNSW-NB15 memory at 10% budget
+A per-cluster quota cuts floods from 45-66% to 5-11% but admits rejected poison
+Each share rule costs clean ROC-AUC on one dataset (0.73 to 0.65; 0.81 to 0.73)

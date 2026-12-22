@@ -1,0 +1,114 @@
+%% ============================================================
+%%  Robust-CITADEL — journal article (Elsevier, Computers & Security)
+%%  Document class: elsarticle (Elsevier's standard submission class).
+%%
+%%  Submission layout (double-spaced, line numbers) is active below.
+%%  To check the printed page count, swap in the commented
+%%  [preprint,12pt] line instead (see README.md).
+\documentclass[review,3p,times]{elsarticle}
+%% ============================================================
+%% \documentclass[preprint,12pt]{elsarticle}
+
+%% --- Packages ---
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath}
+\usepackage{amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+\renewcommand{\arraystretch}{1.15}
+\usepackage{xurl}
+\usepackage[hidelinks]{hyperref}
+\makeatletter
+\pdfstringdefDisableCommands{\let\corref\@gobble\let\@corref\@gobble\def\cnotenum{}}
+\makeatother
+
+\graphicspath{{figures/}}
+
+
+\journal{Computers \& Security}
+
+\begin{document}
+
+\begin{frontmatter}
+
+%% ---------------------------------------------------------------
+\title{Defending a Self-Updating IoT Intrusion Detector Against Traffic-Only Replay Memory Poisoning}
+
+
+\author[inst1]{David Ochieng' Agit}
+\ead{davidagit01@gmail.com}
+
+\author[inst1]{Tohari Ahmad\corref{cor1}}
+\ead{tohari@if.its.ac.id}
+\cortext[cor1]{Corresponding author.}
+
+
+\affiliation[inst1]{organization={Department of Informatics, Institut Teknologi Sepuluh Nopember},
+            city={Surabaya},
+            postcode={60111},
+            country={Indonesia}}
+
+%% ---------------------------------------------------------------
+\begin{abstract}
+Self-updating intrusion detectors refill a replay memory from live traffic, so anyone who can send traffic can reach the memory update without labels, model access, or write access. We study this threat on CITADEL, a label-free continual IoT detector, using a re-implementation (the original code is not public) that traces every memory row, on WUSTL-IIoT and UNSW-NB15 with 15 paired seeds. The published memory learns little from new traffic: a new task holds only 2.6--2.9\% of it after its own update. Poison still enters through the summarise-to-budget step rather than the drift test, and quiet poison is admitted more than loud poison on both datasets. At a 10\% budget, a first-task attacker who also shapes the preprocessing fills on average 66\% of the UNSW-NB15 memory. We evaluate a detector-ranked admission gate and a per-cluster share rule in two forms. Each cuts contamination on its target route at negligible time cost; the stricter quota form reduces the largest flood from 66\% to 11\%. However, the quota admits poison that the summariser would have dropped, the cap leaves most of the flood in place, and each costs clean detection on one dataset. Contamination did not measurably hide the chosen target, because no available target has mid-range clean detectability; overall detection fell significantly in only one condition (uncorrected), in which no poison was stored. Building the first memory from vetted traffic would likely close the route behind the largest floods, and defences should also be tested on routes the baseline already blocks.
+\end{abstract}
+
+\begin{keyword}
+Intrusion detection \sep Continual learning \sep Data poisoning \sep
+Anomaly detection \sep Internet of Things \sep Replay memory
+\end{keyword}
+
+\end{frontmatter}
+
+%% ---------------------------------------------------------------
+\input{sections/01_introduction}
+\input{sections/02_related_work}
+\input{sections/03_methodology}
+\input{sections/04_results}
+\input{sections/05_discussion}
+\input{sections/06_conclusion}
+
+%% ---------------------------------------------------------------
+\section*{Data availability}
+The datasets are public: WUSTL-IIoT~\cite{wustl}, UNSW-NB15~\cite{unsw} and
+CIC-IDS-2017~\cite{cicids2017}. We used the Kaggle mirrors
+\url{https://www.kaggle.com/datasets/mskrcnis/wustl-iiot-2021-updated},
+\url{https://www.kaggle.com/datasets/dhoogla/unswnb15} and
+\url{https://www.kaggle.com/datasets/dhoogla/cicids2017}. The notebooks for the
+baseline, attack and defence experiments, the run logs behind every table and
+figure, and the scripts that build the figures and the sensitivity check are kept in a GitHub repository and will be
+made available by the corresponding author upon reasonable request.
+
+\section*{CRediT authorship contribution statement}
+\textbf{David Ochieng' Agit:} Conceptualization, Methodology, Software, Validation, Formal analysis, Investigation, Data curation, Visualization, Writing -- original draft, Writing -- review \& editing. \textbf{Tohari Ahmad:} Conceptualization and Supervision.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\section*{Funding}
+This research did not receive any specific grant from funding agencies in the public, commercial, or not-for-profit sectors.
+
+%% DRAFT for the authors to check against the Computers & Security Guide for
+%% Authors (Elsevier asks for this statement at submission).
+\section*{Declaration of generative AI and AI-assisted technologies in the
+manuscript preparation process}
+During the preparation of this work, the authors used Claude (Anthropic) to help
+write the experiment, analysis, and plotting code and to draft and edit the
+text. Figure~\ref{fig:pipeline} was laid out in draw.io with the help of this
+tool and then edited by the authors. All charts were plotted
+by code directly from the experimental logs, and no figure was created or
+altered with a generative image tool. After using this tool, the authors
+reviewed and edited the content as needed and take full responsibility for the
+content of the publication.
+
+%% ---------------------------------------------------------------
+\bibliographystyle{elsarticle-num}
+\bibliography{references}
+
+\end{document}

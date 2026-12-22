@@ -1,0 +1,95 @@
+\section{Related work}
+\label{sec:related}
+
+This study draws on three related areas of research: intrusion detection
+systems that continue learning after deployment, poisoning attacks on
+detectors that learn from network traffic, and data poisoning in continual
+learning systems. We review the literature in each area before discussing
+the existing defences relevant to our proposed memory admission gates.
+\subsection{Continual and self-supervised intrusion detection}
+Network traffic changes over time, which can reduce the effectiveness of intrusion detectors trained on fixed datasets. Gama et al.~\cite{gama2014} provide a survey of methods for detecting and adapting to such changes.
+Continual learning seeks to address this problem by allowing models to learn from new data without losing previously acquired knowledge. One of its main
+challenges is catastrophic forgetting, which is commonly addressed by retaining a small memory of past samples for replay~\cite{parisi2019}. In this study, we adapt the backward-transfer measure
+proposed by Lopez-Paz and Ranzato~\cite{lopezpaz2017}.
+
+Several recent studies have applied continual learning to intrusion detection. TAMR selects replay samples according to their relevance to the current task~\cite{tamr}, whereas CLEAR selects network flows based
+on semantic similarity~\cite{clear}. Delgado et al.~\cite{delgado} compared different domain-incremental learning methods, including the use of a small class-based replay buffer. Other studies have explored open-set
+and few-shot intrusion detection~\cite{fanafsil} and federated continual learning using prompts~\cite{fedpromptzero}. These approaches
+rely on labelled data and focus primarily on detection accuracy and reducing catastrophic forgetting. The reliability of the data retained in memory has not been explicitly examined in these studies.
+
+Other researchers have investigated intrusion detection methods that do not require labelled training data. For example, Kitsune uses an ensemble of autoencoders to learn normal network traffic online~\cite{kitsune}. More recent approaches use masked autoencoders~\cite{khanmian}, contrastive encoders~\cite{abououf},
+and lightweight attention models~\cite{mcla} to learn normal traffic behaviour. CITADEL brings together continual and self-supervised learning within a single intrusion detection system~\cite{citadel}.
+It uses a masked autoencoder and a local outlier factor to score network traffic. Its hierarchical replay memory is updated using incoming traffic when a drift is detected. Although the authors acknowledge
+adversarial manipulation as a potential vulnerability, they do not investigate it experimentally. Khan and Mian~\cite{khanmian} explicitly
+assume that their training data are ``clean and safe''. Poisoning and adversarial robustness also remain open research problems in studies of lightweight and federated intrusion detectors~\cite{litekd,flids},
+as well as in a recent systematic review by Yagmur et al.~\cite{yagmur}.
+\subsection{Poisoning detectors that learn from traffic}
+Data poisoning attacks involve manipulating training data to compromise the subsequent performance of a model. Unlike poisoning attacks, evasion attacks target the model during inference by manipulating its
+inputs~\cite{biggio2018}. In the two studies closest to ours, the attacker injects traffic into the detector's training data. Rubinstein
+et al.~\cite{rubinstein2009} investigated poisoning in a PCA-based anomaly detector for backbone networks. The authors also proposed
+ANTIDOTE, a robust-statistics approach intended to reduce the influence of malicious training data.
+
+Kloft and Laskov~\cite{kloft2012} examined the security of an online centroid-based anomaly detector that updates its model using incoming data. Their analysis considered the conditions under which poisoning becomes more difficult, including restrictions on the proportion of
+traffic controlled by an attacker and constraints on the false-alarm rate. Both studies examined relatively shallow detectors that maintain a single model of normal traffic. Our study differs by considering the security of memory admission in a replay-based continual intrusion detector. We investigated whether the memory can become contaminated
+and assessed the defences within the memory-update process.
+
+Apruzzese et al.~\cite{apruzzese2022} argued that many adversarial attacks against network intrusion detection systems assume capabilities that real attackers
+would not have. Following this argument, our threat model does not grant the attacker access to labels, model weights, or stored memory. The attacker is restricted to sending valid network
+flows.
+
+\subsection{Poisoning continual learners}
+Data poisoning has also been investigated in the context of continual learning. Umer et al.~\cite{umer2020} studied targeted forgetting through backdoor attacks against a learner based on elastic weight consolidation.
+Their study demonstrated targeted forgetting with poisoned samples accounting for as little as $1\%$ of the training data for one task. Li and Ditzler~\cite{li2022} investigated clean-label poisoning and demonstrated targeted forgetting across three continual learning
+algorithms. These findings show that poisoning can affect a continual learner's ability to retain knowledge from previous tasks. However, both studies focused on supervised learning using image datasets, where the attacker supplied labelled training samples. Neither study examined
+the security of a replay memory populated automatically from unlabelled network traffic or evaluated defences for such a memory.
+
+\subsection{Defences at the admission path}
+Our first admission gate builds on earlier work on training-data sanitisation. Cretu et al.~\cite{cretu2008} proposed an approach in which several micro-models are trained on small subsets of the training data. These models collectively determine which
+samples should be discarded before training the anomaly detector. Our first gate adapts the general principle of screening training data to an online memory-update process. In Gate~1, the current detector ranks candidate samples, with the least typical samples being held back or rejected.
+
+The design of our second gate is informed by earlier research on robust statistics~\cite{rubinstein2009} and restrictions on the influence of attacker-controlled traffic~\cite{kloft2012}. Gate~2 restricts the proportion of memory that can be occupied by any single cluster during an update. Both gates are evaluated as memory admission controls.
+
+Our evaluation also considers the methodological concerns identified by Arp et al.~\cite{arp2022}. We adopt a threat model that does not require privileged access to the detector. Since attack prevalence differs between tasks, we report chance-adjusted metrics
+alongside ROC-AUC. We also acknowledge that the task sequences in our main datasets are constructed rather than derived from the natural chronological order of network traffic.
+
+\subsection{Positioning}
+Table~\ref{tab:positioning} compares our study with the closest existing work. We found no peer-reviewed study of traffic-only
+poisoning in a label-free, replay-based continual
+intrusion detector. Our work
+addresses this gap by examining the integrity of its replay memory and evaluating the defences within the memory admission process.
+
+\begin{table}[t]
+  \centering\small
+  \caption{Positioning against the closest work.}
+  \label{tab:positioning}
+  \begin{tabularx}{\linewidth}{@{}LLLL@{}}
+    \toprule
+    Work & Detector learns from & Attacker & Defence evaluated \\
+    \midrule
+    Continual IDS~\cite{tamr,clear,delgado}
+    & Labelled stream, replay memory
+    & Not considered
+    & None \\
+    Rubinstein et al.~\cite{rubinstein2009}
+    & Periodic refits of a PCA model on traffic
+    & Adds chaff traffic
+    & Robust PCA \\
+    Kloft and Laskov~\cite{kloft2012}
+    & Online centroid updates
+    & Injects traffic
+    & Analytical bounds \\
+    Cretu et al.~\cite{cretu2008}
+    & Retraining on collected traffic
+    & Manipulates training data
+    & Sanitisation by micro-models \\
+    Umer et al.; Li and Ditzler~\cite{umer2020,li2022}
+    & Labelled task sequence
+    & Poisoned training samples
+    & None \\
+    This work
+    & Unlabelled stream, automatically populated replay memory
+    & Sends valid flows only
+    & Admission gate, share rule \\
+    \bottomrule
+  \end{tabularx}
+\end{table}

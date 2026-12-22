@@ -1,0 +1,116 @@
+\section{Discussion}
+\label{sec:discussion}
+
+Table~\ref{tab:verdicts} collects the verdicts. Two hypotheses hold (H1,
+H4). Two are not supported (H2, H3), although the available targets could not
+have shown hiding. The two defence hypotheses (H5, H6) are not supported under
+their pre-specified rules: each holds only in part, in a pattern that reverses
+between datasets. We discuss what lies behind each outcome and the limits of
+the study.
+
+\begin{table}[t]
+  \centering\small
+  \caption{Verdicts per hypothesis and dataset (15 paired seeds). For H5 and H6
+  the two forms of the Gate~2 share rule are listed separately.}
+  \label{tab:verdicts}
+  \begin{tabularx}{\linewidth}{@{}lLL@{}}
+    \toprule
+    & UNSW-NB15 & WUSTL-IIoT \\
+    \midrule
+    H1 & Holds: new-task share $2.9\%$ & Holds: new-task share $2.6\%$ \\
+    H2 & Not supported; target at the detection floor & Not supported; first-task poison almost never enters the memory \\
+    H3 & Not supported: poison enters (gradual $\leq 2.1\%$; first task with poisoned preprocessing $26.7\%$), but no detection loss & Not supported: poison enters (gradual $\leq 6.3\%$), but no detection loss \\
+    H4 & Holds at both budgets (Holm) & Holds at both budgets (Holm) \\
+    H5, quota & Not supported: floods cut (3/6); quiet poison doubles & Not supported: quiet poison cut (2/6); first-task poison admitted \\
+    H5, cap & Not supported: preprocessing floods cut (2/6); no reversals & Not supported: quiet poison cut (2/6); no reversals \\
+    H6, quota & Fast; clean detection lost & Fast; no clean loss \\
+    H6, cap & Fast; no clean loss & Fast; clean detection lost \\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\paragraph{Why does the memory learn so little? (H1)}
+CITADEL's memory learns little because its summariser keeps the rows nearest the
+cluster centroids, and old, well-represented traffic is always nearer than a new
+task's rows. This stability is also a strength. Reopening the memory helps
+WUSTL-IIoT and makes UNSW-NB15 forget (Fig.~\ref{fig:tradeoff}). The direction of this
+effect depends on whether a dataset's new tasks add to what the detector needs or
+overwrite it. In deployment, the new task share should be intentionally set and monitored together with forgetting.
+
+\paragraph{Where does the poison enter the memory?}
+Quiet poison is admitted more than loud poison, although drift severity and the level assignment change little. The poison does not evade the drift detector; it is \emph{kept} by the summarise-to-budget step, because
+rows that resemble benign traffic sit near the centroids. This affects defence design in two ways. First, a defence placed on the drift or severity pathway would guard a
+route that the attack does not take, which is why we did not build one. Second, the first task has a special role. It fits the preprocessing and seeds a memory that is never replaced; therefore, first-task poison either almost never enters (WUSTL-IIoT) or
+floods the memory and stays for all five tasks (UNSW-NB15). The least costly defence is likely to be building the first memory and fitting the preprocessing on vetted benign traffic, although we did not test it. Within each attack route, raising the budget from $5\%$ to
+$10\%$ raised contamination by $1.5$ to $25$ times; thus, limiting what any single source
+can contribute would be a second inexpensive safeguard, also untested here.
+
+\paragraph{Why did the contamination not conceal the target? (H2, H3)}
+The attack contaminates the memory without measurably hiding the target. This is a reflection of the available targets and not evidence that contamination is
+harmless: every UNSW-NB15 attack concept is already missed, and on WUSTL-IIoT,
+the selected target is already caught before the attack, and the first-task poison almost never enters the memory; thus, neither dataset offers a target whose detection could measurably fall.
+H3 is not supported as stated. Its contamination criterion is met because a
+memory that learns admits poison, but its detection criterion is not met because
+no loss of detection can be shown. One implication for poisoning studies of intrusion detectors is
+methodological: the clean detectability of the target must be reported before a
+hiding effect is claimed or denied, and memory-level integrity measures
+(contamination and persistence) should be primary. The detection cost of contamination may only appear with mid-range targets. Under our targets,
+removing 55 points of contamination did not significantly change detection, while
+the one detection gain, significant only before correction, came with a cut of only 15 points.
+
+\paragraph{What do the gate results mean? (H5, H6)}
+Gate~1 results depend on the quality of the detector that scores the rows. On WUSTL-IIoT, it holds back quiet poison approximately seven times as often as benign rows; on UNSW-NB15, where the
+detector misses every attack concept, poison is held back only $1.5$ times as
+often as benign rows. Any admission check that scores data with the model the attacker
+aims to corrupt shares this limit. Gate~2 raises a different point. A rule on
+cluster share must either override the summariser or defer to it. The quota
+overrides the summariser's choice: it limits a concentrated flood to near $\rho$, but it also lifts poison the summariser had discarded up to $\rho$, and it reopens the memory.
+The cap keeps the summariser's choice and only cuts down oversized clusters: closed routes remain closed, but a flood spread over several clusters is only partly reduced. Under both forms, the memory changes on clean traffic, because the summariser's own clean selection already concentrates in some
+clusters; thus, any share rule reshapes the clean memory. The time added by the gates is negligible; their main cost is to the stability of the memory. We suggest that a defence for a self-updating detector be tested on the routes that were already closed,
+as well as on the routes it targets: six of the quota's eleven significant primary effects were increases in contamination, and four of these were on a route that the ungated memory had kept closed.
+
+\paragraph{Limitations and threats to validity}
+\begin{itemize}
+  \item \textbf{Datasets.} The attack and defence results are based on two datasets
+  under the concept protocol, in which $k$-means defines the tasks. On
+  CIC-IDS-2017 in capture-day order, the baseline is too close to chance to
+attack; therefore, we cannot say how the findings carry over to natural drift.
+  \item \textbf{Detector strength.} On UNSW-NB15, every attack concept sits at the
+  detection floor. Results that depend on the detector, Gate~1 and detection
+  recovery in particular, may change with a stronger detector.
+  \item \textbf{Attacker model.} The attacker is grey-box and uses one poison
+  generator at a single ramp setting. It does not adapt to the gates. An adaptive
+  attacker could deliberately spread poison across clusters; the UNSW-NB15 flood
+  already does so and defeats the cap.
+  \item \textbf{Defence design.} The cap was designed after the quota's results.
+  Its multiple was fixed before it ran and not tuned, and we report both forms;
+however, the cap is a second attempt rather than a pre-specified design.
+  \item \textbf{Defence coverage.} The gates were run on the two routes the
+  attack phase established: gradual quiet poison under the plasticity fix and
+  first-task poison under the published memory. First-task poison under the
+  plasticity fix was not run with gates, although with poisoned preprocessing it
+  fills $26.7\%$ of the UNSW-NB15 memory, so the defences are untested on that
+  route.
+  \item \textbf{Statistics.} Fifteen paired seeds gave wide intervals on UNSW-NB15,
+  where per-seed ROC-AUC spans about $0.3$. Holm corrections cover the primary
+  tests only; secondary comparisons are uncorrected. The detection-recovery
+  criterion of H5 applies to a single condition.
+  \item \textbf{Reproduction and environment.} CITADEL's code is not publicly available,
+so B0 is our best-effort re-implementation from the published description, with
+unspecified details resolved by documented assumptions; it is weaker than the
+published results (Table~\ref{tab:fidelity}). Detector
+scores shift by approximately $0.02$ ROC-AUC between software environments; every
+  paired comparison is made within one environment, and all ungated
+  memory-level quantities are identical across environments; the gated runs
+  were made in one environment only.
+  \item \textbf{Cost.} Update times were measured on a cloud GPU, not on edge
+hardware; therefore, the time ratios are a guide to the relative cost only.
+\end{itemize}
+
+\paragraph{Open directions}
+Three follow-ups would close the main gaps. First, a semi-synthetic target with
+controlled clean detectability would make H2 and H3 testable. Second, logging
+the poison per cluster and applying the share rule only at the first task,
+where floods enter, could keep the flood bound without reshaping later clean
+memories. Third, an adaptive attacker and a dataset with natural drift and a
+stronger detector would test the generalisability of the findings.

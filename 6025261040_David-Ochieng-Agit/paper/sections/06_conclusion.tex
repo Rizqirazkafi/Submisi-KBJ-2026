@@ -1,0 +1,33 @@
+\section{Conclusion}
+\label{sec:conclusion}
+
+We studied whether an attacker who can only send traffic can poison the replay
+memory of a self-updating intrusion detector, and whether admission gates can
+stop it without stopping the memory from learning. On a re-implementation of
+CITADEL, evaluated on WUSTL-IIoT and UNSW-NB15 with 15 paired seeds, we draw four major findings.
+
+First, the published memory learns little from new traffic: a new task holds only $2.6$--$2.9\%$
+of it after its own update. Reopening the memory helps one dataset and causes
+forgetting on the other; therefore, the amount of plasticity must be chosen for each deployment.
+
+Second, traffic alone can contaminate the memory. The poison is admitted through the summariser, with little involvement of the drift test. Quiet poison is admitted
+significantly more than loud poison on both datasets. When the first task and its preprocessing are poisoned at a $10\%$ budget, the poison occupies $66\%$ of the
+UNSW-NB15 memory and stays there for every later task.
+
+Third, contamination did not translate into measurable hiding of a target because no attack concept on either dataset had a mid-range clean detection
+rate. Overall lifelong detection fell significantly in only one condition,
+first-task poison on WUSTL-IIoT at a $5\%$ budget ($0.808 \rightarrow 0.770$,
+$p = 0.019$ uncorrected), although no poison was stored there. Memory-level measures are reliable evidence of damage, and target detectability must be checked before hiding is claimed.
+
+Fourth, the gates cut contamination on the route each targets at a negligible
+time cost, but neither form of the share rule succeeded on both datasets. Admission control works
+only when the detector separates the poison from benign traffic. The quota form of the share rule reduces the largest flood from $66\%$ to
+$11\%$ but admits poison that the summariser had discarded. The cap form only partly reduces the floods but keeps the closed routes intact. Either form reshapes the
+clean memory and incurs a clean detection cost on one of the two datasets.
+
+For practitioners, our results point to two low-cost steps, which we did not evaluate directly:
+building the first memory and fitting the preprocessing on
+vetted traffic, and limiting how much traffic any single
+source can contribute. Future work should test hiding with a target of controlled
+detectability, apply the share rule only at the first task, where floods enter,
+and evaluate adaptive attackers on data with natural drift.

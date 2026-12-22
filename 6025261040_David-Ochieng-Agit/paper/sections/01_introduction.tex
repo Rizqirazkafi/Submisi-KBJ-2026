@@ -1,0 +1,49 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Traffic in Internet of Things (IoT) networks changes as devices, firmware, and attacks change; hence, an intrusion detector, once trained, soon becomes obsolete. Continual learning detectors respond by updating themselves as traffic arrives, while maintaining a replay memory of past samples so that learning new traffic does not
+erase what was previously learned~\cite{tamr,clear,delgado}. In real-world IoT, attack labels are rare; hence, self-supervised detectors learn the structure of normal traffic without needing them~\cite{citadel,khanmian,abououf}. CITADEL~\cite{citadel} combines the two. It detects anomalies using a masked autoencoder and a density-based outlier score and maintains a hierarchical memory that refills itself from the live stream whenever a drift test is triggered.
+
+A self-updating intrusion detector is designed to keep up with changing traffic; however, because its memory keeps refilling itself from live traffic, it also becomes a new attack surface that attackers can reach without labels or model access. Anyone who can send traffic on the network can also shape what the detector later remembers as normal. Khan and Mian~\cite{khanmian} state that their detector ``assumes that training data used for MAE model training is clean and safe''. Work on lightweight and federated
+detectors names poisoning and adversarial robustness as open
+problems~\cite{flids,litekd}. Continual
+detectors choose their memory for accuracy and resistance to forgetting,
+but none tests whether that memory can be trusted~\cite{tamr,clear,delgado}.
+To our knowledge, no peer-reviewed study attacks the self-filling memory of a
+label-free continual detector through traffic alone or defends the path by
+which data enter it.
+
+This study examines this path on CITADEL. We ask three questions:
+
+\begin{enumerate}
+    \item How much does the published memory learn from new traffic, and what does it cost to restore that learning?
+    \item  Can a traffic-only attacker contaminate the memory, through which route and with what kind of poison, and does contamination reduce the detection of a target attack?
+    \item How much contamination do admission gates remove, at what cost in time and clean detection, and do they open routes that the baseline had closed?
+\end{enumerate}
+Six pre-specified hypotheses (H1--H6, Table~\ref{tab:hypotheses}) turn these questions into tests on WUSTL-IIoT~\cite{wustl} and UNSW-NB15~\cite{unsw}, with 15 paired seeds per
+condition. Our contributions are:
+\begin{itemize}
+  \item \textbf{A documented baseline and a plasticity trade-off.} We
+re-implemented CITADEL and traced every memory row to its origin. The published
+  memory learns little from new traffic: a new task holds only $2.6$--$2.9\%$ of it after its own
+  update. A plasticity fix reopens it, which helps one dataset and causes
+  forgetting on the other.
+  \item \textbf{A traffic-only poisoning attack.} With no labels, model access, or
+write access, poison enters through the step that summarises the memory to its
+  budget, not through the drift test. Quiet poison is admitted more than loud poison on both datasets, and a first-task attacker who also shapes the preprocessing at a $10\%$ budget occupies on average $66.1\%$ of the UNSW-NB15 memory over 15 seeds.
+  \item \textbf{Two admission gates and their failure modes.} An admission and
+  quarantine gate, and a per-cluster share rule in two forms, are evaluated with
+  ablations. Each cuts contamination on the route it targets at negligible time
+  cost, while the quota form admits poison that the summariser had rejected and the cap form leaves most of the flood in place; each costs clean detection on one dataset.
+  \item \textbf{Evaluation lessons for poisoning studies.} We trace
+  contamination exactly, report chance-adjusted metrics, and choose the target
+  by a pre-specified rule. This rule shows that every available target sits at
+  the detection floor or ceiling; therefore, the clean detectability of a target must be
+  reported before a hiding effect is claimed or denied.
+\end{itemize}
+
+Section~\ref{sec:related} reviews related work. Section~\ref{sec:methodology}
+describes the baseline, attack, gates, and evaluation protocol.
+Section~\ref{sec:results} presents the results, Section~\ref{sec:discussion}
+interprets them and states the limitations, and Section~\ref{sec:conclusion}
+concludes.
