@@ -1,0 +1,26 @@
+{
+  "5.2.08.bmp": {
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 60.5873,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 60.6867,
+    "delta_psnr_seed0": 0.09940000000000282,
+    "status": "Argmax (gain = +0.0994 dB)"
+  },
+  "5.2.09.bmp": {
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 62.8077,
+    "lambda_star": "(0.34;0.33;0.33)",
+    "psnr_star": 62.8699,
+    "delta_psnr_seed0": 0.06220000000000425,
+    "status": "Argmax (gain = +0.0622 dB)"
+  },
+  "5.2.10.bmp": {
+    "baseline_lambda": "(0.40;0.40;0.20)",
+    "baseline_psnr": 60.5397,
+    "lambda_star": "(0.30;0.20;0.50)",
+    "psnr_star": 61.2066,
+    "delta_psnr_seed0": 0.6668999999999983,
+    "status": "Argmax (gain = +0.6669 dB)"
+  }
+}

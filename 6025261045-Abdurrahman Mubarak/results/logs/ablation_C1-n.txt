@@ -1,0 +1,133 @@
+﻿=== Starting Ablation Study ===
+Requested: ['C1-n']
+Expanded variants: ['C1-n8', 'C1-n16', 'C1-n24', 'C1-n32', 'C1-n40']
+Images: ['Airplane.bmp', 'Baboon.bmp', 'Barbara.bmp', 'Boat.bmp', 'Peppers.bmp']
+Payloads: [10000, 20000]
+Acceleration: Numba
+Output directory: results
+
+--- Running Variant C1-n8: Fixed context n=8, t=min(8, floor(8/2))=4 ---
+  C1-n8 | Airplane.bmp | 10000b | cap=9996 | PSNR=63.9790 dB | SSIM=0.999617 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Airplane.bmp | 20000b | cap=19996 | PSNR=60.4202 dB | SSIM=0.999152 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Baboon.bmp   | 10000b | cap=9996 | PSNR=56.6225 dB | SSIM=0.999125 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Baboon.bmp   | 20000b | cap=19996 | PSNR=50.8316 dB | SSIM=0.998571 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Barbara.bmp  | 10000b | cap=9996 | PSNR=60.8932 dB | SSIM=0.999304 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Barbara.bmp  | 20000b | cap=19996 | PSNR=57.5859 dB | SSIM=0.998599 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Boat.bmp     | 10000b | cap=9996 | PSNR=59.5520 dB | SSIM=0.999220 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Boat.bmp     | 20000b | cap=19996 | PSNR=55.3774 dB | SSIM=0.998258 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Peppers.bmp  | 10000b | cap=9996 | PSNR=59.5776 dB | SSIM=0.999155 | n*=8 | t*=4 | EER=0 | identical=True
+  C1-n8 | Peppers.bmp  | 20000b | cap=19996 | PSNR=56.1165 dB | SSIM=0.998251 | n*=8 | t*=4 | EER=0 | identical=True
+Saved: results\ablation_C1-n8.csv
+
+--- Running Variant C1-n16: Fixed context n=16, t=min(8, floor(16/2))=8 ---
+  C1-n16 | Airplane.bmp | 10000b | cap=9996 | PSNR=64.0058 dB | SSIM=0.999618 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Airplane.bmp | 20000b | cap=19996 | PSNR=60.4707 dB | SSIM=0.999158 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Baboon.bmp   | 10000b | cap=9996 | PSNR=56.7058 dB | SSIM=0.999185 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Baboon.bmp   | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n16 | Barbara.bmp  | 10000b | cap=9996 | PSNR=61.0931 dB | SSIM=0.999342 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Barbara.bmp  | 20000b | cap=19996 | PSNR=57.8149 dB | SSIM=0.998694 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Boat.bmp     | 10000b | cap=9996 | PSNR=59.7029 dB | SSIM=0.999261 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Boat.bmp     | 20000b | cap=19996 | PSNR=55.5178 dB | SSIM=0.998359 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Peppers.bmp  | 10000b | cap=9996 | PSNR=59.7984 dB | SSIM=0.999203 | n*=16 | t*=8 | EER=0 | identical=True
+  C1-n16 | Peppers.bmp  | 20000b | cap=19996 | PSNR=56.3169 dB | SSIM=0.998353 | n*=16 | t*=8 | EER=0 | identical=True
+Saved: results\ablation_C1-n16.csv
+
+--- Running Variant C1-n24: Fixed context n=24, t=min(8, floor(24/2))=8 ---
+  C1-n24 | Airplane.bmp | 10000b | cap=9996 | PSNR=64.1724 dB | SSIM=0.999627 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Airplane.bmp | 20000b | cap=19996 | PSNR=60.7013 dB | SSIM=0.999194 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Baboon.bmp   | 10000b | cap=9996 | PSNR=56.7572 dB | SSIM=0.999331 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Baboon.bmp   | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n24 | Barbara.bmp  | 10000b | cap=9996 | PSNR=61.5451 dB | SSIM=0.999421 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Barbara.bmp  | 20000b | cap=19996 | PSNR=58.1178 dB | SSIM=0.998854 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Boat.bmp     | 10000b | cap=9996 | PSNR=59.9017 dB | SSIM=0.999331 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Boat.bmp     | 20000b | cap=19996 | PSNR=55.8320 dB | SSIM=0.998614 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Peppers.bmp  | 10000b | cap=9996 | PSNR=60.3453 dB | SSIM=0.999314 | n*=24 | t*=8 | EER=0 | identical=True
+  C1-n24 | Peppers.bmp  | 20000b | cap=19996 | PSNR=56.7202 dB | SSIM=0.998561 | n*=24 | t*=8 | EER=0 | identical=True
+Saved: results\ablation_C1-n24.csv
+
+--- Running Variant C1-n32: Fixed context n=32, t=min(8, floor(32/2))=8 ---
+  C1-n32 | Airplane.bmp | 10000b | cap=9996 | PSNR=64.3588 dB | SSIM=0.999640 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Airplane.bmp | 20000b | cap=19996 | PSNR=60.8126 dB | SSIM=0.999217 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Baboon.bmp   | 10000b | cap=9996 | PSNR=55.9897 dB | SSIM=0.999456 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Baboon.bmp   | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n32 | Barbara.bmp  | 10000b | cap=9996 | PSNR=61.8462 dB | SSIM=0.999480 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Barbara.bmp  | 20000b | cap=19996 | PSNR=57.8063 dB | SSIM=0.999004 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Boat.bmp     | 10000b | cap=9996 | PSNR=60.0667 dB | SSIM=0.999398 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Boat.bmp     | 20000b | cap=19996 | PSNR=55.6828 dB | SSIM=0.998857 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Peppers.bmp  | 10000b | cap=9996 | PSNR=60.4861 dB | SSIM=0.999361 | n*=32 | t*=8 | EER=0 | identical=True
+  C1-n32 | Peppers.bmp  | 20000b | cap=19996 | PSNR=56.7725 dB | SSIM=0.998714 | n*=32 | t*=8 | EER=0 | identical=True
+Saved: results\ablation_C1-n32.csv
+
+--- Running Variant C1-n40: Fixed context n=40, t=min(8, floor(40/2))=8 ---
+  C1-n40 | Airplane.bmp | 10000b | cap=9996 | PSNR=64.3776 dB | SSIM=0.999649 | n*=40 | t*=8 | EER=0 | identical=True
+  C1-n40 | Airplane.bmp | 20000b | cap=19996 | PSNR=60.5873 dB | SSIM=0.999221 | n*=40 | t*=8 | EER=0 | identical=True
+  C1-n40 | Baboon.bmp   | 10000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n40 | Baboon.bmp   | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n40 | Barbara.bmp  | 10000b | cap=9996 | PSNR=61.7639 dB | SSIM=0.999528 | n*=40 | t*=8 | EER=0 | identical=True
+  C1-n40 | Barbara.bmp  | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n40 | Boat.bmp     | 10000b | cap=9996 | PSNR=59.6706 dB | SSIM=0.999455 | n*=40 | t*=8 | EER=0 | identical=True
+  C1-n40 | Boat.bmp     | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+  C1-n40 | Peppers.bmp  | 10000b | cap=9996 | PSNR=60.5397 dB | SSIM=0.999424 | n*=40 | t*=8 | EER=0 | identical=True
+  C1-n40 | Peppers.bmp  | 20000b | cap=0 | PSNR=0.0000 dB | SSIM=0.000000 | n*=0 | t*=8 | EER=0 | identical=True
+Saved: results\ablation_C1-n40.csv
+
+========================================================================================================================
+=== Payload: 10000 bits ===
+Variant    Valid Gagal   PSNR ± std (dB)      ΔPSNR ± std      SSIM     ΔSSIM   EPER_L1  Time(s)    EER  Identik
+------------------------------------------------------------------------------------------------------------------------
+V0             5     0       60.738±2.80      +0.000±0.00   0.99945  +0.00000   0.61343    11.68      0     True
+C1-n8          5     0       60.125±2.66      -0.613±0.39   0.99928  -0.00017   0.53655     4.49      0     True
+C1-n16         5     0       60.261±2.64      -0.476±0.33   0.99932  -0.00013   0.55354     3.86      0     True
+C1-n24         5     0       60.544±2.69      -0.193±0.16   0.99940  -0.00005   0.58761     4.03      0     True
+C1-n32         5     0       60.550±3.05      -0.188±0.32   0.99947  +0.00001   0.60931     4.06      0     True
+C1-n40         4     1       61.588±2.05      -0.150±0.18   0.99951  +0.00002   0.68746     3.94      0     True
+A1             5     0       60.720±2.82      -0.017±0.05   0.99942  -0.00003   0.60729    12.15      0     True
+A2             5     0       60.775±2.71      +0.038±0.11   0.99946  +0.00000   0.60564    12.31      0     True
+B1             5     0       60.616±2.82      -0.121±0.13   0.99946  +0.00000   0.61414     9.86      0     True
+B2             5     0       60.765±2.83      +0.028±0.11   0.99946  +0.00001   0.61322    12.83      0     True
+B3             5     0       60.622±2.78      -0.116±0.09   0.99945  -0.00001   0.59973    12.40      0     True
+B4             5     0       60.658±2.79      -0.080±0.07   0.99946  +0.00000   0.61236    12.13      0     True
+B5             5     0       60.760±2.75      +0.023±0.06   0.99945  -0.00000   0.61987    13.33      0     True
+D1             5     0       60.742±2.80      +0.004±0.03   0.99945  -0.00000   0.61343     5.24      0     True
+========================================================================================================================
+
+========================================================================================================================
+=== Payload: 20000 bits ===
+Variant    Valid Gagal   PSNR ± std (dB)      ΔPSNR ± std      SSIM     ΔSSIM   EPER_L1  Time(s)    EER  Identik
+------------------------------------------------------------------------------------------------------------------------
+V0             5     0       56.510±3.68      +0.000±0.00   0.99883  +0.00000   0.59169    16.64      0     True
+C1-n8          5     0       56.066±3.51      -0.444±0.27   0.99857  -0.00026   0.53655     5.89      0     True
+C1-n16         4     1       57.530±2.18      -0.400±0.07   0.99864  -0.00025   0.61957     5.73      0     True
+C1-n24         4     1       57.843±2.13      -0.087±0.04   0.99881  -0.00008   0.65462     5.78      0     True
+C1-n32         4     1       57.769±2.21      -0.161±0.16   0.99895  +0.00006   0.67565     5.92      0     True
+C1-n40         1     4       60.587±0.00      -0.254±0.00   0.99922  +0.00000   0.84166     5.15      0     True
+A1             5     0       56.469±3.69      -0.041±0.02   0.99883  -0.00000   0.59334    17.38      0     True
+A2             5     0       56.479±3.76      -0.031±0.11   0.99883  +0.00000   0.58653    17.55      0     True
+B1             4     1       57.803±2.20      -0.126±0.10   0.99888  -0.00001   0.67126    12.79      0     True
+B2             4     1       57.997±2.11      +0.067±0.08   0.99888  -0.00001   0.67408    16.32      0     True
+B3             5     0       56.385±3.60      -0.126±0.12   0.99876  -0.00007   0.57491    17.49      0     True
+B4             4     1       57.791±2.22      -0.139±0.10   0.99884  -0.00005   0.66689    15.29      0     True
+B5             5     0       56.471±3.75      -0.040±0.09   0.99881  -0.00002   0.59167    17.64      0     True
+D1             5     0       56.477±3.71      -0.033±0.06   0.99881  -0.00001   0.59169     5.96      0     True
+========================================================================================================================
+
+========================================================================================================================
+=== Combined (All Payloads) ===
+Variant    Valid Gagal   PSNR ± std (dB)      ΔPSNR ± std      SSIM     ΔSSIM   EPER_L1  Time(s)    EER  Identik
+------------------------------------------------------------------------------------------------------------------------
+V0            10     0       58.624±3.81      +0.000±0.00   0.99914  +0.00000   0.60256    14.16      0     True
+C1-n8         10     0       58.096±3.63      -0.528±0.33   0.99893  -0.00022   0.53655     5.19      0     True
+C1-n16         9     1       59.047±2.71      -0.442±0.24   0.99902  -0.00018   0.58288     4.69      0     True
+C1-n24         9     1       59.344±2.71      -0.146±0.13   0.99914  -0.00007   0.61739     4.81      0     True
+C1-n32         9     1       59.314±2.94      -0.176±0.24   0.99924  +0.00003   0.63879     4.89      0     True
+C1-n40         5     5       61.388±1.83      -0.171±0.16   0.99946  +0.00002   0.71830     4.18      0     True
+A1            10     0       58.595±3.82      -0.029±0.04   0.99912  -0.00002   0.60031    14.77      0     True
+A2            10     0       58.627±3.83      +0.003±0.11   0.99914  +0.00000   0.59608    14.93      0     True
+B1             9     1       59.366±2.83      -0.123±0.11   0.99920  -0.00000   0.63952    11.16      0     True
+B2             9     1       59.535±2.80      +0.046±0.10   0.99920  -0.00000   0.64027    14.38      0     True
+B3            10     0       58.503±3.77      -0.121±0.10   0.99910  -0.00004   0.58732    14.95      0     True
+B4             9     1       59.384±2.83      -0.106±0.09   0.99918  -0.00002   0.63659    13.53      0     True
+B5            10     0       58.615±3.84      -0.009±0.08   0.99913  -0.00001   0.60577    15.48      0     True
+D1            10     0       58.609±3.83      -0.015±0.05   0.99913  -0.00001   0.60256     5.60      0     True
+========================================================================================================================
+Summary written to: results\ablation_summary.csv

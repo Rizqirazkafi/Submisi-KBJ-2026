@@ -1,0 +1,12 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "maf_ppvo"
+version = "1.0.0"
+description = "Python port of MAF-PPVO Reversible Data Hiding (Mao et al., ESWA 2027)"
+requires-python = ">=3.9"
+
+[tool.setuptools.packages.find]
+where = ["src"]

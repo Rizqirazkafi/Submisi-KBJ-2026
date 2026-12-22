@@ -1,0 +1,139 @@
+\documentclass[tikz,border=4pt]{standalone}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath}
+\usepackage{pgfplots}
+\pgfplotsset{compat=1.18}
+\usetikzlibrary{positioning}
+
+\begin{document}
+\begin{tikzpicture}[font=\small]
+
+% === PANEL (a): 5 Citra Standar (Eksplorasi, S1-2) ===
+\begin{axis}[
+    name=lamA,
+    width=8.6cm,
+    height=6.0cm,
+    title={\textbf{(a) 5 Standard Images (Seeds 1--2, 10k bits)}},
+    xlabel={Weight Candidate Index $\Lambda_k$},
+    ylabel={$\Delta\text{PSNR}$ vs. Baseline $\Lambda_{10}$ (dB)},
+    xmin=0.5, xmax=10.5,
+    ymin=-0.32, ymax=0.22,
+    xtick={1,2,3,4,5,6,7,8,9,10},
+    xticklabels={
+        $\Lambda_1$, $\Lambda_2$, $\Lambda_3$, $\Lambda_4$, $\Lambda_5$,
+        $\Lambda_6$, $\Lambda_7$, $\Lambda_8$, $\Lambda_9^{\text{B}}$, $\Lambda_{10}^{\text{A}}$
+    },
+    xticklabel style={font=\scriptsize},
+    ymajorgrids=true,
+    grid style={dashed, gray!25},
+    legend columns=3,
+    legend style={
+        at={(0.5,-0.25)},
+        anchor=north,
+        font=\scriptsize,
+        /tikz/every even column/.append style={column sep=6pt},
+        cells={anchor=west},
+        fill=white,
+        draw=gray!50
+    }
+]
+
+% Garis nol baseline & highlight Aturan B
+\draw[black, dashed, thick] (axis cs:0.5,0) -- (axis cs:10.5,0);
+\draw[fill=teal!10, draw=teal!50, dotted] (axis cs:8.6,-0.30) rectangle (axis cs:9.4,0.20);
+
+\addplot[blue!80!black, thick, mark=*, mark size=1.8pt] coordinates {
+    (1,0.0508) (2,-0.1462) (3,-0.0986) (4,0.0263) (5,0.0222)
+    (6,-0.0313) (7,0.0243) (8,-0.0718) (9,0.0251) (10,0.0000)
+};
+\addlegendentry{Airplane}
+
+\addplot[red!80!black, thick, mark=square*, mark size=1.8pt] coordinates {
+    (1,-0.1110) (2,-0.0273) (3,-0.0538) (4,0.0770) (5,0.0354)
+    (6,0.0319) (7,0.0830) (8,0.0557) (9,0.0531) (10,0.0000)
+};
+\addlegendentry{Baboon}
+
+\addplot[teal!70!black, thick, mark=triangle*, mark size=2.1pt] coordinates {
+    (1,0.0142) (2,-0.1410) (3,-0.0707) (4,-0.0328) (5,0.0177)
+    (6,-0.0449) (7,0.0332) (8,-0.0288) (9,0.0068) (10,0.0000)
+};
+\addlegendentry{Barbara}
+
+\addplot[orange!85!black, thick, mark=diamond*, mark size=2.2pt] coordinates {
+    (1,0.1591) (2,-0.2693) (3,-0.2567) (4,-0.0505) (5,0.0112)
+    (6,-0.1504) (7,-0.0347) (8,-0.2041) (9,0.0389) (10,0.0000)
+};
+\addlegendentry{Boat}
+
+\addplot[violet!80!black, thick, densely dashed, mark=pentagon*, mark size=2.0pt] coordinates {
+    (1,0.0070) (2,-0.0311) (3,-0.0496) (4,-0.0224) (5,0.0222)
+    (6,-0.0086) (7,0.0415) (8,0.0212) (9,0.0466) (10,0.0000)
+};
+\addlegendentry{Peppers}
+
+\node[font=\tiny, text=orange!75!black, anchor=west] at (axis cs:1.25,0.165) {Boat $+0.159$};
+\node[font=\tiny, text=teal!60!black, anchor=north] at (axis cs:9.0,0.195) {Rule B};
+
+\end{axis}
+
+% === PANEL (b): 3 Confirmatory USC-SIPI Images (S1-2) ===
+\begin{axis}[
+    at={(lamA.south east)},
+    xshift=1.8cm,
+    anchor=south west,
+    width=8.2cm,
+    height=6.0cm,
+    title={\textbf{(b) 3 Confirmatory USC-SIPI Images (Seeds 1--2, 10k bits)}},
+    xlabel={Weight Candidate Index $\Lambda_k$},
+    ylabel={$\Delta\text{PSNR}$ vs. Baseline $\Lambda_{10}$ (dB)},
+    xmin=0.5, xmax=10.5,
+    ymin=-0.40, ymax=0.78,
+    xtick={1,2,3,4,5,6,7,8,9,10},
+    xticklabels={
+        $\Lambda_1$, $\Lambda_2$, $\Lambda_3$, $\Lambda_4$, $\Lambda_5$,
+        $\Lambda_6$, $\Lambda_7$, $\Lambda_8$, $\Lambda_9^{\text{B}}$, $\Lambda_{10}^{\text{A}}$
+    },
+    xticklabel style={font=\scriptsize},
+    ymajorgrids=true,
+    grid style={dashed, gray!25},
+    legend columns=3,
+    legend style={
+        at={(0.5,-0.25)},
+        anchor=north,
+        font=\scriptsize,
+        /tikz/every even column/.append style={column sep=6pt},
+        cells={anchor=west},
+        fill=white,
+        draw=gray!50
+    }
+]
+
+\draw[black, dashed, thick] (axis cs:0.5,0) -- (axis cs:10.5,0);
+\draw[fill=teal!10, draw=teal!50, dotted] (axis cs:8.6,-0.38) rectangle (axis cs:9.4,0.72);
+
+\addplot[blue!80!black, thick, mark=*, mark size=2.0pt] coordinates {
+    (1,-0.0143) (2,-0.0778) (3,0.0167) (4,-0.0362) (5,-0.0063)
+    (6,-0.0354) (7,0.0656) (8,-0.0257) (9,0.0354) (10,0.0000)
+};
+\addlegendentry{5.2.08 (Couple)}
+
+\addplot[teal!70!black, thick, densely dashed, mark=triangle*, mark size=2.2pt] coordinates {
+    (1,-0.0252) (2,-0.1725) (3,-0.0814) (4,0.0046) (5,-0.0056)
+    (6,-0.0614) (7,-0.0232) (8,-0.0220) (9,0.0326) (10,0.0000)
+};
+\addlegendentry{5.2.09 (Aerial)}
+
+\addplot[red!80!black, thick, mark=square*, mark size=2.1pt] coordinates {
+    (1,0.1442) (2,-0.2803) (3,0.5633) (4,0.4082) (5,0.2601)
+    (6,-0.3340) (7,0.6530) (8,0.3549) (9,0.6214) (10,0.0000)
+};
+\addlegendentry{5.2.10 (Stream)}
+
+\node[font=\tiny, text=red!75!black, anchor=south] at (axis cs:6.8,0.67) {$\Lambda_7: +0.653$};
+\node[font=\tiny, text=teal!60!black, anchor=south] at (axis cs:9.25,0.65) {$\Lambda_9^{\text{B}}: +0.621$};
+
+\end{axis}
+
+\end{tikzpicture}
+\end{document}
