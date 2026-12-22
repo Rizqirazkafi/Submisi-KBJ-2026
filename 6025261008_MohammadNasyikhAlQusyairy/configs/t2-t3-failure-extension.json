@@ -1,0 +1,70 @@
+{
+  "extends": "./common.json",
+  "schemaVersion": 1,
+  "experimentId": "dpop-redis-durability-f2-f4",
+  "title": "Extended failure cohort \u2014 F2 LazyFS power-loss proxy and F4 Redis primary failover",
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D2": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "everysec",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    },
+    "D3": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "always",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    }
+  },
+  "lazyfs": {
+    "model": "F2_LAZYFS_UNSYNCED_WRITE_LOSS_PROXY",
+    "commit": "045a0b3a1126725e693934e29d3ba15e08cc39ec"
+  },
+  "recoveryGate": {},
+  "matrix": {
+    "repetitions": 10,
+    "randomizationSeed": "dpop-failure-model-extension-f2-f4-v1-20261130",
+    "factors": {
+      "durability": [
+        "D0",
+        "D2",
+        "D3"
+      ],
+      "failureModel": [
+        "F2",
+        "F4"
+      ],
+      "ackToFaultMs": [
+        100,
+        500,
+        2000,
+        10000
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "none"
+      ]
+    }
+  },
+  "purpose": "failure-model-extension",
+  "redisFailover": {
+    "topology": "one primary and one replica on an isolated per-trial Docker network",
+    "replicationMode": "Redis asynchronous replication; no WAIT barrier before fault",
+    "fault": "SIGKILL primary after ACK-to-fault interval",
+    "recovery": "promote replica with REPLICAOF NO ONE"
+  },
+  "timingToleranceMs": 10
+}

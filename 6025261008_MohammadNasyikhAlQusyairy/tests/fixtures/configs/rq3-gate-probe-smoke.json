@@ -1,0 +1,69 @@
+{
+  "schemaVersion": 1,
+  "experimentId": "dpop-rq3-gate-probe-smoke",
+  "title": "RQ3 five-probe fail-closed integration smoke",
+  "profile": {
+    "algorithm": "ES256",
+    "proofValidityMs": 60000,
+    "futureSkewSeconds": 0,
+    "replayTtlMs": 65000,
+    "ttlMarginMs": 5000,
+    "nonce": false,
+    "method": "POST",
+    "path": "/resource"
+  },
+  "redis": {
+    "version": "7.4.12",
+    "image": "redis@sha256:7b1753b4c5ad8458906c272a8132b8c15f5557b000379eb115fb239706a384b7",
+    "networkMode": "loopback-published-port"
+  },
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D3": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "always",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    }
+  },
+  "lazyfs": {},
+  "recoveryGate": {
+    "timeoutMs": null,
+    "timeoutPolicy": "NO_AUTOMATIC_OPEN; fail closed until successful ledger verification and replay-state restoration; on error abort trial and keep gate closed",
+    "trigger": "close immediately before F1 fault request",
+    "releaseCondition": "Redis ready; ledger integrity valid; acknowledged current replay key identified; replay TTL restored/clamped to original absolute deadline; Redis expiry verified; recovery_gate_opened event appended",
+    "closedGateProbe": "same still-valid proof submitted after Redis readiness but before restoration; expected 503 recovery_not_ready",
+    "freshProofControl": "after replay outcome, submit new proof with fresh jti and current iat; expected 200 proof_accepted and Redis ACK"
+  },
+  "matrix": {
+    "repetitions": 1,
+    "randomizationSeed": "rq3-gate-probe-smoke-20261207",
+    "factors": {
+      "durability": [
+        "D3"
+      ],
+      "failureModel": [
+        "F1"
+      ],
+      "ackToFaultMs": [
+        100
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "recovery_gate"
+      ],
+      "gateProbeCount": [
+        5
+      ]
+    }
+  },
+  "purpose": "integration-smoke"
+}

@@ -1,0 +1,60 @@
+{
+  "extends": "./common.json",
+  "schemaVersion": 1,
+  "experimentId": "dpop-redis-durability-rq3-factorial-d0-d3",
+  "title": "RQ3 ledger recovery gate factorial comparison under D0 and D3",
+  "redisTreatments": {
+    "D0": {
+      "save": [],
+      "appendonly": "no"
+    },
+    "D3": {
+      "save": [],
+      "appendonly": "yes",
+      "appendfsync": "always",
+      "no-appendfsync-on-rewrite": "no",
+      "auto-aof-rewrite-percentage": 100,
+      "auto-aof-rewrite-min-size": "64mb",
+      "aof-use-rdb-preamble": "yes"
+    }
+  },
+  "lazyfs": {},
+  "recoveryGate": {
+    "timeoutMs": null,
+    "timeoutPolicy": "NO_AUTOMATIC_OPEN; fail closed until successful ledger verification and replay-state restoration; on error abort trial and keep gate closed",
+    "trigger": "close immediately before F1 fault request",
+    "releaseCondition": "Redis ready; ledger integrity valid; acknowledged current replay key identified; replay TTL restored/clamped to original absolute deadline; Redis expiry verified; recovery_gate_opened event appended",
+    "closedGateProbe": "same still-valid proof submitted after Redis readiness but before restoration; expected 503 recovery_not_ready",
+    "freshProofControl": "after replay outcome, submit new proof with fresh jti and current iat; expected 200 proof_accepted and Redis ACK"
+  },
+  "matrix": {
+    "repetitions": 10,
+    "randomizationSeed": "dpop-phase1-experiment-rq3-v2-postrestore-20261123",
+    "factors": {
+      "durability": [
+        "D0",
+        "D3"
+      ],
+      "failureModel": [
+        "F1"
+      ],
+      "ackToFaultMs": [
+        100,
+        500,
+        2000,
+        10000
+      ],
+      "replayStateTtlMs": [
+        65000
+      ],
+      "mitigation": [
+        "none",
+        "recovery_gate"
+      ],
+      "gateProbeCount": [
+        5
+      ]
+    }
+  },
+  "purpose": "rq3-mitigation"
+}

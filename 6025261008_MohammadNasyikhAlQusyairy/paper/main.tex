@@ -1,0 +1,342 @@
+% !TEX root = ./main.tex
+% English-language manuscript based on the official MDPI template.
+% Fill in the e-mail address and remaining metadata before submission.
+\documentclass[applsci,article,submit,oneauthor]{Definitions/mdpi}
+\firstpage{1}
+\pubvolume{1}
+\articlenumber{0}
+\pubyear{2026}
+\copyrightyear{2026}
+\datereceived{}
+\dateaccepted{}
+\datepublished{}
+\setlength{\headheight}{20pt}
+
+\Title{Testing DPoP Replay-State Exposure in Redis under Selected Failures}
+
+\Author{Mohammad Nasyikh Al-Qusyairy}
+\AuthorNames{Mohammad Nasyikh Al-Qusyairy}
+% \address{Department of Informatics Engineering, Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia; Student ID (NIM) 6025261008; email@institusi.ac.id}
+% \corres{Correspondence: email@institusi.ac.id}
+
+\abstract{DPoP servers reject replayed proofs by remembering their \texttt{jti} values. This study tests whether that replay-state, once acknowledged by Redis 7.4.12, survives a process crash (F1), loss of unsynchronized writes emulated with LazyFS (F2), and primary/replica failover (F3) under no persistence (D1), AOF \texttt{everysec} (D2), and AOF \texttt{always} (D3); how the proof validity period bounds the resulting replay window; and whether ledger-based restoration behind a fail-closed gate prevents replay. The analysis covers 1230 trials in one testbed. Under F1, only D1 lost state (40/40 exact replays accepted). Under F2, D2 accepted the replay in 9/10, 5/10, and 3/10 trials at 100, 500, and 750 ms, and in none from 1000 ms. A post hoc rule linked these losses to the Redis start time; fixed before a further 60-trial cohort, it matched all 60 outcomes (16 losses and 14 survivals among the 30 undelayed trials), and no loss occurred (0/30) when the first write was delayed by 1100 ms. A promoted replica that had not received the write led to acceptance in 40/40 trials for every configuration, including D3. After state loss, the replay was accepted while the proof was unexpired and rejected afterwards. In D1, the ledger and gate reduced acceptance from 80/80 to 0/80. These results apply to the tested conditions and do not estimate production risk.}
+\keyword{DPoP; Redis; replay-state; durability; fault injection; asynchronous replication; fail-closed recovery}
+
+\begin{document}
+
+\section{Introduction}
+
+OAuth 2.0 Demonstrating Proof of Possession (DPoP) binds the use of an access token to a cryptographic key held by the client. With every request, the client attaches a DPoP proof, a JSON Web Token that contains a unique identifier \texttt{jti}, the HTTP method, the target URI, and the issuance time \texttt{iat} \citep{fett2023}. Possession of the key does not by itself prevent reuse of an intercepted proof. RFC 9449 explains that a server may store the \texttt{jti} values of accepted proofs and reject recurrences during the acceptance window \citep{fett2023}. This record is called \textit{replay-state}. Distributed deployments can keep it in a shared store such as Redis.
+
+The protection depends on the replay-state still existing after the backend fails. Redis offers configurable persistence, and its replication is asynchronous by default, so an acknowledged write is not necessarily on disk or on a replica \citep{redisPersistence,redisReplication}. Redis documentation describes these storage guarantees; this study examines their security consequence at the application level by recovering Redis and submitting the identical proof again.
+
+The threat model assumes that an attacker holds a complete earlier request, including the DPoP proof and the DPoP-bound access token. How the attacker obtains them, and how likely a failure is, are outside the scope.
+
+The study addresses three research questions. \textbf{RQ1:} How do Redis durability configurations affect the loss of ACKed replay-state and the acceptance of an exact replay under F1, F2, and F3, and what request latency accompanies each configuration? \textbf{RQ2:} After replay-state is lost, how does the proof validity period bound the time during which an exact replay is accepted? \textbf{RQ3:} Does restoring replay-state from a ledger behind a fail-closed recovery gate prevent exact replay, and what recovery time does it add?
+
+\section{Background and Related Work}
+
+Proof-of-possession and single-use checking are distinct controls: DPoP binds a proof to a key, a method, and a URI, while rejecting a reused \texttt{jti} requires server-side memory \citep{fett2023}. Redis supports RDB snapshots and the append-only file (AOF). With AOF, \texttt{appendfsync everysec} synchronizes periodically and \texttt{always} synchronizes on each write batch \citep{redisPersistence}. Replication is a separate mechanism; a replica that lags behind the primary can be promoted without a previously acknowledged write \citep{redisReplication}. RDB is not evaluated here.
+
+Filesystem research shows that persistence guarantees depend on filesystem behavior and write ordering \citep{pillai2014,chidambaram2012}. LazyFS injects data loss through a FUSE filesystem with its own page cache and has been applied to systems including Redis \citep{ramos2024}. Fault injection has been used to evaluate microservices against unreliable databases \citep{assad2024}, and verification of recovered state has been used to find durability bugs in database systems \citep{wu2025}. Work on asynchronous prefix recoverability formalizes what a distributed store preserves after failure \citep{li2021}.
+
+At the implementation level, Spring Security provides a \texttt{DPoPProofReplayValidator} with a replaceable cache of used \texttt{jti} values \citep{springDPoPReplayValidator}. A related vulnerability, CVE-2026-41707, allowed an attacker to evict entries from a size-bounded cache and then replay an intercepted proof \citep{springCVE}. It shows that losing replay-state has practical security relevance, although its cause is eviction rather than durability. Redis eviction policies are not tested here.
+
+Related work was located through a targeted, non-systematic web search combining \textit{DPoP}, \textit{jti}, \textit{replay cache}, \textit{replay detection}, and \textit{durability}/\textit{persistence}. The search serves to position this study, not to establish its novelty or priority. Table~\ref{tab:related} summarizes the closest sources used here; it is not an exhaustive map of the literature.
+
+\begin{table}[H]
+\caption{Position of this study relative to selected related sources.\label{tab:related}}
+\begin{tabularx}{\textwidth}{l X X}
+\toprule
+\textbf{Source} & \textbf{What it addresses} & \textbf{Relation to this study}\\
+\midrule
+RFC 9449 \citep{fett2023} & Server-side storage of \texttt{jti} values to reject replay & Defines the control whose state is tested here\\
+Redis documentation \citep{redisPersistence,redisReplication} & Persistence and replication behavior & Gives the storage behavior from which failure conditions are chosen\\
+Ramos et al. \citep{ramos2024} & Data-loss fault injection with LazyFS, applied to systems including Redis & Provides the fault-injection instrument used for F2\\
+CVE-2026-41707 \citep{springCVE} & Replay after eviction from a size-bounded cache & Another route to losing replay-state; eviction is not tested here\\
+Mancinas Fontalvo \citep{mancinas2026} & Eviction threshold of a bounded in-process replay cache & Leaves the Redis-backed comparison to future work\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+The contribution is therefore stated narrowly: an end-to-end measurement, in one testbed, of whether an exact DPoP replay is accepted after selected Redis failures.
+
+\section{Materials and Methods}
+
+\subsection{Experimental Design}
+
+The unit of analysis is one trial: initialize isolated infrastructure, send a proof, receive the ACK (the server stores the key with \texttt{SET key 1 NX PX}, Redis confirms the write, and the client receives HTTP 200), wait for the ACK-to-fault interval, inject the fault, recover, inspect the state, resend the identical proof, send a fresh proof as a positive control, and clean up. The dataset contains 1230 trials in the cohorts of Table~\ref{tab:cohorts}, each cell with ten repetitions, of which 1170 were produced by one automated workflow on 14--15 December 2026 (UTC). Smoke-test trials are excluded. The F2 refinement and the F3 controlled-lag cohorts were designed after earlier development runs and are exploratory and directed, respectively. The cohorts answer different questions and are not 1230 repetitions of one hypothesis.
+
+The last cohort, F2 start phase, was added on 16 December, after the other results had been analyzed, to check the rule of Section~\ref{sec:posthoc}. It crossed D2 and F2 with a delay of 0 or 1100 ms, inserted after Redis was ready and before the proof was created, and with intervals of 100, 500, and 750 ms, in randomized order. The runner was extended only by this optional delay. The rule, and the expectation that every delayed trial would keep its state, were written into the analysis code before the cohort was run; this was not a public preregistration.
+
+\begin{table}[H]
+\caption{Composition of the experimental cohorts.\label{tab:cohorts}}
+\begin{tabularx}{\textwidth}{l c X r}
+\toprule
+\textbf{Cohort} & \textbf{RQ} & \textbf{Design} & \textbf{Trials}\\
+\midrule
+F1 main & 1 & D1/D2/D3 $\times$ \{100, 500, 2000, 10,000\} ms & 120\\
+F2 extension & 1 & D1/D2/D3 $\times$ \{100, 500, 2000, 10,000\} ms & 120\\
+F3 extension & 1 & D1/D2/D3 $\times$ \{100, 500, 2000, 10,000\} ms & 120\\
+F2 refinement & 1 & D1/D2/D3 $\times$ \{750, 1000, 1250, 1500\} ms & 120\\
+F3 controlled lag & 1 & D1/D2/D3 $\times$ 2 replication conditions $\times$ \{100, 500, 2000, 10,000\} ms & 240\\
+Temporal & 2 & D1, F1, 100 ms; validity \{15, 30, 60\} s $\times$ replay delay \{0, 5, 10, 15, 30, 45, 60\} s & 210\\
+Ledger A & 3 & D1, F1; with/without gate $\times$ 4 intervals & 80\\
+Ledger B & 3 & D1/D3, F1; with/without gate $\times$ 4 intervals & 160\\
+\midrule
+F2 start phase & 1 & D2, F2; pre-proof delay \{0, 1100\} ms $\times$ interval \{100, 500, 750\} ms & 60\\
+\midrule
+\textbf{Total} & & & \textbf{1230}\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Environment and Configuration}
+
+% TODO: check manifest.json of the start-phase run; if Node.js, Docker, kernel, and hardware match, change "The main workflow" to "All runs".
+The main workflow used Node.js v24.15.0 and Docker Engine 29.10.2 (API 1.57) on linux-x64, kernel 7.0.0-48-generic, with 8 CPUs and about 16 GB of memory. Redis 7.4.12 was taken from an image pinned by digest (\texttt{sha256:7b1753b4c5ad\ldots}). LazyFS was pinned to commit \texttt{b85ac4ba2a18}. The configuration of the start-phase cohort fixes the same Redis image and LazyFS commit. The CPU model and the host filesystem were not recorded. Proofs used ES256, HTTP POST, the path \texttt{/resource}, and no nonce. The default proof validity was 60 s and the replay-state TTL 65 s. The configurations were D1 (AOF and RDB disabled), D2 (AOF with \texttt{appendfsync everysec}), and D3 (AOF with \texttt{appendfsync always}).
+
+\subsection{Failure Models}
+
+\begin{itemize}
+    \item \textbf{F1, process crash.} The Redis container was killed with SIGKILL and restarted with the same data directory and configuration. The host page cache was not cleared.
+    \item \textbf{F2, loss of unsynchronized writes.} The Redis data directory was on a LazyFS mount. The LazyFS cache was cleared, Redis was stopped, and Redis was recreated on a fresh mount. This is a proxy, not a physical power outage.
+    \item \textbf{F3, failover.} The primary was killed with SIGKILL and the replica was promoted manually. In the connected condition, the replica stayed attached. In the disconnected condition, the replica was detached before the first proof and the reconnect command was issued immediately before the kill. In all 120 disconnected trials, the snapshot showed the link down, a replica offset of 0, and a primary offset of 156 bytes; the promoted replica therefore held none of the data.
+\end{itemize}
+
+\subsection{Recovery Gate}
+
+For RQ3, the experiment runner closed the resource server's gate before injecting F1. While the gate was closed and Redis was ready again, the runner resent the proof (one probe per trial in Ledger A, five in Ledger B) and expected HTTP 503. It then verified the hash chain of the ledger, restored the acknowledged key with its original absolute expiry, checked the restored state, and opened the gate. The ledger was written by the runner, not by the resource server.
+
+\subsection{Outcome Classification and Validation}
+
+Each replay was classified as O1 (rejected as a replay, state present), O2 (accepted, state absent, proof still valid), O3 (rejected because the proof had expired), O4 (infrastructure failure), or O5 (ambiguous). O2 is the exposure event. The 1170 trials of the main workflow ended in O1 (623), O2 (467), or O3 (80, all in the temporal cohort). The 60 start-phase trials completed with O1 (44) or O2 (16), and none was excluded, giving 667 O1, 483 O2, and 80 O3 outcomes overall. In the main workflow, every first proof was ACKed by Redis and HTTP, every fresh-proof control was accepted, every cleanup was verified, all F2 and F3 trials recorded a successful client reconnection, and the hash chains of all run ledgers were intact. An earlier development execution had revealed a client reconnection defect; it was fixed before the present workflow, and no data from that execution are included. The median difference between actual and planned ACK-to-fault intervals was at most 0.76 ms, except in the F3 controlled-lag cohort (2.33 ms; two trials exceeded 10 ms, maximum 10.4 ms).
+
+\subsection{Analysis}
+
+Proportions are reported with 95\% exact Clopper--Pearson intervals. An observation of 0/10 has an upper bound of 30.8\% and 0/40 of 8.8\%; neither means zero risk. F2 cohorts with different designs are reported separately. In the start-phase cohort, the two delays are compared at each interval with two-sided Fisher exact tests and a Holm correction for three tests. With ten trials per cell, only large differences can be detected. Latency refers to the first request, which precedes the fault; medians and 95th percentiles are reported, and median differences have percentile bootstrap intervals from 10,000 resamples. Absolute latencies are not compared between cohorts because their infrastructure differs.
+
+\section{Results}
+
+\subsection{RQ1: Loss of Replay-State and Exact Replay}
+
+Table~\ref{tab:exposure} summarizes acceptance per scenario. Without persistence (D1), the replay was accepted after every F1 and F2 fault, which follows from the configuration. D3 lost no state under F1 or F2.
+
+\begin{table}[H]
+\caption{Exact replays accepted (O2) per scenario; 40 trials per configuration.\label{tab:exposure}}
+\begin{tabularx}{\textwidth}{X c c c}
+\toprule
+\textbf{Scenario} & \textbf{D1} & \textbf{D2} & \textbf{D3}\\
+\midrule
+F1, process crash & 40 & 0 & 0\\
+F2, extension & 40 & 14 & 0\\
+F2, refinement & 40 & 3 & 0\\
+F3, extension (connected) & 0 & 0 & 0\\
+F3, controlled lag: connected & 0 & 0 & 0\\
+F3, controlled lag: disconnected & 40 & 40 & 40\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Under F2, D2 results depended on the interval (Table~\ref{tab:d2window}).
+
+\begin{table}[H]
+\caption{Exact replay acceptance for D2 under F2.\label{tab:d2window}}
+\begin{tabularx}{\textwidth}{X c c c}
+\toprule
+\textbf{Cohort} & \textbf{Interval (ms)} & \textbf{Accepted} & \textbf{Proportion (95\% CI)}\\
+\midrule
+Extension & 100 & 9/10 & 0.90 (0.555--0.997)\\
+Extension & 500 & 5/10 & 0.50 (0.187--0.813)\\
+Refinement & 750 & 3/10 & 0.30 (0.067--0.652)\\
+Refinement & 1000, 1250, 1500 & 0/10 each & 0.00 (0--0.308)\\
+Extension & 2000, 10,000 & 0/10 each & 0.00 (0--0.308)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsubsection{Post Hoc Explanation of the D2/F2 Proportions}\label{sec:posthoc}
+
+Redis 7.4.12 initializes the time of the last AOF fsync to the start time truncated to whole seconds, and with \texttt{everysec} it schedules the next fsync once at least 1000 ms have passed since that value \citep{redisSource}. In this testbed, every trial started a new Redis instance, and the first proof was ACKed shortly afterwards (median 23 ms, maximum 63 ms after the server's initialization log entry). The first fsync was therefore expected at the next wall-clock second boundary. The resulting rule, \textit{the write is lost only if the LazyFS cache is cleared within the same wall-clock second as the Redis start}, matched all 80 D2/F2 trials: all 17 predicted losses were O2 and all 63 predicted survivals were O1. The 50 trials with intervals of 1000 ms or more cannot test the rule, because their fault necessarily fell in a later second; the informative evidence is the 30 trials at 100, 500, and 750 ms (17 losses and 13 survivals).
+
+The rule was derived after the outcomes were known and uses logged timestamps, so it is an explanation rather than a confirmatory test. It suggests that the observed proportions mainly reflect where the start of each instance fell within a second. In a long-running server, the fsync schedule is set by earlier synchronizations and can be delayed by slow storage. The values 0.90, 0.50, and 0.30 should therefore not be used as risk estimates for D2.
+
+\subsubsection{Check of the Rule in a Further Cohort}
+
+The rule matched all 60 start-phase trials (16 predicted losses and 44 predicted survivals). The two halves of the cohort test different things. The 30 undelayed trials test the second boundary itself: the rule separated 16 losses from 14 survivals, and all 30 outcomes agreed. The 30 delayed trials test whether the age of the server, rather than the interval, governs survival; in the earlier cohorts a longer interval also meant an older server at the fault, so the two were confounded. All 30 delayed trials kept their state, as predicted (Table~\ref{tab:startphase}). Without the delay, the loss proportions resembled those of the earlier cohorts. The median server age at the ACK was 23--27 ms without the delay and about 1.13 s with it. The difference between delays was clear at 100 ms (Fisher $p=0.00012$; Holm-adjusted $p=0.00036$), but not after correction at 500 ms ($p=0.033$; adjusted $0.065$) or at 750 ms ($p=0.47$). With ten trials per cell, the last two results do not show that the delay had no effect; the agreement between prediction and outcome carries the evidence.
+
+\begin{table}[H]
+\caption{Exact replay acceptance in the F2 start-phase cohort (D2), with 95\% Clopper--Pearson intervals.\label{tab:startphase}}
+\begin{tabularx}{\textwidth}{X c c c}
+\toprule
+\textbf{Delay before first write} & \textbf{100 ms} & \textbf{500 ms} & \textbf{750 ms}\\
+\midrule
+0 ms & 9/10 (0.555--0.997) & 5/10 (0.187--0.813) & 2/10 (0.025--0.556)\\
+1100 ms & 0/10 (0--0.308) & 0/10 (0--0.308) & 0/10 (0--0.308)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+In the delayed trials, the fault necessarily fell in a later second than the Redis start, so the rule predicted survival for all of them. Their result is consistent with the source code: when at least 1000 ms have passed since the recorded fsync time, Redis schedules a sync together with the next write \citep{redisSource}. The same condition is also evaluated in each event-loop iteration when no write is pending but unsynchronized data remain \citep{redisSource}, so a fault immediately after a second boundary could still precede the synchronization. No such mismatch occurred in the 140 D2/F2 trials covered by the rule, but the position of the fault relative to the boundary was not controlled. The experiment observed survival of the state, not the time of the synchronization itself.
+
+\subsubsection{Failover}
+
+With a connected replica, replay-state survived promotion in every configuration, including D1. When the promoted replica had not received the write, the replay was accepted in all 40 trials per configuration, including D3. Local persistence on the primary cannot preserve a write on a node that never received it. This is a constructed condition and does not estimate how often failover loses writes.
+
+\subsubsection{Latency}
+
+Under F1 and F3, D3 added about 1.2--1.4 ms to the median Redis write relative to D2 (Table~\ref{tab:latency}). In the two LazyFS cohorts the difference was below 0.1 ms, so write cost depended strongly on the storage setup, and the LazyFS figures should not be read as the cost of synchronizing to a device. The D3 minus D2 difference in DPoP verification latency, a stage that does not use Redis, had an interval including zero in every cohort.
+
+\begin{table}[H]
+\caption{First-request Redis write latency (ms, median/P95) and D3 minus D2 median difference (95\% CI).\label{tab:latency}}
+\begin{tabularx}{\textwidth}{l c c c X}
+\toprule
+\textbf{Cohort} & \textbf{D1} & \textbf{D2} & \textbf{D3} & \textbf{D3$-$D2}\\
+\midrule
+F1 main & 0.570/0.773 & 0.577/0.789 & 1.789/2.464 & 1.212 (1.131 to 1.305)\\
+F2 extension (LazyFS) & 0.515/0.753 & 0.684/0.970 & 0.782/1.130 & 0.097 (0.072 to 0.134)\\
+F2 refinement (LazyFS) & 0.511/0.750 & 0.701/1.038 & 0.773/1.287 & 0.071 (0.015 to 0.122)\\
+F3 extension & 0.792/0.934 & 0.781/0.977 & 2.162/2.864 & 1.382 (1.313 to 1.493)\\
+F3 controlled lag & 0.742/0.894 & 0.800/0.943 & 2.054/2.470 & 1.255 (1.220 to 1.324)\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{RQ2: Temporal Bound of the Replay Window}
+
+With replay-state lost (D1, F1), outcomes followed the proof age in all 210 trials: the replay was accepted while the age was below the validity period and rejected as expired (O3) otherwise (Table~\ref{tab:temporal}). The 65 s replay-state TTL does not matter once the entry is gone. This behavior is expected from the verifier and confirms it in the testbed; it is not an independent estimate of an exploitation window. The exact boundary was not sampled, only bracketed: for validity periods of 15, 30, and 60 s, the oldest accepted proofs were 11.3, 16.2, and 46.3 s old and the youngest rejected ones 15.5, 30.8, and 60.5 s old.
+
+\begin{table}[H]
+\caption{Exact replays accepted by validity period and added replay delay (10 trials per cell).\label{tab:temporal}}
+\begin{tabularx}{\textwidth}{X c c c c c c c}
+\toprule
+\textbf{Validity / delay (s)} & \textbf{0} & \textbf{5} & \textbf{10} & \textbf{15} & \textbf{30} & \textbf{45} & \textbf{60}\\
+\midrule
+15 & 10 & 10 & 10 & 0 & 0 & 0 & 0\\
+30 & 10 & 10 & 10 & 10 & 0 & 0 & 0\\
+60 & 10 & 10 & 10 & 10 & 10 & 10 & 0\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{RQ3: Ledger-Based Restoration with a Recovery Gate}
+
+In D1, the replay was accepted in 80/80 trials without the gate and in 0/80 with it (40/40 versus 0/40 in each ledger cohort). In D3, no replay was accepted with or without the gate, because the state survived F1. All 440 probes sent while the gate was closed received HTTP 503.
+
+Median service downtime, from the fault request until Redis was ready, was 266--272 ms in all cells. The gate remained closed for a median of 288 ms in Ledger A and 320 ms in Ledger B, including restoration medians of 17 and 34 ms. These medians are not constants of the mechanism: each run used one growing ledger that was verified in full at every restoration. Restoration time rose from about 3 to 31 ms in Ledger A and from 4 to 60 ms in Ledger B, roughly 0.3 ms per preceding trial ($r = 0.93$ and $0.94$).
+
+\section{Discussion}
+
+The results separate three durability boundaries. Among the tested configurations, surviving a process crash required AOF. Surviving the loss of unsynchronized writes required that the write had been synchronized, which D3 ensured and D2 ensured only after its next fsync. Surviving failover required that the promoted replica had received the write, which no local persistence setting guarantees. A configuration judged safe against one failure model is therefore not necessarily safe against another.
+
+The D2/F2 analysis also has a methodological lesson. A testbed that starts a fresh server for every trial and writes immediately can align every trial with the server's internal schedule, and delaying the first write by 1100 ms removed the observed losses. Studies of periodic synchronization should therefore control and report that age. The absence of loss in the delayed trials does not make D2 safe for a long-running server: the delayed write followed an idle period, whereas under continuous traffic a write can arrive shortly after an earlier synchronization and remain unsynchronized until the next one. That situation was not tested.
+
+The proof validity period limits how long a lost entry can be exploited, so a shorter period narrows the window at the price of less tolerance for delay and clock differences. It does not close the window. Binding to the method, URI, and access token does not stop an \textit{exact} replay by design; this study did not vary any binding mechanism, including nonces.
+
+The ledger result shows that restoration can prevent replay under favorable conditions, but it does not show that the design is deployable. The runner knew when the fault would occur and closed the gate beforehand; a real system must detect failure and close the gate without accepting requests in between. The ledger was written after the client received its response, resided outside the failed component, and only the current trial's key was restored. A production design would have to write the ledger durably before acknowledging, which adds latency that was not measured, and would need compaction of expired entries. Simpler alternatives include rejecting proofs issued before the recovery time for one validity period, or requiring a fresh DPoP nonce after recovery \citep{fett2023}. Redis \texttt{WAIT} can require replica acknowledgment but does not by itself provide strong consistency \citep{redisReplication}. None of these alternatives was tested.
+
+\subsection{Limitations}
+
+Each cell has only ten repetitions. All trials ran on one host with one Redis version, a loopback network, one proof per trial, and no concurrent load. F2 is a LazyFS proxy and does not establish device behavior under power loss. The D2/F2 rule was derived post hoc and checked in only one further cohort on the same testbed, with two delays, intervals of at least 100 ms, and an idle server; the measured proportions are specific to fresh instances. F3 covers only two extreme conditions, fully connected and holding no data. The temporal cohort covers only D1 and F1 and no exact boundary values. The recovery gate was tested only under F1. Eviction, RDB snapshots, Redis Sentinel and Cluster, and end-of-TTL behavior were not tested. The literature search was targeted rather than systematic, so relevant work may have been missed. The CPU model and filesystem were not recorded.
+
+\section{Conclusions}
+
+Acknowledged DPoP replay-state was lost, and an identical proof accepted again, after a restart without persistence, after loss of unsynchronized writes under AOF \texttt{everysec}, and after promotion of a replica that had not received the write, the last even with AOF \texttt{always}. The \texttt{everysec} proportions measured on fresh instances were consistent with the testbed's start timing, and a further cohort with predictions fixed in advance agreed with this explanation within the same testbed. They should not be read as general risk estimates. Once state was lost, the proof validity period bounded the replay window. Ledger restoration behind a fail-closed gate prevented replay after F1 in an idealized setup, with restoration time that grew with ledger size.
+
+Future work should measure the \texttt{everysec} loss window under continuous write traffic, inject failover at naturally occurring replication lag, trigger the recovery gate from automatic failure detection, and measure the cost of a durable ledger under load.
+
+% ---------------------------------------------------------------------------
+% Back-matter statements: commented out for now (course assignment draft).
+% Uncomment and complete these before any real submission.
+% ---------------------------------------------------------------------------
+%\authorcontributions{Conceptualization, Mohammad Nasyikh Al-Qusyairy; methodology, Mohammad Nasyikh Al-Qusyairy; software, Mohammad Nasyikh Al-Qusyairy; validation, Mohammad Nasyikh Al-Qusyairy; formal analysis, Mohammad Nasyikh Al-Qusyairy; investigation, Mohammad Nasyikh Al-Qusyairy; data curation, Mohammad Nasyikh Al-Qusyairy; writing---original draft preparation, Mohammad Nasyikh Al-Qusyairy; writing---review and editing, Mohammad Nasyikh Al-Qusyairy. The author has read and agreed to the published version of the manuscript.}
+%\funding{This research received no external funding.}
+%\institutionalreview{Not applicable. This study is a software experiment and does not involve human or animal subjects.}
+%\informedconsent{Not applicable.}
+%\dataavailability{The raw experimental data and the analysis notebook were used as the basis for the results. A public repository link has not yet been included and must be added before submission so that the results can be reproduced.}
+%\conflictsofinterest{The author declares no conflict of interest.}
+
+\begin{adjustwidth}{-\extralength}{0cm}
+\reftitle{References}
+\begin{thebibliography}{999}
+
+\bibitem[Fett et~al.(2023)]{fett2023}
+Fett, D.; Campbell, B.; Bradley, J.; Lodderstedt, T.; Jones, M.; Waite, D.
+OAuth 2.0 Demonstrating Proof of Possession (DPoP).
+\textit{RFC 9449}, Internet Engineering Task Force, September 2023.
+\url{https://doi.org/10.17487/RFC9449}.
+
+\bibitem[Redis(2026a)]{redisPersistence}
+Redis.
+Redis Persistence.
+Redis Documentation.
+Available online: \url{https://redis.io/docs/latest/operate/oss_and_stack/management/persistence/} (accessed on 15 December 2026).
+
+\bibitem[Redis(2026b)]{redisReplication}
+Redis.
+Redis Replication.
+Redis Documentation.
+Available online: \url{https://redis.io/docs/latest/operate/oss_and_stack/management/replication/} (accessed on 15 December 2026).
+
+\bibitem[Pillai et~al.(2014)]{pillai2014}
+Pillai, T.S.; Chidambaram, V.; Alagappan, R.; Al-Kiswany, S.; Arpaci-Dusseau, A.C.; Arpaci-Dusseau, R.H.
+All File Systems Are Not Created Equal: On the Complexity of Crafting Crash-Consistent Applications.
+In \textit{Proceedings of the 11th USENIX Symposium on Operating Systems Design and Implementation (OSDI)}, Broomfield, CO, USA, 6-8 October 2014, pp. 433-448.
+Available online: \url{https://www.usenix.org/conference/osdi14/technical-sessions/presentation/pillai}.
+
+\bibitem[Chidambaram et~al.(2012)]{chidambaram2012}
+Chidambaram, V.; Sharma, T.; Arpaci-Dusseau, A.C.; Arpaci-Dusseau, R.H.
+Consistency Without Ordering.
+In \textit{Proceedings of the 10th USENIX Conference on File and Storage Technologies (FAST)}, San Jose, CA, USA, 14-17 February 2012.
+Available online: \url{https://www.usenix.org/conference/fast12/consistency-without-ordering}.
+
+\bibitem[Ramos et~al.(2024)]{ramos2024}
+Ramos, M.; Azevedo, J.; Kingsbury, K.; Pereira, J.; Esteves, T.; Macedo, R.; Paulo, J.
+When Amnesia Strikes: Understanding and Reproducing Data Loss Bugs with Fault Injection.
+\textit{Proc. VLDB Endow.} \textbf{2024}, \textit{17}, 3017--3030.
+\url{https://doi.org/10.14778/3681954.3681980}.
+
+\bibitem[Assad et~al.(2024)]{assad2024}
+Assad, M.; Meiklejohn, C.S.; Miller, H.; Krusche, S.
+Can My Microservice Tolerate an Unreliable Database? Resilience Testing with Fault Injection and Visualization.
+In \textit{Proceedings of the 2024 ACM/IEEE 46th International Conference on Software Engineering: Companion}, 2024, pp. 54--58.
+\url{https://doi.org/10.1145/3639478.3640021}.
+
+\bibitem[Wu et~al.(2025)]{wu2025}
+Wu, Z.; Liang, J.; Fu, J.; Deng, W.; Jiang, Y.
+Fawkes: Finding Data Durability Bugs in DBMSs via Recovered Data State Verification.
+In \textit{Proceedings of the ACM SIGOPS 31st Symposium on Operating Systems Principles (SOSP '25)}, 2025, pp. 670--684.
+\url{https://doi.org/10.1145/3731569.3764841}.
+
+\bibitem[Li et~al.(2021)]{li2021}
+Li, T.; Chandramouli, B.; Faleiro, J.M.; Madden, S.; Kossmann, D.
+Asynchronous Prefix Recoverability for Fast Distributed Stores.
+In \textit{Proceedings of the ACM SIGMOD International Conference on Management of Data (SIGMOD '21)}, 2021, pp. 1090--1102.
+\url{https://doi.org/10.1145/3448016.3458454}.
+
+\bibitem[Spring Security(2026a)]{springDPoPReplayValidator}
+Spring Security.
+Package \texttt{org.springframework.security.oauth2.jwt} (\texttt{DPoPProofReplayValidator}).
+API Documentation.
+Available online: \url{https://docs.spring.io/spring-security/reference/api/java/org/springframework/security/oauth2/jwt/package-summary.html} (accessed on 16 December 2026).
+
+\bibitem[Spring Security(2026b)]{springCVE}
+Spring.
+CVE-2026-41707: Spring Security \texttt{DPoPProofJwtDecoderFactory} Vulnerable to DPoP Proof Replay.
+Available online: \url{https://spring.io/security/cve-2026-41707} (accessed on 16 December 2026).
+
+\bibitem[Mancinas Fontalvo(2026)]{mancinas2026}
+Mancinas Fontalvo, S.E.
+Operational Realities of Sender-Constrained OAuth: Replay-State Scaling Thresholds and Silent Binding Failures in Distributed Resource-Server Deployments.
+Manuscript, 2026.
+Available online: \url{https://sergioemancinas.com/papers/mancinas-sender-constrained-oauth-2026.pdf} (accessed on 16 December 2026).
+
+\bibitem[Redis(2026c)]{redisSource}
+Redis.
+Redis 7.4.12 Source Code, \texttt{src/server.c} and \texttt{src/aof.c}.
+Available online: \url{https://github.com/redis/redis/tree/7.4.12/src} (accessed on 16 December 2026).
+
+\end{thebibliography}
+\end{adjustwidth}
+
+\end{document}
