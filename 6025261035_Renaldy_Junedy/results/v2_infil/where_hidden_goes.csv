@@ -1,0 +1,9 @@
+feature_set,arm_name,hidden_family,to_Unknown,to_Bot,to_Brute Force,to_DoS/DDoS,to_Normal,to_PortScan,to_Web Attack
+A,masv_smote,Infiltration,0.1296,0.0741,0.0,0.0,0.7963,0.0,0.0
+A,none,Infiltration,0.037,0.0,0.0,0.0,0.963,0.0,0.0
+A,openset_masv_smote,Infiltration,0.0,0.0,0.0,0.0,1.0,0.0,0.0
+A,smote,Infiltration,0.0,0.0185,0.037,0.0,0.9259,0.0185,0.0
+B,masv_smote,Infiltration,0.1481,0.0185,0.0,0.0,0.8333,0.0,0.0
+B,none,Infiltration,0.037,0.0,0.0185,0.0,0.9444,0.0,0.0
+B,openset_masv_smote,Infiltration,0.037,0.0185,0.0,0.0,0.9444,0.0,0.0
+B,smote,Infiltration,0.037,0.0185,0.0,0.1111,0.7778,0.0,0.0556

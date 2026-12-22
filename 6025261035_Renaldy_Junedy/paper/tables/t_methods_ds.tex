@@ -1,0 +1,17 @@
+\adjustbox{max width=\linewidth}{%
+\begin{tabular}{lrrrrrrrr}
+\toprule
+ & \multicolumn{2}{c}{CICIDS-2017} & \multicolumn{2}{c}{CSE-CIC-IDS2018} & \multicolumn{2}{c}{UNSW-NB15} & \multicolumn{2}{c}{VeReMi}\\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}
+Method & AUROC & ZD@5\% & AUROC & ZD@5\% & AUROC & ZD@5\% & AUROC & ZD@5\%\\
+\midrule
+MSP & 0.534 & 0.164 & 0.731 & 0.040 & 0.713 & 0.149 & 0.511 & 0.044\\
+Energy & 0.676 & 0.185 & 0.792 & 0.371 & 0.737 & 0.240 & 0.496 & 0.107\\
+Maha.\ (features) & 0.500 & 0.190 & 0.570 & 0.164 & 0.494 & 0.168 & 0.533 & 0.211\\
+Maha.\ (logits) & 0.724 & 0.245 & 0.800 & 0.539 & 0.735 & 0.155 & 0.774 & 0.333\\
+$k$NN & 0.755 & 0.289 & 0.800 & 0.554 & 0.711 & 0.277 & 0.521 & 0.209\\
+Isolation Forest & 0.401 & 0.110 & 0.476 & 0.084 & 0.401 & 0.002 & 0.488 & 0.123\\
+Shortcut-dropout & 0.683 & 0.175 & 0.799 & 0.337 & 0.743 & 0.259 & 0.413 & 0.072\\
+\bottomrule
+\end{tabular}
+}

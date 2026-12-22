@@ -1,0 +1,21 @@
+feature_set,arm_name,hidden_family,to_Unknown,to_Bot,to_Brute Force,to_DoS/DDoS,to_Infiltration,to_Normal,to_PortScan,to_Web Attack
+A,masv_smote,Bot,0.0256,0.0,0.0,0.0,0.0,0.9744,0.0,0.0
+A,masv_smote,Brute Force,0.1748,0.0,0.0,0.0,0.0,0.8252,0.0,0.0
+A,masv_smote,DoS/DDoS,0.0332,0.0,0.0,0.0,0.0,0.9651,0.0008,0.0009
+A,masv_smote,PortScan,0.0191,0.0004,0.0,0.0001,0.0,0.9804,0.0,0.0
+A,masv_smote,Web Attack,0.0064,0.0009,0.0,0.0193,0.0,0.0835,0.8899,0.0
+A,openset_masv_smote,Bot,0.0,0.0,0.0,0.0,0.0,1.0,0.0,0.0
+A,openset_masv_smote,Brute Force,0.1959,0.0,0.0,0.0,0.0,0.8035,0.0006,0.0
+A,openset_masv_smote,DoS/DDoS,0.1213,0.0001,0.0019,0.0,0.0005,0.8729,0.0004,0.0029
+A,openset_masv_smote,PortScan,0.0322,0.0,0.0,0.0001,0.0,0.9677,0.0,0.0
+A,openset_masv_smote,Web Attack,0.3294,0.0,0.0,0.0138,0.0,0.6569,0.0,0.0
+B,masv_smote,Bot,0.0297,0.0,0.0,0.0,0.0,0.9703,0.0,0.0
+B,masv_smote,Brute Force,0.2741,0.0,0.0,0.0,0.0,0.7259,0.0,0.0
+B,masv_smote,DoS/DDoS,0.0439,0.0,0.0,0.0,0.0,0.9561,0.0,0.0
+B,masv_smote,PortScan,0.004,0.0,0.0,0.0001,0.0,0.9959,0.0,0.0
+B,masv_smote,Web Attack,0.4257,0.0,0.0,0.0018,0.0,0.5725,0.0,0.0
+B,openset_masv_smote,Bot,0.0307,0.0,0.0,0.0,0.0,0.9693,0.0,0.0
+B,openset_masv_smote,Brute Force,0.2182,0.0,0.0,0.0,0.0,0.7815,0.0001,0.0001
+B,openset_masv_smote,DoS/DDoS,0.0,0.0054,0.001,0.0,0.0,0.9652,0.0217,0.0067
+B,openset_masv_smote,PortScan,0.0051,0.0,0.0,0.0002,0.0,0.9947,0.0,0.0
+B,openset_masv_smote,Web Attack,0.0,0.0,0.0,0.0018,0.0,0.9972,0.0009,0.0

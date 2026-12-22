@@ -1,0 +1,16 @@
+feature_set,fpr,arm_name,hidden_family,to_Unknown,to_Bot,to_Brute Force,to_DoS/DDoS,to_Infiltration,to_Normal,to_PortScan
+B,0.005,d_gate,Web Attack,0.0927,0.0009,0.0055,0.0266,0.0,0.1294,0.745
+B,0.005,energy,Web Attack,0.0349,0.0,0.0,0.6761,0.0,0.1349,0.1541
+B,0.005,iforest,Web Attack,0.0046,0.0,0.0,0.678,0.0,0.1633,0.1541
+B,0.005,none,Web Attack,0.8624,0.0,0.0,0.0367,0.0,0.1009,0.0
+B,0.005,openset_masv_smote,Web Attack,0.1275,0.0009,0.0046,0.0266,0.0,0.1284,0.7119
+B,0.01,d_gate,Web Attack,0.1339,0.0009,0.0046,0.0266,0.0,0.122,0.7119
+B,0.01,energy,Web Attack,0.0367,0.0,0.0,0.6761,0.0,0.133,0.1541
+B,0.01,iforest,Web Attack,0.0046,0.0,0.0,0.678,0.0,0.1633,0.1541
+B,0.01,none,Web Attack,0.9165,0.0,0.0,0.0028,0.0,0.0807,0.0
+B,0.01,openset_masv_smote,Web Attack,0.1468,0.0009,0.0046,0.0266,0.0,0.1128,0.7083
+B,0.05,d_gate,Web Attack,0.2284,0.0009,0.0028,0.0266,0.0,0.0734,0.6679
+B,0.05,energy,Web Attack,0.0459,0.0,0.0,0.6743,0.0,0.1257,0.1541
+B,0.05,iforest,Web Attack,0.045,0.0,0.0,0.6771,0.0,0.1239,0.1541
+B,0.05,none,Web Attack,0.9229,0.0,0.0,0.0,0.0,0.0771,0.0
+B,0.05,openset_masv_smote,Web Attack,0.2211,0.0009,0.0018,0.0266,0.0,0.1073,0.6422

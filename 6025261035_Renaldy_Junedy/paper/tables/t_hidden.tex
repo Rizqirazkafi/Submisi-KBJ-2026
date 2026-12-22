@@ -1,0 +1,29 @@
+\begin{tabular}{llrrcl}
+\toprule
+ & & & & Already in & \\
+Dataset & Held-out family & Dup. (\%) & Confl. (\%) & training A / \textbf{B} / C (\%) & Training label\\
+\midrule
+CICIDS-2017 & DoS/DDoS & 15.4 & 1.1 & 1.0 / \textbf{1.0} / 13.8 & Normal (100\%) \\
+ & PortScan & 98.9 & 45.9 & 0.2 / \textbf{43.1} / 43.1 & Normal (100\%) \\
+ & Brute Force & 35.8 & 0.0 & 0.0 / \textbf{0.0} / 22.4 & -- \\
+ & Web Attack & 1.9 & 0.0 & 0.0 / \textbf{0.0} / 8.0 & -- \\
+ & Bot & 30.8 & 5.0 & 0.0 / \textbf{3.8} / 37.6 & Normal (100\%) \\
+\midrule
+CSE-CIC-IDS2018 & DoS/DDoS & 39.3 & 18.8 & 18.8 / \textbf{18.8} / 19.8 & Brute Force (100\%) \\
+ & Brute Force & 74.9 & 50.0 & 50.0 / \textbf{50.0} / 50.0 & DoS/DDoS (100\%) \\
+ & Web Attack & 12.1 & 0.3 & 0.1 / \textbf{0.3} / 28.1 & Infiltration (67\%) \\
+ & Bot & 49.2 & 0.2 & 0.0 / \textbf{0.2} / 45.6 & Normal (59\%) \\
+\midrule
+UNSW-NB15 & Generic & 97.9 & 0.8 & 0.8 / \textbf{0.8} / 0.8 & Exploits (43\%) \\
+ & Exploits & 49.7 & 39.8 & 39.7 / \textbf{39.7} / 39.7 & DoS (59\%) \\
+ & Fuzzers & 25.6 & 11.4 & 10.8 / \textbf{10.8} / 10.9 & Exploits (34\%) \\
+ & DoS & 80.1 & 79.5 & 79.3 / \textbf{79.3} / 79.3 & Exploits (66\%) \\
+ & Reconnaissance & 44.0 & 18.0 & 17.8 / \textbf{17.8} / 25.2 & Exploits (48\%) \\
+\midrule
+VeReMi & ConstPos & 6.6 & 0.0 & 0.0 / \textbf{0.0} / 2.3 & -- \\
+ & ConstOffset & 6.6 & 0.0 & 0.0 / \textbf{0.0} / 2.7 & -- \\
+ & RandPos & 0.0 & 0.0 & 0.0 / \textbf{0.0} / 0.0 & -- \\
+ & RandOffset & 0.0 & 0.0 & 0.0 / \textbf{0.0} / 0.0 & -- \\
+ & EventualStop & 0.0 & 0.0 & 0.0 / \textbf{0.0} / 0.0 & -- \\
+\bottomrule
+\end{tabular}
