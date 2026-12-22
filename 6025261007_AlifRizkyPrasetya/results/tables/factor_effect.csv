@@ -1,0 +1,7 @@
+factor,levels,lowest_level,lowest_PSNR,highest_level,highest_PSNR,difference_dB,eta_squared_percent
+Payload size (kb),4,100,54.821377,1,73.833853,19.012475,60.551613
+k,5,5,53.698752,1,69.665816,15.967064,38.787519
+Cover image,8,MRI-Brain,62.013082,Baboon,63.462466,1.449384,0.384465
+Message,10,binary-2,62.438367,text-3,63.121525,0.683159,0.109048
+Generator,7,NumPy PCG64DXSM,62.779335,NumPy MT19937,62.779392,5.7e-05,0.0
+Seed,20,974224,62.779318,819216,62.779429,0.000111,0.0

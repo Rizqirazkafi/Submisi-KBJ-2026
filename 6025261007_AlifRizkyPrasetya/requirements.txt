@@ -1,0 +1,7 @@
+# Tested with Python 3.12.3
+numpy==2.5.4
+opencv-python-headless==5.0.0.93
+scikit-image==0.26.0
+matplotlib==3.11.2
+pandas==3.0.6
+ipykernel==7.4.0

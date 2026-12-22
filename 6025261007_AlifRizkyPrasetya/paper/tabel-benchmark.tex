@@ -1,0 +1,19 @@
+\begin{table}[htbp]
+\centering
+\caption{Mean PSNR (dB), MSE, and SSIM of IRJT-Secure~\cite{irjt} and the proposed method.}
+\label{tab:bench}
+\small
+\begin{tabular}{@{}c rrr rr rr@{}}
+\toprule
+ & \multicolumn{3}{c}{PSNR} & \multicolumn{2}{c}{MSE} & \multicolumn{2}{c}{SSIM}\\
+\cmidrule(lr){2-4}\cmidrule(lr){5-6}\cmidrule(l){7-8}
+$k$ & \cite{irjt} & Ours & Gain & \cite{irjt} & Ours & \cite{irjt} & Ours\\
+\midrule
+1 & 51.046 & 66.176 & +15.13 & 0.5115 & 0.0241 & 0.9927 & 0.9997\\
+2 & 50.909 & 64.314 & +13.41 & 0.5281 & 0.0368 & 0.9925 & 0.9996\\
+3 & 50.471 & 60.315 & +9.84 & 0.5869 & 0.0936 & 0.9921 & 0.9990\\
+4 & 49.337 & 55.476 & +6.14 & 0.7802 & 0.2859 & 0.9908 & 0.9974\\
+5 & 46.985 & 50.255 & +3.27 & 1.4481 & 0.9529 & 0.9878 & 0.9937\\
+\bottomrule
+\end{tabular}
+\end{table}
