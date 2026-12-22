@@ -80,18 +80,22 @@
 \graphicspath{{./Definitions/}{./Figures/}{./Figure/}{./figures/}{./figure/}}
 \RequirePackage[normalem]{ulem} % \uuline in abstract
 \RequirePackage{wasysym}
-\RequirePackage{mathcomp} % permille
+\IfFileExists{mathcomp.sty}{\RequirePackage{mathcomp}}{} % permille
 \RequirePackage{pifont}
 \RequirePackage{bm}
-\RequirePackage{bbm}
+\IfFileExists{bbm.sty}{\RequirePackage{bbm}}{}
 \makeatletter
 \def\T@n@@nc@d@ngM@cr@M@d{}
 \def\LY@n@@nc@d@ngM@cr@M@d{}
 \let\mdpi@orignewcommand\newcommand
 \let\newcommand\providecommand
-\RequirePackage{verse}
-\let\newcommand\mdpi@orignewcommand
-\renewcommand*{\theHpoemline}{\arabic{verse@envctr}.\arabic{poemline}}
+\IfFileExists{verse.sty}{%
+  \RequirePackage{verse}%
+  \let\newcommand\mdpi@orignewcommand
+  \renewcommand*{\theHpoemline}{\arabic{verse@envctr}.\arabic{poemline}}%
+}{%
+  \let\newcommand\mdpi@orignewcommand
+}
 \newsavebox\foobox
 \newcommand{\slantbox}[2][.2]{\mbox{%
         \sbox{\foobox}{#2}%
@@ -1068,7 +1072,7 @@
 			\fancyfoot[L]{
 			\fontsize{8}{8}\selectfont
 			\ifthenelse{\equal{\@status}{submit}}{%
-				Version {\@ \today} submitted to {\em \journalname}%
+				Version {\@ \today}%
 				}{%
 				{\em\journalname\ }{\bfseries\@pubyear}, {\em \@pubvolume}, %
 				\ifthenelse{\equal{\@continuouspages}{\@empty}}{%
@@ -1081,9 +1085,10 @@
 			\fancyfoot[R]{
 			\fontsize{8}{8}\selectfont
 			{%
-			}{\url{https://doi.org/\@doinum}}}%
+			}%
 		}
 	}
+}
 }
 
 %%%% Maketitle part 1: Logo, Arttype, Title, Author
@@ -1120,30 +1125,26 @@
 			\OR \equal{\@arttype}{Book}
 			\OR \equal{\@arttype}{Monograph}}{}{
 				\vspace{-2pt}%
-				\ifthenelse{\equal{\@status}{submit}}{%	
-				\vspace{5pt}%
-					\hfill \href{https://www.mdpi.com}{%
-					\includegraphics[height=1cm]{Definitions/logo-mdpi.eps}}%
-					}{
+				\ifthenelse{\equal{\@status}{submit}}{}{%
 					\href{https://www.mdpi.com/journal/\@journal}{
 					\includegraphics[height=1.2cm]{Definitions/\@journal-logo.eps}}%
 					\hfill
 					\ifthenelse{\equal{\@IsAssociation}{\@empty} \OR \isundefined{\@IsAssociation}}{%
 					\ifthenelse{\equal{\@journal}{ijom}}{%
-						\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-ijom.eps}}
+						{}
 						}{
 					\ifthenelse{\equal{\@journal}{siuj}}{%
-						\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-siuj.eps}}
+						{}
 						}{
 						\ifthenelse{\equal{\@journal}{scipharm}}{%
-							\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-scipharm.eps}}%
+							{}%
 						}{%
-							\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi.eps}}%
+							{}%
 							}			
 				                 }%				
 				            }%				
 				        }{	
-				\href{https://www.mdpi.com}{\includegraphics[height=1cm]{Definitions/logo-mdpi-\@journal.eps}}%	
+				{}%	
 				      }%		
 			      }%	
 				\par
@@ -2134,8 +2135,8 @@
 	\OR \equal{\@arttype}{Monograph}}{%
 		}{%
 		\fontsize{8}{8}\selectfont%
-		\ifthenelse{\equal{\@status}{submit}}{%
-		      \vspace{2pt}Version {\@ \today} submitted to {\em \journalname}%
+			\ifthenelse{\equal{\@status}{submit}}{%
+			      \vspace{2pt}Version {\@ \today}%
 			}{%
 			\ifthenelse{\equal{\@arttype}{Supfile}}{%
 			{\em \journalname} {\bfseries \@pubyear}, {\em \@pubvolume}, %
@@ -2182,15 +2183,7 @@
 	}
 }
 
-\isBookContribution{%
-    }{%
-      \isPreprints{}{%
-        \rfoot{%
-	   \fontsize{8}{8}\selectfont%
-	  {\url{https://doi.org/\@doinum}}%
-     }
-  }
-}
+\isBookContribution{}{}
 
 %%%% Article type "Retraction"
 \def\@retractiondate{}% Date that the retraction notice was published
@@ -2276,7 +2269,7 @@
 		}{%
 		\ifthenelse{\equal{\@status}{submit}}{%
 			\raggedright\textbf{Copyright: }\copyright{} {\@ \the\year} by the \@authornum. %
-			Submitted to {\em\journalname} for possible open access publication under the terms and %
+			Submitted for possible open access publication under the terms and %
                    conditions of the %
 			}{%
 			{\raggedright\textbf{Copyright:} \copyright \ {\@copyrightyear} by the \@authornum. %
