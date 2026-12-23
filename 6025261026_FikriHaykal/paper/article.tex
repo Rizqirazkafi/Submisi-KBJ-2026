@@ -1,0 +1,547 @@
+\documentclass[journal]{IEEEtran}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs,array}
+\usepackage{cite}
+\usepackage{url}
+\usepackage[table]{xcolor}
+\usepackage{newunicodechar}
+\definecolor{peecol}{HTML}{2F6DB5}
+\definecolor{decol}{HTML}{D9822B}
+\usepackage[hidelinks]{hyperref}
+% Characters the kernel defines for text only, made to work in math too
+\DeclareUnicodeCharacter{00B1}{\ensuremath{\pm}}
+\DeclareUnicodeCharacter{00B7}{\ensuremath{\cdot}}
+\DeclareUnicodeCharacter{00D7}{\ensuremath{\times}}
+\DeclareUnicodeCharacter{2026}{\ensuremath{\dots}}
+\DeclareUnicodeCharacter{2192}{\ensuremath{\rightarrow}}
+\newunicodechar{Δ}{\ensuremath{\Delta}}
+\newunicodechar{α}{\ensuremath{\alpha}}
+\newunicodechar{δ}{\ensuremath{\delta}}
+\newunicodechar{μ}{\ensuremath{\mu}}
+\newunicodechar{ρ}{\ensuremath{\rho}}
+\newunicodechar{σ}{\ensuremath{\sigma}}
+\newunicodechar{χ}{\ensuremath{\chi}}
+\newunicodechar{∈}{\ensuremath{\in}}
+\newunicodechar{−}{\ensuremath{-}}
+\newunicodechar{≈}{\ensuremath{\approx}}
+\newunicodechar{≤}{\ensuremath{\le}}
+\newunicodechar{≥}{\ensuremath{\ge}}
+\newunicodechar{⌊}{\ensuremath{\lfloor}}
+\newunicodechar{⌋}{\ensuremath{\rfloor}}
+\newunicodechar{✓}{\ensuremath{\checkmark}}
+\newunicodechar{↔}{\ensuremath{\leftrightarrow}}
+\hyphenation{Lot-tie key-frame key-frames}
+
+\setcounter{dbltopnumber}{1}
+\begin{document}
+\title{Reversible Data Hiding in Telegram Animated Stickers: Prediction-Error Expansion and Difference Expansion on Lottie Keyframes}
+\author{Fikri~Haykal%
+\thanks{F. Haykal is a master's student at the Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya 60111, Indonesia (e-mail: 6025261026@student.its.ac.id).}}
+\markboth{Draft manuscript, December 2026}{Haykal: Reversible Data Hiding in Telegram Animated Stickers}
+\maketitle
+
+\begin{abstract}
+Animated stickers on Telegram look like short videos, yet each one is a Telegram sticker (TGS) file: a gzip-compressed JavaScript Object Notation (JSON) document in the Lottie format whose motion is stored as keyframe numbers. Those numbers can carry a hidden message, but the sticker must come back exactly as it was without the receiver seeing the original. This study adapts two reversible data hiding (RDH) methods, prediction-error expansion (PEE) and difference expansion (DE), to the time axis of the keyframes, with structure-based slot discovery, an exact decimal-to-integer mapping, and a self-describing 128-bit header. Both methods were run on 50 stickers under 48 configurations (2,400 trials) and evaluated with four reversibility levels, peak signal-to-noise ratio (PSNR) and structural similarity index (SSIM) on both the numbers and the rendered frames, and paired per-sticker tests. Every trial returned the message without bit errors and restored every keyframe value (Clopper–Pearson 95\%: 99.85\% to 100\%). At threshold 1, PEE gave a per-sticker median of 1.83 times the capacity of DE (median 3,810 versus 2,040 bits), while DE gave higher pixel PSNR (33.00 ± 8.19 versus 29.44 ± 7.12 dB) on 45 of 50 stickers. Keyframe prediction errors are bimodal, so raising the threshold to 16 added only 3.4\% to 5.7\% capacity but cost 7 to 9 dB. Rewriting numbers with three or more decimals lifted pixel PSNR to 47.73 to 51.49 dB at the cost of byte-level reversibility. Ablations show that zero-bit padding costs a median 3.36 dB (PEE) in the worst frame by default and that, with three decimals, the header region alone reproduces the worst frame on 40 of 50 stickers, while edge contrast amplifies pixel distortion.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Reversible data hiding, prediction-error expansion, difference expansion, vector animation, Lottie, Telegram stickers
+\end{IEEEkeywords}
+
+\section{Introduction}
+Telegram introduced animated stickers in 2019 as Telegram sticker (TGS) files \cite{tg_blog}. Unlike a Graphics Interchange Format (GIF) image or a video, a TGS file stores no pixels. It is a JavaScript Object Notation (JSON) document in the Lottie format, compressed with gzip \cite{tg_stickers}, in which every shape, position, and scale is written as a number at a point in time called a keyframe \cite{lottie_spec}. The player computes the frames in between at display time, and Telegram limits stickers to a 512 × 512 canvas, 3 seconds, and 64 KB \cite{tg_stickers}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig1-tgs-structure.png}
+\caption{Inside a .tgs sticker, simplified from a real file. The gzip-compressed JSON stores three keyframes of a mouth path, the player computes the frames in between and rasterizes them, and only the numbers in the middle keyframe are used as slots.}
+\label{fig_tgs}
+\end{figure*}
+Steganography hides the existence of a message inside an ordinary-looking medium \cite{wendzel}, and messaging platforms already serve as covert channels \cite{covertsys22}. Reversible data hiding (RDH) asks for more: the carrier, or cover, must return exactly to its original state after extraction \cite{zhang24}. RDH has been developed mostly for images \cite{zhang24,he21} and extended to audio \cite{samudra21,amrulloh26}, three-dimensional (3D) models \cite{xu22,luo21}, and vector maps \cite{dai24}. This study focuses on keyframe-based vector animation and uses Telegram animated stickers as the cover.
+
+Our design objective is to embed a message into a TGS sticker so that the receiver can read it and restore the sticker without the original file. Two considerations guide this objective. \emph{Reversibility} requires every changed number to be recomputable from the stego file alone, and \emph{format compliance} requires the stego file to satisfy Telegram's rules and still play. Neither follows automatically when an image RDH method is moved onto keyframes, because Lottie numbers are decimal text with varying digits, keyframes are sparse in time, and there is no two-dimensional neighborhood. Evaluation raises a separate problem: a changed number becomes visible only after rendering, so distortion measured on the numbers need not reflect what the viewer sees.
+
+This study makes two contributions:
+\begin{itemize}
+\item An adaptation of two-pass temporal prediction-error expansion (PEE) and pairwise difference expansion (DE) to keyframe series, in which slots are found from the structure of the file, decimals are mapped exactly to integers, and a header records the settings the receiver needs.
+\item An evaluation of both methods with four reversibility levels, metrics on both numbers and rendered frames, and paired statistics over 50 stickers and 48 configurations, together with analyses of the prediction-error structure, the distortion per frame and per location, a synthetic test, and one-factor and region ablations that trace where capacity and distortion come from.
+\end{itemize}
+The research questions are whether the message and sticker are fully recovered (RQ1), how PEE and DE compare (RQ2), and how the threshold $T$ (RQ3) and decimal precision (RQ4) affect capacity, distortion, and reversibility.
+
+The scope of this study is limited to stickers from seven public sets, and rlottie is used in place of Telegram's player.
+
+\section{Background and Related Work}
+\subsection{Inside an Animated Sticker}
+A Lottie document consists of layers with transform properties (anchor point, position, scale, rotation, opacity) and shapes that hold path points \cite{lottie_spec}. An animated property is marked with \texttt{"a": 1} and holds keyframes, each with a time \texttt{t}, a start value \texttt{s}, and an easing curve. For paths, \texttt{s} contains vertices \texttt{v} with in-tangents \texttt{i} and out-tangents \texttt{o}, so one keyframe can hold hundreds of numbers, which a player such as rlottie interpolates and rasterizes \cite{rlottie}. Two properties matter for data hiding: numbers are decimal text with no fixed digit count (\texttt{256}, \texttt{201.125}), and keyframes are placed only where motion changes, so neighbors can be many frames apart. Fig.~\ref{fig_tgs} follows one simplified sticker from file to screen.
+
+\subsection{Difference Expansion and Prediction-Error Expansion}
+Difference expansion (DE) by Tian \cite{tian} doubles the difference of a pixel pair to make room for one bit, and histogram shifting by Ni et al. \cite{ni} shifts a histogram to open space next to its peak. Thodi and Rodríguez \cite{thodi} generalized DE into prediction-error expansion (PEE), which expands the error of a predicted value instead of a pair difference, and used histogram shifting to replace most of the location map. Sachnev et al. \cite{sachnev} split pixels into two sets so that the receiver can repeat each prediction. Later work exploits prediction errors more efficiently: pairwise PEE \cite{ou} and dual pairwise PEE \cite{he21}, pixel-value ordering with PEE \cite{wahed22}, DE with a modulus function \cite{arham24}, reduced DE with pixel-value ordering \cite{putra25}, and PEE with histograms for secret sharing \cite{islamy23}. As the survey of Zhang et al. \cite{zhang24} notes, these advances rest on an accurate predictor and on embedding first where prediction errors are small. Both ingredients were developed for dense two-dimensional image neighborhoods.
+
+\subsection{Beyond Images and Messaging Platforms}
+Audio is the closest time-ordered case. Samudra and Ahmad \cite{samudra21} improved PEE on audio samples and added a mirroring scheme that keeps processed samples as close as possible to the originals, Firdaus et al. \cite{firdaus25} combined interpolation, multi-layering, and smoothing, and Amrulloh et al. \cite{amrulloh26} applied secret-sharing RDH across audio genres. Audio samples, however, are dense and evenly spaced, whereas keyframes are sparse. For geometry, Xu et al. \cite{xu22} map 3D vertex coordinates to integers before embedding, Luo et al. \cite{luo21} apply PEE to 3D models in the homomorphic encryption domain, and Dai et al. \cite{dai24} apply an improved DE to the differences between vector-map coordinates and evenly spaced virtual coordinates, but their data does not move over time. Motion-capture steganography \cite{gan} and four-dimensional (4D) watermarking \cite{gul} are not reversible, and RDH for animated GIFs \cite{wong} inserts a crafted frame of transparent pixels and adjusts frame delays, so the displayed animation is fully preserved without changing any existing pixel. In messaging, CovertSYS \cite{covertsys22} hides messages as invisible symbols in short texts, and deep-learning steganalysis detects hidden payloads in images with high accuracy \cite{croix24}.
+
+Table~\ref{tab_rw} places these studies next to the scope of this study. In this study, the cover is the keyframe numbers of a Telegram sticker, which are decimal text, sparse in time, and bound by format rules, and distortion is measured both on the numbers and after rendering while reversibility is checked down to the file bytes.
+
+\begin{table}[!t]
+\centering
+\caption{Comparison of related work}
+\label{tab_rw}
+\scriptsize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.328\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.207\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.103\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.103\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.121\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.138\columnwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Study} & \textbf{Medium} & \textbf{Rev.} & \textbf{Time} & \textbf{Coord.} & \textbf{Render} \\
+\midrule
+\cite{tian,thodi,sachnev,he21,islamy23} & Image & ✓ & – & – & – \\
+\cite{samudra21,amrulloh26} & Audio & ✓ & ✓ & – & – \\
+\cite{xu22,luo21} & 3D model & ✓ & – & ✓ & – \\
+\cite{dai24} & Vector map & ✓ & – & ✓ & – \\
+\cite{gan} & Mocap & – & ✓ & ✓ & – \\
+\cite{wong} & GIF & ✓ & ✓ & – & – \\
+\textbf{This study} & \textbf{TGS} & \textbf{✓} & \textbf{✓} & \textbf{✓} & \textbf{✓} \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\parbox{\columnwidth}{\scriptsize\emph{Note:} Rev. = reversible, Time = time-ordered data, Coord. = coordinate or vector numbers, Render = distortion measured after rendering, Mocap = motion capture.}
+\end{table}
+\section{Method}
+Fig.~\ref{fig_workflow} summarizes the research workflow, from dataset construction to statistical analysis. The rest of this section describes each stage.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig2-workflow.png}
+\caption{Research workflow. Stages 1 to 3 build the dataset, the method, and the experimental design, and stages 4 to 6 verify reversibility, measure distortion and cost, and analyze the results.}
+\label{fig_workflow}
+\end{figure*}
+The sender finds the numbers that can carry data, splits them into header, auxiliary (AUX), and body regions, and embeds the header, the AUX block, and the message in that order. The receiver repeats the search on the stego file, reads the header first, and inverts each region (Fig.~\ref{fig_pipeline}). The body uses temporal PEE or pairwise DE, and every other stage is shared.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig3-pipeline.png}
+\caption{Embedding and extraction. The dashed line marks sending the sticker, which is not evaluated.}
+\label{fig_pipeline}
+\end{figure*}
+\subsection{Slots and Number Conversion}
+A slot is a number that can carry one bit. Slots are found by walking the JSON in key order and taking every animated property with at least three keyframes. The first and last keyframes are anchors that never carry data, and each component of the remaining keyframes forms a series (for example the x of a position or one path coordinate). Slot positions depend only on structure, so the receiver rebuilds the same list from the stego file. The safe profile covers path data and transform properties: anchor point, position (also as separate x, y, and z components), scale, rotation, orientation, skew, and skew axis. Shape parameters stored under the same keys are included as well, such as the size and position of ellipses and rectangles, rectangle roundness, star outer radius, and trim start. Opacity, color, stroke width, keyframe times, and easing are never changed. Each literal is parsed as an exact decimal and mapped to an integer with its own number of decimal digits $d$, as in integer mapping for 3D models \cite{xu22}:
+
+\begin{equation}
+v = 10^{d}\cdot x
+\label{eq_quant}
+\end{equation}
+In words, the integer $v$ is the decimal $x$ times $10^d$, so \texttt{201.125} becomes 201125 and one unit is a whole coordinate when $d=0$ but a thousandth when $d=3$. Changed values are written back with the same digits and unchanged literals are copied verbatim. An optional precision setting (PREC) forces body slots to a fixed number of decimals, while header slots keep their digits because the receiver learns PREC only from the header.
+
+\subsection{Temporal PEE and Pairwise DE}
+For a series $v_0,…,v_N$ with anchors $v_0$ and $v_N$, a value in smooth motion lies close to the midpoint of its neighbors in time. Adapting the neighbor-average predictor of Sachnev et al. \cite{sachnev} to the time axis, and skipping neighbors that belong to the header or AUX region, the prediction and the prediction error \cite{thodi} are
+
+\begin{equation}
+p_k = \left\lfloor \frac{v_{k-1}+v_{k+1}}{2} \right\rfloor
+\label{eq_pred}
+\end{equation}
+\begin{equation}
+e_k = v_k - p_k
+\label{eq_err}
+\end{equation}
+that is, the rounded-down average of the previous and next keyframes, and the actual value minus that prediction, which is zero for still or straight-line motion. Following Thodi and Rodríguez \cite{thodi}, errors inside the threshold $T$ are expanded and larger errors are shifted, and the stego value is rebuilt from the prediction:
+
+\begin{equation}
+e'_k = \begin{cases} 2e_k + b, & -T \le e_k < T\\ e_k + T, & e_k \ge T\\ e_k - T, & e_k < -T \end{cases}
+\label{eq_exp}
+\end{equation}
+\begin{equation}
+v'_k = p_k + e'_k
+\label{eq_stego}
+\end{equation}
+Thus an error between $−T$ and $T$ is doubled and the bit is added, an error of at least $T$ grows by $T$, and an error below $−T$ shrinks by $T$. A slot thus carries a bit only when $−T≤e_k<T$, never moves by more than $T$ units, and stays unchanged when $e_k=0$ and $b=0$. The receiver recomputes $p_k$, obtains $e'_k=v'_k−p_k$, and recovers the bit and the error \cite{thodi}:
+
+\begin{equation}
+b = e'_k \bmod 2, \qquad -2T \le e'_k < 2T
+\label{eq_xbit}
+\end{equation}
+\begin{equation}
+e_k = \begin{cases} \lfloor e'_k/2 \rfloor, & -2T \le e'_k < 2T\\ e'_k - T, & e'_k \ge 2T\\ e'_k + T, & e'_k < -2T \end{cases}
+\label{eq_xerr}
+\end{equation}
+the bit is the remainder of $e'_k$ divided by 2 inside $[−2T,2T)$, and the error is $e'_k$ halved and rounded toward minus infinity in that range or shifted back by $T$ outside it, after which $v_k=p_k+e_k$. Because Eq.~(\ref{eq_pred}) uses both neighbors, embedding runs in two passes adapted from the two-set scheme of \cite{sachnev}: pass 1 fills odd positions whose neighbors are still original, pass 2 fills even positions, and the receiver inverts the passes in reverse order.
+
+DE follows Tian \cite{tian} on consecutive keyframe pairs (1, 2), (3, 4), and so on, using the same threshold rule so that the methods are directly comparable \cite{tian,thodi}:
+
+\begin{equation}
+l = \left\lfloor \frac{x+y}{2} \right\rfloor, \qquad h = x - y
+\label{eq_de}
+\end{equation}
+\begin{equation}
+h' = \begin{cases} 2h + b, & -T \le h < T\\ h + T, & h \ge T\\ h - T, & h < -T \end{cases}
+\label{eq_deexp}
+\end{equation}
+\begin{equation}
+x' = l + \left\lfloor \frac{h'+1}{2} \right\rfloor, \qquad y' = x' - h'
+\label{eq_deinv}
+\end{equation}
+Here $l$ is the rounded-down average and $h$ the difference, $h$ is expanded or shifted exactly like a prediction error, and the pair is rebuilt so that $l$ is preserved and the receiver can invert it in one pass. A DE bit needs two values, so DE carries at most half a bit per slot, but a change in $h$ is split over the pair, so its largest per-value change is about $T/2$ against $T$ for PEE. Table~\ref{tab_ex} works through both methods step by step.
+
+\begin{table}[!t]
+\centering
+\caption{Worked examples of temporal PEE ($T=2$, $b=1$) and DE ($T=2$, $b=0$)}
+\label{tab_ex}
+\scriptsize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.330\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.398\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.273\columnwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Step} & \textbf{Computation} & \textbf{Result} \\
+\midrule
+PEE: predict, (\ref{eq_pred})–(\ref{eq_err}) & $⌊(1000+1020)/2⌋$, $1011−1010$ & $p_k=1010$, $e_k=1$ \\
+PEE: expand, (\ref{eq_exp})–(\ref{eq_stego}) & $−2≤1<2$, $2·1+1$, $1010+3$ & $v'_k=1013$ \\
+PEE: extract, (\ref{eq_xbit})–(\ref{eq_xerr}) & $3 \bmod 2$, $⌊3/2⌋$, $1010+1$ & $b=1$, $v_k=1011$ \\
+DE: average, (\ref{eq_de}) & $⌊(1011+1012)/2⌋$, $1011−1012$ & $l=1011$, $h=−1$ \\
+DE: expand, (\ref{eq_deexp})–(\ref{eq_deinv}) & $2·(−1)+0$, $1011+⌊−1/2⌋$ & $(1010, 1012)$ \\
+DE: extract, (\ref{eq_de})–(\ref{eq_deinv}) & $l=1011$, $h=⌊−2/2⌋$ & $b=0$, $(1011, 1012)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+\subsection{Regions and Payload}
+The receiver needs the method and threshold before it can read the body, yet both are hidden. The slot list is therefore split into regions that never act as each other's neighbors (Fig.~\ref{fig_layout}). The header region holds the first 160 slots, or 360 if 160 do not contain 128 slots that can carry a bit, followed by the AUX region with the location map and the body. Header and AUX use $T=1$ and an anchor prediction of our own design,
+
+\begin{equation}
+p^{a}_k = \left\lfloor \frac{v_0+v_N}{2} \right\rfloor
+\label{eq_anchor}
+\end{equation}
+the rounded-down average of the first and last keyframes, which does not depend on any other slot, so each slot is restored independently and the receiver simply tries 160 and then 360. Unused header slots carry 0 bits. The 128-bit header stores a magic word, version, method, flags, $T$, PREC, message and AUX lengths, and a 32-bit cyclic redundancy check (CRC32) that separates stego stickers from damaged or ordinary ones. Under the safe profile the integer bounds are $±10^{12}$, and a slot moves by at most $T≤16$ units, so with at most six decimals no canvas-scale value can overflow and the location map, a zlib-compressed bitmap with one bit per visited body slot (Fig.~\ref{fig_layout}c), is empty by construction. Optional keyed slot order shuffles body slots with Fisher–Yates driven by a hash-based message authentication code with SHA-256 (HMAC-SHA256) of a key (within each PEE pass, and per pair for DE), and optional encryption uses Argon2id \cite{argon2} and the Advanced Encryption Standard with a 256-bit key in Galois/Counter Mode (AES-256-GCM) \cite{gcm} with a fixed 44-byte overhead. Only keyed order is evaluated. After the last message bit, embedding continues over the body with 0-bit padding.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig4-slot-layout.png}
+\caption{Payload format: slot regions (a), the 128-bit header (b), the AUX block (c), and the body payload (d).}
+\label{fig_layout}
+\end{figure*}
+\subsection{Reversibility Levels and Metrics}
+Reversibility is checked at four levels: the message has no bit errors (level 1), every JSON number has the same decimal value (level 2, the main target), the JSON text is byte-identical (level 3), and the gzip file is byte-identical (level 4). Levels 3 and 4 compare the restored file with a canonical serialization of the cover, written with the same JSON writer and gzip settings (level 9, zero timestamp) as the stego file, rather than with the original file. Distortion is measured on the numbers and on the screen. Coordinate peak signal-to-noise ratio (PSNR), adapted from image PSNR \cite{zhang24}, compares all $M$ cover and stego slot values $u_i$ and $u'_i$, read in canvas units rather than as the integers $v$, through their mean squared error (MSE):
+
+\begin{equation}
+\mathrm{MSE}_c = \frac{1}{M}\sum_{i=1}^{M}\left(u_i - u'_i\right)^2
+\label{eq_msec}
+\end{equation}
+\begin{equation}
+\mathrm{PSNR}_c = 10\log_{10}\frac{512^2}{\mathrm{MSE}_c}
+\label{eq_psnrc}
+\end{equation}
+that is, the mean squared difference over all slots and 10 times the base-10 logarithm of the squared peak over it, with a peak of 512 chosen to match the canvas. For pixel metrics, each frame is rendered with rlottie \cite{rlottie} at 512 × 512, converted to red, green, and blue (RGB) without alpha, and compared with scikit-image \cite{skimage}. rlottie outputs premultiplied color, and rlottie-python wraps that buffer as RGBA without un-premultiplying, so dropping alpha equals compositing over black. Frame PSNR \cite{zhang24} is averaged over the set of changed frames $F'$ (our choice, because identical frames have infinite PSNR), and the lowest frame is reported as worst-frame PSNR:
+
+\begin{equation}
+\mathrm{PSNR}_f = 10\log_{10}\frac{255^2}{\mathrm{MSE}_f}
+\label{eq_psnrf}
+\end{equation}
+\begin{equation}
+\mathrm{PSNR}_s = \frac{1}{|F'|}\sum_{f\in F'}\mathrm{PSNR}_f
+\label{eq_agg}
+\end{equation}
+where $\mathrm{MSE}_f$ is the mean squared difference over all pixels and the three color channels of frame $f$, and 255 is the peak of an 8-bit channel. PSNR is therefore higher when the stego frame is closer to the cover, and $\mathrm{PSNR}_s$ is the plain average of the changed frames. The structural similarity index measure (SSIM) \cite{wang_ssim} compares co-located windows $X$ and $Y$ of the cover and stego frames through a luminance term built from the means $μ$ and a contrast–structure term built from the variances $σ^2$ and the covariance $σ_{XY}$, with constants $C_1$ and $C_2$ that keep the ratios stable. It uses scikit-image defaults (7 × 7 window, no Gaussian weighting) and is averaged over all frames:
+
+\begin{equation}
+\mathrm{SSIM}(X,Y) = \frac{(2\mu_X\mu_Y + C_1)(2\sigma_{XY} + C_2)}{(\mu_X^2+\mu_Y^2+C_1)(\sigma_X^2+\sigma_Y^2+C_2)}
+\label{eq_ssim}
+\end{equation}
+SSIM equals 1 only when the two windows are identical and falls as their brightness, contrast, or structure differs. Coordinate SSIM applies the same formula along time to each coordinate series with at least three keyframes (window of up to seven values, data range 512), and its mean and minimum over the series are reported. Capacity $C$ is the number of bits the body can carry: one per expandable slot for PEE and one per expandable pair for DE, whose location map likewise holds one bit per pair. Bits per slot, the counterpart of bits per pixel in image RDH \cite{zhang24}, is capacity over the number of slots $M$. We also define the embedding rate (ER) as the message length over capacity, that is, the share of capacity the message uses, and the bit error rate (BER) \cite{proakis} as wrong bits over message length. Our implementation counts wrong bytes, which gives the same result whenever no byte is wrong:
+
+\begin{equation}
+\mathrm{ER} = \frac{|m|}{C}, \qquad \text{bits per slot} = \frac{C}{M}
+\label{eq_rates}
+\end{equation}
+\begin{equation}
+\mathrm{BER} = \frac{N_{\mathrm{err}}}{|m|}
+\label{eq_ber}
+\end{equation}
+where $|m|$ is the message length in bits and $N_{\mathrm{err}}$ the number of extracted bits that differ from the message, so a BER of 0 means the message is recovered exactly.
+\subsection{Dataset, Design, and Statistics}
+We downloaded 464 animated stickers from seven public sets through the Telegram Bot API \cite{tg_botapi} on November 5, 2026. Of these, 251 had at least 128 header slots that can carry a bit, and 96 passed every requirement (Telegram rules, DE capacity of at least 1,024 bits at $T=1$, no full-screen effect set, success under all settings), and the full-screen effect set was excluded because its files sit close to 64 KB. From the 96, all 35 files from sticker packs were kept, followed by animated-emoji files that also pass a wider profile adding opacity, color, trim, and stroke width, and then animated-emoji files spaced evenly over the capacity range, giving 50 stickers: 15 AnimatedEmojies, 16 HotCherry, 12 MrCat, 4 UtyaDuck, 2 TheVirus, and 1 AnimatedStickers, all at 60 frames per second (fps). Every number in the dataset has at most three decimals, so PREC 1 and 2 would cut digits and are not used. Files range from 8,877 to 53,278 bytes (median 18,789) and from 3,353 to 51,696 slots (median 9,437), with a median 96.84\% of slots in path data. The factors are method, $T∈\{1,2,4,8,16\}$, $\mathrm{PREC}∈\{0,3,4,5,6\}$, message length (fixed texts of 128 and 16 bytes), and keyed order. Instead of the full factorial (200 configurations), each factor is varied from the default for both methods: $T$ is crossed with message length and keyed order at $\mathrm{PREC}=0$ (40 configurations), and PREC 3 to 6 is tested at the default only (8), giving 48 configurations and 2,400 trials. The default is $T=1$, $\mathrm{PREC}=0$, 128 bytes, and no key. Outside these 48 configurations, three distortion-only variants were run at the default for both methods: no padding, in which embedding stops after the last message bit, header only, in which only the header region is embedded, and header plus AUX. Header, AUX, and CRC are computed exactly as in the full embed, but the receiver cannot tell where embedding stopped, so the variant files cannot be extracted and serve only to measure distortion, and each is compared per sticker with the full embed through the paired Wilcoxon test and $r_{\mathrm{rb}}$ described below, with differences taken as variant minus default. To check render noise, the same cover is rendered twice and the two renders are compared. We also ran a controlled synthetic test on an animation of our own (one yellow ellipse drawn as a Bézier path with a dark 10-pixel outline on a transparent background, 181 frames), changing one kind of number at a time. It explains mechanisms only and does not replace results on real stickers. The implementation runs on Python 3.14.7 with rlottie-python 1.3.8, scikit-image 0.26.0, NumPy 2.5.4, Pillow 12.3.0, cryptography 50.0.2, and argon2-cffi 25.1.0, and uses gzip level 9. Each run uses one core of an Apple M4 with 16 GB, and several runs were executed in parallel. The metric code is validated by comparing the synthetic animation with itself and with a copy in which one of its 51 slots is moved by one unit, and the pixel PSNR is checked against an independent implementation.
+
+The unit of analysis is the sticker ($n=50$). Embedding is deterministic, so rerunning a trial adds no variation, and the reported standard deviation (SD) \cite{pearson1894} is variation across stickers. Summaries are mean ± SD and median with first and third quartiles (Q1–Q3):
+
+\begin{equation}
+\bar{x} = \frac{1}{n}\sum_{i=1}^{n}x_i, \qquad s = \sqrt{\frac{1}{n-1}\sum_{i=1}^{n}\left(x_i-\bar{x}\right)^2}
+\label{eq_meansd}
+\end{equation}
+where $x_i$ is the value of sticker $i$, $\bar{x}$ the mean, and $s$ the sample SD, which divides by $n-1$ because the mean is estimated from the same stickers. 95\% confidence intervals (CIs) use the bootstrap \cite{efron79} with 10,000 resamples and percentile intervals \cite{efron} for mean differences and Clopper–Pearson \cite{clopper} for proportions. Paired comparisons use the two-sided Wilcoxon signed-rank test \cite{wilcoxon,rainio24} with the rank-biserial correlation \cite{cureton} in its matched-pairs form \cite{kerby}, where differences are PEE minus DE and $p$-values over the five $T$ values are Holm-adjusted \cite{holm}:
+
+\begin{equation}
+r_{\mathrm{rb}} = \frac{R^{+} - R^{-}}{R^{+} + R^{-}}
+\label{eq_rrb}
+\end{equation}
+where $R^{+}$ and $R^{-}$ are the sums of the ranks of the positive and negative differences. The correlation thus runs from −1 to 1, equals 1 when PEE is higher for every sticker and −1 when DE is higher for every sticker, and is near 0 when neither method dominates. Effects of $T$ and PREC within a method use the Friedman test \cite{friedman} with Kendall's W \cite{kendallw}, computed from the Friedman statistic \cite{friedman,kendallw} as:
+
+\begin{equation}
+W = \frac{\chi^2_F}{n\,(k-1)}
+\label{eq_w}
+\end{equation}
+where $\chi^2_F$ is the Friedman statistic, $n$ the number of stickers, and $k$ the number of levels (five). $W$ runs from 0, no agreement, to 1, when every sticker ranks the levels the same way. We also use Spearman's $ρ$ \cite{spearman}, the Shapiro–Wilk test \cite{shapiro}, and the Mann–Whitney test \cite{mannwhitney}. Times are measured once per trial, including JSON parsing and gzip. Per-frame PSNR and SSIM are taken from the metric report of every trial (8,169 frames per configuration, 71 to 181 per sticker, median 181; rlottie renders one frame more than Telegram plays, at the end time of the animation). To relate per-frame distortion to the timing of keyframes, we also define the exposure of a frame, a measure of our own. For a series $j$, $c_j(t_f)$ is the weight that linear interpolation gives to its interior keyframes, the keyframes between its anchors, at the time $t_f$ of frame $f$. It is 0 at or outside the first and last anchors and 1 between two interior keyframes, and the exposure averages it over the set $S_f$ of slotted series, the series that hold slots, whose layer is visible in that frame:
+
+\begin{equation}
+E_f = \frac{1}{|S_f|}\sum_{j\in S_f} c_j(t_f)
+\label{eq_exposure}
+\end{equation}
+so $E_f$ runs from 0, when every visible series rests on an anchor and no slot can affect the frame, to 1, when every visible series lies between interior keyframes. Each series weighs the same, easing is ignored, parent transforms are passed on to child layers, and layer timing follows rlottie, which renders the frames. All statistics were computed before rounding.
+
+\section{Results and Analysis}
+Unless stated otherwise, the setting is the default and every number summarizes $n=50$ stickers. Coordinate PSNR refers to the numbers and pixel PSNR to the rendered frames. The metric code passed validation: the synthetic animation compared with itself gave 181 identical frames and zero coordinate MSE, and the copy with one moved slot gave exactly one changed slot, $\mathrm{MSE}_c=1/51$, $\mathrm{PSNR}_c=71.26$ dB as Eq.~(\ref{eq_psnrc}) predicts, and a pixel PSNR of 47.54 dB against 47.55 dB from an independent implementation. Per-frame PSNR and SSIM averaged per sticker match the trial values within 0.04 dB.
+
+\subsection{Reversibility, Format Compliance, and Cost}
+All 2,400 trials returned the message with BER = 0 and passed CRC32, level 1, and level 2 (Clopper–Pearson 95\% CI 99.85\% to 100\%). Levels 3 and 4 held in all 2,000 trials with $\mathrm{PREC}=0$ (99.82\% to 100\%) and failed in all 400 with $\mathrm{PREC}>0$, as expected, because adding digits rewrites \texttt{1} as \texttt{1.000}. The largest stego file was 58,638 bytes at $\mathrm{PREC}=0$ and 63,991 bytes overall (PEE, $\mathrm{PREC}=6$), within the 65,536-byte limit. Relative to the original file, which means the figures also include any size change from repacking, embedding adds a median 3,051 bytes for PEE and 2,236 for DE, or 23.8 and 17.5 file bits per message bit, because changed digits compress worse under gzip (Spearman $ρ=0.67$ and $0.64$ with the number of changed slots). The smallest headroom at the default is 8,190 bytes, but only 1,545 bytes for PEE at $\mathrm{PREC}=6$. Times are pooled over the 24 runs of each method, because runs were executed in parallel and the time of a single run depends on the load (59 ms for PEE and 50 ms for DE in the default runs alone). Median per-sticker embedding time is 134 ms (Q1–Q3 109–243) for PEE and 137 ms (113–256) for DE, extraction is 116 ms and 131 ms, and time grows by about 11 to 12 ms per 1,000 slots ($ρ=0.83$ and $0.85$) on top of 35 to 45 ms of parsing and compression.
+
+\subsection{Capacity and the Distribution Across Stickers}
+Results are strongly skewed across stickers (skewness 3.89 for PEE capacity and 3.03 for pixel PSNR), and Shapiro–Wilk \cite{shapiro} rejects normality for the paired differences in capacity, pixel PSNR, and SSIM ($p≤0.032$), which supports medians and rank-based tests. Stickers that are hard for one method are hard for the other (Spearman $ρ=0.74$ to $0.94$ between PEE and DE across distortion metrics, and $0.97$ for capacity), so distortion is set mostly by the sticker and the method shifts nearly all stickers the same way. Median capacity is 3,810 bits (476 bytes) for PEE and 2,040 bits (255 bytes) for DE, ranging up to 33,392 and 17,169 bits. All stickers carry the 128-byte message. With 44 bytes of encryption, PEE still fits all 50 and DE 40, and for 256, 512, and 1,024 bytes PEE fits 46, 23, and 8 against 25, 8, and 2 for DE (Fig.~\ref{fig_cap_time}a). Capacity tracks slot count ($ρ=0.80$ and $0.85$, log–log slope 0.88 and 0.87) far more than file size ($ρ=0.36$ and $0.39$).
+
+\begin{figure*}[t]
+\centering
+\includegraphics{fig5-capacity-time.pdf}
+\caption{Share of stickers whose capacity fits a payload (a) and median per-frame pixel PSNR over normalized time at $T=1$ (b). Bands show Q1–Q3 across stickers.}
+\label{fig_cap_time}
+\end{figure*}
+\subsection{Error Structure of Keyframes}
+Because capacity was recorded at every $T$, the per-sticker error distribution can be recovered from capacity differences between thresholds (Table~\ref{tab_errdist}).
+
+\begin{table}[!t]
+\centering
+\caption{Share of PEE errors and DE pair differences by value class, recovered from capacity (median, Q1–Q3). Shares are of all slots including the header region, which slightly inflates the last row}
+\label{tab_errdist}
+\scriptsize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.351\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.325\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.325\columnwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Class} & \textbf{PEE (\% slots)} & \textbf{DE (\% pairs)} \\
+\midrule
+$\{−1, 0\}$, bit at $T=1$ & 44.62 (32.16–52.27) & 47.44 (39.46–55.76) \\
+joins at $T=2$ & 0.72 (0.43–1.15) & 0.13 (0.06–0.24) \\
+joins at $T=4$ to 16 & 1.35 (0.91–2.25) & 0.89 (0.53–1.62) \\
+outside $[−16,16)$ & 53.28 (43.99–64.35) & 51.23 (43.08–59.77) \\
+\bottomrule
+\end{tabular}
+\end{table}
+The distribution is bimodal: almost half of the slots have an error of 0 or −1, about half exceed 16 units, and only about 2\% lie in between. Image prediction errors, in contrast, concentrate around zero and decay gradually \cite{zhang24}. Animators place keyframes only where motion changes, so a coordinate usually stays still, moves straight (both give $e=0$), or turns over a long distance (errors of tens to hundreds of units).
+\subsection{PEE Versus DE}
+\begin{table*}[!t]
+\centering
+\caption{PEE versus DE at $T=1$ ($n=50$)}
+\label{tab_t1}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.366\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.211\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.211\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.127\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.085\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Metric} & \textbf{PEE} & \textbf{DE} & \textbf{$p_{\mathrm{Holm}}$} & \textbf{$r_{\mathrm{rb}}$} \\
+\midrule
+Capacity (bits), median (Q1–Q3) & 3,810 (2,586–6,116) & 2,040 (1,526–3,554) & $8.9×10^{−15}$ & 1.00 \\
+Capacity (bits), mean ± SD & 5,300 ± 4,970 & 2,898 ± 2,624 &  &  \\
+Bits per slot, median & 0.446 & 0.237 & $8.9×10^{−15}$ & 1.00 \\
+Changed slots (\%), median (Q1–Q3) & 63.1 (53.4–72.0) & 29.6 (25.4–32.4) & $8.9×10^{−15}$ & 1.00 \\
+Message bits per changed slot, median & 0.187 & 0.398 & $1.8×10^{−15}$ & −1.00 \\
+Coordinate PSNR (dB), mean ± SD & 68.18 ± 3.25 & 70.60 ± 3.05 & $8.9×10^{−15}$ & −1.00 \\
+Pixel PSNR (dB), mean ± SD & 29.44 ± 7.12 & 33.00 ± 8.19 & $1.0×10^{−11}$ & −0.94 \\
+Pixel PSNR (dB), median (Q1–Q3) & 28.23 (25.38–31.06) & 29.93 (28.14–34.68) &  &  \\
+Worst-frame PSNR (dB), minimum & 16.26 & 16.95 &  &  \\
+Pixel SSIM, mean ± SD & 0.9459 ± 0.0286 & 0.9614 ± 0.0233 & $1.5×10^{−11}$ & −0.94 \\
+Size increase (\%), median & 15.7 & 11.3 & $1.1×10^{−9}$ & 0.90 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\parbox{\textwidth}{\scriptsize\emph{Note:} Wilcoxon signed-rank, Holm-adjusted over five $T$ values. A positive $r_{\mathrm{rb}}$ means PEE is higher.}
+\end{table*}
+PEE gives more capacity on all 50 stickers (median ratio 1.83, Q1–Q3 1.58–1.97), while DE has higher coordinate PSNR on all 50 at every $T$ (mean difference 2.42 dB, 95\% CI 2.19–2.67) and higher pixel PSNR on 45 of 50 (proportion 0.90, 95\% CI 0.78–0.97, binomial $p=4.2×10^{−9}$) with a mean difference of 3.56 dB (95\% CI 2.58–4.62) (Table~\ref{tab_t1}, Fig.~\ref{fig_paired_rd}a). DE is also better on 65.7\% of 8,169 compared frames, and embeds twice as many message bits per changed slot. The five stickers that favor PEE do so by 0.01 to 1.48 dB and do not differ in capacity ratio or transform share (Mann–Whitney \cite{mannwhitney} $p=0.57$ and $0.28$). The pattern holds in both groups of the dataset (DE higher on 13 of 15 animated emoji and 32 of 35 sticker-pack files, $p=4.3×10^{−4}$ and $1.8×10^{−8}$), and neither the capacity ratio nor the pixel PSNR gap differs between the two groups ($p=0.58$ and $0.43$).
+
+Comparing at equal $T$ favors DE, because the largest per-slot change is exactly $T$ units for PEE and $T/2$ for DE when $T≥2$. Against DE at $2T$, which has the same largest change, DE still wins, by 1.64 dB at PEE $T=1$ (PEE higher on 11 of 50, $p=1.1×10^{−8}$, $r_{\mathrm{rb}}=−0.84$) and by 1.90 to 2.97 dB for higher pairs. On distortion, this reverses the usual image result, in which PEE beats DE on both capacity and distortion \cite{thodi,zhang24}. Table~\ref{tab_errdist} explains why. Both methods find a bit-carrying value in 45\% to 47\% of the cases, but a DE bit needs two slots, so the bits-per-slot ratio of 1.88 matches the median per-sticker capacity ratio of 1.83. DE's difference tracks speed, so only equal pairs carry bits, whereas PEE's error tracks the change in speed, so straight motion also carries bits, consistent with the observation that more accurate prediction leaves more values embeddable \cite{zhang24}. On the other hand, about 53\% of PEE slots are shifted, $e=0$ changes only for bit 1 and $e=−1$ only for bit 0, giving 63.1\% changed slots, whereas a one-unit shift of $h$ changes only one value of a DE pair (29.6\%). DE's advantage therefore has two sources: fewer changed slots and smaller changes.
+
+\begin{figure*}[t]
+\centering
+\includegraphics{fig6-paired-rd.pdf}
+\caption{Per-sticker pixel PSNR of PEE and DE (a) and operating points of all configurations (b). Points above the dashed line in (a) favor DE.}
+\label{fig_paired_rd}
+\end{figure*}
+\subsection{Effect of the Threshold}
+\begin{table*}[!t]
+\centering
+\caption{Effect of $T$ ($\mathrm{PREC}=0$, 128-byte message, $n=50$)}
+\label{tab_e2}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\centering\arraybackslash}p{\dimexpr0.100\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.057\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.214\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.157\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.157\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.129\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.186\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Method} & \textbf{$T$} & \textbf{Capacity, median (Q1–Q3)} & \textbf{Coord. PSNR (dB)} & \textbf{Pixel PSNR (dB)} & \textbf{Worst frame (dB), min.} & \textbf{Pixel SSIM} \\
+\midrule
+PEE & 1 & 3,810 (2,586–6,116) & 68.18 ± 3.25 & 29.44 ± 7.12 & 16.26 & 0.9459 ± 0.0286 \\
+PEE & 2 & 3,864 (2,601–6,236) & 65.06 ± 3.73 & 26.70 ± 7.09 & 13.71 & 0.9211 ± 0.0407 \\
+PEE & 4 & 3,896 (2,603–6,254) & 60.58 ± 4.32 & 24.38 ± 7.06 & 11.53 & 0.8965 ± 0.0531 \\
+PEE & 8 & 3,932 (2,675–6,349) & 55.50 ± 4.78 & 22.64 ± 6.89 & 9.73 & 0.8765 ± 0.0637 \\
+PEE & 16 & 4,028 (2,710–6,570) & 50.33 ± 5.16 & 21.53 ± 6.63 & 8.14 & 0.8626 ± 0.0708 \\
+DE & 1 & 2,040 (1,526–3,554) & 70.60 ± 3.05 & 33.00 ± 8.19 & 16.95 & 0.9614 ± 0.0233 \\
+DE & 2 & 2,051 (1,539–3,565) & 69.64 ± 3.11 & 31.08 ± 7.70 & 16.30 & 0.9518 ± 0.0274 \\
+DE & 4 & 2,066 (1,550–3,584) & 66.59 ± 3.57 & 28.61 ± 7.27 & 14.14 & 0.9332 ± 0.0368 \\
+DE & 8 & 2,084 (1,560–3,608) & 62.49 ± 4.14 & 26.76 ± 6.99 & 11.65 & 0.9180 ± 0.0458 \\
+DE & 16 & 2,110 (1,573–3,628) & 57.88 ± 4.80 & 25.61 ± 6.53 & 10.96 & 0.9092 ± 0.0511 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\parbox{\textwidth}{\scriptsize\emph{Note:} PSNR and SSIM are mean ± SD. Friedman on pixel PSNR: PEE $χ^2_F=193.78$, $W=0.97$; DE $χ^2_F=196.93$, $W=0.98$; both $p<10^{−30}$.}
+\end{table*}
+Raising $T$ from 1 to 16 adds only 5.7\% to median PEE capacity (+208 bits per sticker) and 3.4\% for DE (+54 bits), while pixel PSNR falls by a per-sticker median of 8.58 and 7.04 dB and coordinate PSNR by 19.02 and 13.67 dB (Table~\ref{tab_e2}, Fig.~\ref{fig_psnrT}). Pixel PSNR decreases monotonically on 48 (PEE) and 46 (DE) of 50 stickers, and the PEE–DE gap persists at every $T$ (3.56 to 4.38 dB, $p_{\mathrm{Holm}}≤1.0×10^{−11}$). The marginal cost is steep: from $T=1$ to 2, PEE gains a median 62 bits for 3.09 dB and DE 8 bits for 1.55 dB, or per-sticker medians of about 4.2 and 10.7 dB per 100 bits, a direct consequence of the 2\% of slots between the two modes of Table~\ref{tab_errdist}.
+
+\begin{figure*}[t]
+\centering
+\includegraphics{fig7-psnr-threshold.pdf}
+\caption{Per-sticker pixel PSNR (a) and coordinate PSNR (b) at each $T$. Boxes show median and Q1–Q3, diamonds show mean ± SD.}
+\label{fig_psnrT}
+\end{figure*}
+Coordinate distortion follows $T$ closely. A shifted slot moves by $T$ units, so its MSE contribution grows with $T^2$, while bit-carrying slots and the header do not depend on $T$, which suggests the model of our own
+
+\begin{equation}
+\mathrm{MSE}_c(T) = a\,T^2 + b
+\label{eq_mset}
+\end{equation}
+with $a$ for shifted slots and $b$ for $T$-independent changes. Fitted per sticker by least squares over the five $T$ values, it reaches a median $R^2$ of 1.000 (Q1–Q3 0.997–1.000 for PEE, 0.992–1.000 for DE). At $T=1$ the shifted part is only 16.0\% (PEE) and 6.6\% (DE) of coordinate MSE, but it dominates from $T≥4$. If all MSE came from shifted slots, coordinate PSNR would drop 6.02 dB per doubling of $T$. The observed medians of the per-sticker regression slope against $\log_2 T$ are 4.83 and 3.50 dB, and pixel PSNR drops only 2.16 and 1.84 dB per doubling, a first sign that on-screen change is not proportional to numeric change.
+
+\subsection{Effect of Decimal Precision}
+\begin{table*}[!t]
+\centering
+\caption{Effect of PREC ($T=1$, 128-byte message, $n=50$)}
+\label{tab_e3}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\centering\arraybackslash}p{\dimexpr0.097\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.076\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.124\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.166\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.207\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.110\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.117\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.103\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Method} & \textbf{PREC} & \textbf{Capacity, median} & \textbf{Pixel PSNR (dB), mean ± SD} & \textbf{Pixel PSNR (dB), median (Q1–Q3)} & \textbf{Pixel SSIM} & \textbf{Largest (bytes)} & \textbf{Level 3/4} \\
+\midrule
+PEE & 0 & 3,810 & 29.44 ± 7.12 & 28.23 (25.38–31.06) & 0.9459 & 57,346 & 50/50 \\
+PEE & 3 & 3,648 & 47.73 ± 15.91 & 44.83 (32.73–61.56) & 0.9836 & 58,258 & 0/0 \\
+PEE & 4 & 2,628 & 50.45 ± 18.88 & 46.28 (32.51–64.81) & 0.9837 & 61,936 & 0/0 \\
+PEE & 6 & 2,628 & 50.05 ± 20.93 & 44.38 (32.38–62.81) & 0.9835 & 63,991 & 0/0 \\
+DE & 0 & 2,040 & 33.00 ± 8.19 & 29.93 (28.14–34.68) & 0.9614 & 56,265 & 50/50 \\
+DE & 3 & 2,042 & 48.38 ± 16.78 & 45.09 (32.63–61.17) & 0.9834 & 56,648 & 0/0 \\
+DE & 4 & 2,034 & 50.84 ± 19.57 & 46.26 (32.62–64.31) & 0.9835 & 58,047 & 0/0 \\
+DE & 6 & 2,034 & 49.38 ± 20.78 & 44.39 (32.25–62.45) & 0.9834 & 59,484 & 0/0 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\parbox{\textwidth}{\scriptsize\emph{Note:} PREC 5 is not shown. For PEE it gives the highest pixel PSNR (51.49 ± 20.65 dB), and for DE it lies between PREC 4 and 6 (50.67 ± 20.74 dB).}
+\end{table*}
+Writing body values with three or more decimals makes one unit worth a thousandth of a coordinate or less. Pixel PSNR rises to 47.73–51.49 dB for PEE and 48.38–50.84 dB for DE, a per-sticker median gain from PREC 0 to 4 of 14.52 and 10.87 dB ($p<10^{−13}$, $r_{\mathrm{rb}}≥0.99$), and the gap between the methods nearly disappears (Table~\ref{tab_e3}). The share of frames identical to the cover rises from 1.14\% to 13.62\% at PREC 6 for PEE and from 1.44\% to 14.47\% for DE, and frames below 30 dB fall from 71.5\% and 56.9\% to about 28\% to 29\% for both methods. The gain has three costs: reversibility drops to level 2, PEE capacity falls to 2,628 bits at PREC ≥ 4 (median −679 bits per sticker) because straight motion in whole coordinates is no longer exactly straight in thousandths, while DE capacity stays because equal values stay equal at any scale, and the PEE size increase rises from 15.7\% to 33.1\% at PREC 6. The apparent drop from PREC 5 to 6 is not supported (paired $p=0.47$ and $0.25$), and Friedman over PREC 3–6 shows only small effects ($W=0.17$ and $0.11$). At the default, only 14 (PEE) and 24 (DE) stickers reach 30 dB mean pixel PSNR and 2 and 5 reach it in the worst frame, whereas PREC 3 raises these counts to 39–41 and about 25. At the default, 25 (PEE) and 37 (DE) stickers reach SSIM 0.95. The SD is large, 16 to 21 dB: a quarter of the stickers exceed 61 dB while the first quartile stays near 32 dB, which the location analysis explains.
+
+\subsection{Where Distortion Lands: Time and Location}
+Distortion is not even over time (Fig.~\ref{fig_cap_time}b): median frame PSNR sits around 24–25 dB (PEE) and 26–27 dB (DE) in the middle of the animation but reaches 34.2 and 43.5 dB in the last tenth and 27.5 and 30.3 dB in the first. The first and last keyframes are anchors, so the first frame is identical to the cover on 24 and 25 stickers and the last on 25 and 26, and frames near an anchor are interpolated from one unchanged value. The last rendered frame, however, lies at the end time of the animation, which Telegram does not play, and it equals the final anchor whenever the last keyframe lies there, so the last-frame count and the last tenth are slightly favored.
+
+The rest of the asymmetry comes from where keyframes are placed in time. In the median sticker, 69\% (Q1–Q3 42–100\%) of the slotted series place their last keyframe before the final frame, a median of 30 frames early, whereas only 27\% (11–50\%) place their first keyframe after the first frame, a median of 45 frames late (Wilcoxon $p=2.6×10^{−7}$, $r_{\mathrm{rb}}=0.86$), and a series past its last keyframe rests on its final anchor, which embedding never changes. In the last tenth, a median of 34\% of the visible slotted series rest on that anchor, against 15\% that have not yet left the first anchor in the first tenth ($p=1.4×10^{−5}$, $r_{\mathrm{rb}}=0.71$), and series that still move are interpolated increasingly toward it, so the weight of interior keyframes among them falls from 0.92 in tenths 2–9 to 0.49 in the last tenth ($p=7.7×10^{−12}$, $r_{\mathrm{rb}}=0.95$), against 0.63 in the first. The median exposure of Eq.~(\ref{eq_exposure}) is therefore 0.47 in the first tenth, 0.81 in tenths 2–9, and 0.25 in the last (first versus last tenth $p=2.0×10^{−4}$, $r_{\mathrm{rb}}=0.58$), and with identical frames excluded, frame PSNR decreases as exposure rises on 44 (PEE) and 45 (DE) of 50 stickers (median Spearman $ρ=−0.39$ and $−0.43$). Layers leaving the scene play no part, since a median of 0.99 and 1.00 of the slotted series remain visible in the first and last tenths. The worst frame lies at a median 0.45 (PEE) and 0.31 (DE) of the duration and falls in the last tenth on only 1 and 2 stickers, 71.5\% of PEE frames and 56.9\% of DE frames are below 30 dB (per-sticker medians 79.6\% and 66.3\%), only 1.0\% to 1.4\% of frames are identical to the cover at any $T$, and the median within-sticker SD is 6.54 and 8.30 dB, so worst-frame PSNR must be reported alongside the mean.
+
+\begin{table}[!t]
+\centering
+\caption{Distortion location indicators ($T=1$, $n=50$)}
+\label{tab_loc}
+\scriptsize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.523\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.239\columnwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.239\columnwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Indicator} & \textbf{PEE} & \textbf{DE} \\
+\midrule
+Header share of slots (160 / 360 slots) & 1.70\% / 3.82\% & same \\
+Transform share of slots & 3.16\% & same \\
+Worst coordinate series in a layer transform & 20 of 50 & 19 of 50 \\
+Worst-frame PSNR, min. at PREC 3–6 & 17.46 dB & 17.46 dB \\
+Worst frame < 30 dB, PREC 0 → 4 & 48 → 25 & 45 → 25 \\
+Worst frame changes < 0.5 dB, PREC 0 → 4 & 6 & 9 \\
+$ρ$ slots vs coord. / pixel PSNR & 0.52 / −0.04 & 0.56 / −0.13 \\
+$ρ$ coord. vs pixel PSNR & 0.26 ($p=0.064$) & 0.08 ($p=0.59$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+The header region covers only 1.70\% to 3.82\% of the slots but differs from the body in two ways (Table~\ref{tab_loc}). It keeps its original digits when PREC is raised, and the first slots in document order are usually layer transforms, whose share (3.16\%) is about the size of the header. A one-unit change in a transform moves a whole layer, whereas one in a path point moves a single point, and the data agree: the lowest-SSIM coordinate series is a layer position or rotation on 20 (PEE) and 19 (DE) of 50 stickers although transforms are 3.16\% of slots. At PREC 3–6 body changes are sub-pixel, yet the lowest worst-frame PSNR stays at exactly 17.46 dB for both methods on the same sticker, 25 of 50 stickers still have a worst frame below 30 dB, and on 6 (PEE) and 9 (DE) stickers the worst frame barely moves from PREC 0. Once body changes are sub-pixel, the small header region sets worst-frame quality: the header-only variant (Section~\ref{sec_ablation}) reproduces the PREC 3 worst frame within 0.5 dB on 40 (PEE) and 41 (DE) of 50 stickers and leaves 24 stickers below 30 dB, against 25 and 24 at PREC 3, which also explains the large SD in Table~\ref{tab_e3}.
+
+\subsection{Why Pixel PSNR Is Far Lower Than Coordinate PSNR}
+Coordinate PSNR exceeds pixel PSNR by 28.8 to 41.8 dB across configurations (29 to 39 dB with the long message), and the two correlate weakly (Table~\ref{tab_loc}). Slot count correlates with coordinate PSNR, likely because the fixed-size header weighs less in larger stickers. Coordinate SSIM is uninformative (median of per-sticker means 1.000, median of per-sticker minima 0.987, lowest 0.963). The synthetic test isolates the causes (Table~\ref{tab_synth}, Fig.~\ref{fig_pixel_gap}). Equivalent coordinate PSNR assumes the same change in a sticker with 9,437 slots.
+
+\begin{table*}[!t]
+\centering
+\caption{Synthetic test: one kind of change, pixel versus coordinate PSNR}
+\label{tab_synth}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.184\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.121\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.135\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.121\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.128\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.177\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.135\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Change} & \textbf{Changed frames} & \textbf{Pixel PSNR mean (dB)} & \textbf{Worst frame (dB)} & \textbf{Changed px/frame (\%)} & \textbf{Transparent↔colored (\% of changed)} & \textbf{Equiv. coord. PSNR (dB)} \\
+\midrule
+1 vertex +0.001 & 4/181 & 73.45 & 72.10 & 0.13 & 0.0 & 153.9 \\
+1 tangent +1 & 113/181 & 57.25 & 49.07 & 0.15 & 2.1 & 93.9 \\
+1 vertex +1 & 114/181 & 47.55 & 39.48 & 0.34 & 6.4 & 93.9 \\
+Layer position +1 & 175/181 & 43.39 & 33.76 & 0.81 & 8.4 & 93.9 \\
+4 vertices +1 & 118/181 & 40.81 & 31.52 & 0.90 & 11.6 & 84.9 \\
+1 vertex +4 & 116/181 & 38.48 & 31.48 & 0.54 & 18.5 & 81.9 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\parbox{\textwidth}{\scriptsize\emph{Note:} Our own animation (one ellipse, dark outline, transparent background). Alpha is dropped as in the main experiments.}
+\end{table*}
+\begin{figure*}[t]
+\centering
+\begin{minipage}[b]{0.215\textwidth}\centering{\scriptsize\bfseries (a) Cover frame 59 (alpha dropped)}\\[2pt]\includegraphics[width=\linewidth]{fig8a-synth-cover.png}\end{minipage}\hfill
+\begin{minipage}[b]{0.215\textwidth}\centering{\scriptsize\bfseries (b) $|$cover $-$ stego$|$, 4 vertices +1}\\[2pt]\includegraphics[width=\linewidth]{fig8b-synth-diff.png}\end{minipage}\hfill
+\begin{minipage}[b]{0.54\textwidth}\includegraphics{fig8c-pixel-gap-bars.pdf}\end{minipage}
+\caption{Synthetic test: cover frame, black after alpha is dropped (a), $|$cover − stego$|$ after shifting four vertices by one unit (b), and pixel versus equivalent coordinate PSNR (c).}
+\label{fig_pixel_gap}
+\end{figure*}
+A one-unit change to one vertex already gives 47.55 dB in pixels against 93.9 dB in coordinates, a 46 dB gap for the very same change. Four groups of causes explain the gap. The first is scale and contrast. A coordinate unit is 1/512 of the peak and its MSE is divided over all slots, whereas affected pixels change by 10 to 47 of 255 levels. A first-order approximation of our own relates frame MSE to the moving edge length $L$, the shift $δ≤1$ pixel, and the contrast $ΔI$ across the edge:
+
+\begin{equation}
+\mathrm{MSE}_f \approx \frac{L\,\delta^2\,(\Delta I)^2}{P}
+\label{eq_edge}
+\end{equation}
+where $P=512^2$ is the number of pixels in a frame, so pixel MSE grows with the square of edge contrast. Stickers consist of flat colors with sharp boundaries and dark outlines, and only 0.13\% to 0.90\% of pixels change, all at edges and each by the full contrast between two colors. Replacing the bright fill with a dark one raises PSNR for the same four-vertex change from 40.81 to 53.64 dB. Transparency acts through the background: 80.46\% of the synthetic canvas is transparent and becomes black when alpha is dropped, yet only 2.1\% to 18.5\% of changed pixels flip between transparent and colored. An opaque white background gives 35.81 dB, the same as compositing over white (35.82 dB), and counting alpha as a channel gives 39.25 dB, so the contrast that matters is with whatever lies behind the shape.
+
+The second group is amplification in space and time. A number is a control point of a whole curve segment, and a layer position moves the whole layer (0.81\% against 0.34\% of pixels), which parenting and layer scale can amplify further. One keyframe also affects every interpolated frame between its neighbors (114 to 175 of 181 frames) but counts once in coordinate PSNR, and pixel PSNR averages only changed frames. The third group is accumulation and digits. Four vertices cost 6.74 dB more than one, close to $10\log_{10}4=6.02$ dB, and real stickers change 30\% to 63\% of about 9,400 slots, whereas a 0.001 shift alters only 4 frames (73.45 dB), consistent with the PREC gains, so slots without decimals dominate visible change. The last is the metric itself: PSNR punishes a few large edge errors, whereas SSIM stays at 0.999 (synthetic) and 0.95–0.96 (real). The low pixel PSNR thus comes from measuring change after amplification by contrast, structure, and time. It is closer to what the receiver sees, though whether such one-pixel edge shifts are noticeable still requires human judgment.
+
+\subsection{Ablation Study}
+\label{sec_ablation}
+\begin{table*}[!t]
+\centering
+\caption{Ablation against the default configuration (median per-sticker difference, $n=50$)}
+\label{tab_ablation}
+\footnotesize
+\renewcommand{\arraystretch}{1.1}
+\setlength{\tabcolsep}{3pt}
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{\dimexpr0.086\textwidth-2\tabcolsep\relax}>{\raggedright\arraybackslash}p{\dimexpr0.201\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.122\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.122\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.122\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.122\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.122\textwidth-2\tabcolsep\relax}>{\centering\arraybackslash}p{\dimexpr0.101\textwidth-2\tabcolsep\relax}@{}}
+\toprule
+\textbf{Method} & \textbf{Change} & \textbf{Capacity (bits)} & \textbf{Changed slots (pp)} & \textbf{Coord. PSNR (dB)} & \textbf{Pixel PSNR (dB)} & \textbf{Worst frame (dB)} & \textbf{Size (pp)} \\
+\midrule
+PEE & T = 1 → 2 & +62 & +0.4 & −3.36 & −3.09 & −2.85 & +1.0 \\
+PEE & T = 1 → 16 & +208 & +0.2 & −19.02 & −8.58 & −8.08 & +3.4 \\
+PEE & PREC 0 → 3 & −104 & +1.1 & +12.77 & +13.05 & +8.68 & +2.5 \\
+PEE & PREC 0 → 4 & −679 & +7.1 & +12.93 & +14.52 & +8.68 & +11.9 \\
+PEE & message 128 → 16 B & 0 (nd) & −5.8 & +2.99 & +0.01 & 0.00 (nd) & −5.5 \\
+PEE & unkeyed → keyed & 0 (nd) & −0.6 & +0.27 & 0.00 (nd) & 0.00 & +0.3 \\
+PEE & no padding & 0 (nd) & −36.3 & +1.99 & +4.21 & +3.36 & −4.7 \\
+PEE & header only & 0 (nd) & −59.8 & +13.01 & +13.05 & +9.90 & −14.7 \\
+DE & T = 1 → 2 & +8 & +20.6 & −1.00 & −1.55 & −0.74 & +1.4 \\
+DE & T = 1 → 16 & +54 & +20.5 & −13.67 & −7.04 & −6.21 & +3.5 \\
+DE & PREC 0 → 3 & 0 (nd) & 0.0 & +10.40 & +9.64 & +8.51 & +0.7 \\
+DE & PREC 0 → 4 & −3 & 0.0 & +10.52 & +10.87 & +7.71 & +2.0 \\
+DE & message 128 → 16 B & 0 (nd) & −4.4 & +3.61 & +0.03 & 0.00 (nd) & −4.1 \\
+DE & unkeyed → keyed & 0 (nd) & 0.0 & −0.08 (nd) & 0.00 (nd) & 0.00 (nd) & +1.0 \\
+DE & no padding & 0 (nd) & −10.0 & +0.49 & +1.94 & +1.80 & −2.3 \\
+DE & header only & 0 (nd) & −27.0 & +10.70 & +8.74 & +8.51 & −11.0 \\
+\bottomrule
+\end{tabular}
+\par\vspace{2pt}\parbox{\textwidth}{\scriptsize\emph{Note:} Wilcoxon signed-rank; nd = not detected ($p≥0.05$), all other differences $p<0.05$; pp = percentage points. The no-padding and header-only rows are distortion-only files that cannot be extracted, and header plus AUX is identical to header only because the AUX block is empty.}
+\end{table*}
+Changing one setting of the default at a time (Table~\ref{tab_ablation}) separates the components; the method swap is covered by Table~\ref{tab_t1}. Threshold and digit precision dominate on-screen quality in opposite directions: $T=16$ costs 7 to 9 dB for little capacity, and PREC 3 gains 10 to 13 dB at a small capacity cost and the loss of levels 3 and 4. The worst-frame gain is identical at PREC 3 and 4 (8.68 dB for PEE), so further digits no longer help the worst frame, which the header-only variant below accounts for. Cutting the message from 1,024 to 128 bits changes slots and coordinate PSNR, because padding is all zeros and only 1 bits change slots with $e=0$, but leaves pixel and worst-frame PSNR essentially unchanged (at $T=16$, $p=0.12$ and $0.18$ for pixel PSNR and $0.45$ and $0.44$ for worst-frame PSNR, PEE and DE). Keyed order leaves pixel PSNR unchanged and costs at most one percentage point of file size. In DE at $T=2$, changed slots rise by 20.6 points for only 1.55 dB, because the shift of $h$ is split into one-unit changes on both values.
+
+Two distortion-only variants isolate the regions (Table~\ref{tab_ablation}). Stopping after the last message bit leaves a median 74\% (PEE) and 50\% (DE) of the body slots untouched and raises the worst frame by 3.36 and 1.80 dB ($r_{\mathrm{rb}}=0.94$ and $0.93$), so the zero-bit padding is a visible part of the default distortion. Embedding the header region alone raises the worst frame by 9.90 and 8.51 dB and matches the full embed within 1 dB on only 7 and 13 of 50 stickers, so at $\mathrm{PREC}=0$ the body sets the worst frame. At PREC 3, where body changes are sub-pixel, the header-only worst frame lies within 0.5 dB of the full embed at PREC 3 on 40 (PEE) and 41 (DE) stickers, and its lowest value, 17.46 dB, falls on the same sticker as the 17.46 dB floor of PREC 3–6. The AUX block was empty for every sticker at $T=1$, so header plus AUX equals header only. Visible distortion is therefore driven by shifted slots in the body, including the zero-bit padding, by the header region once body changes are sub-pixel, and by the unit size, not by the message content or slot order.
+
+\subsection{Discussion, Operating Points, and Limitations}
+Neither method is better on every criterion. At level 4, DE at $T=1$ is the choice for quality and PEE at $T=1$ for capacity, while $T≥2$ adds little capacity at a large cost (Fig.~\ref{fig_paired_rd}b). If level 2 suffices, PEE at PREC 5 beats every DE configuration on both capacity and mean pixel PSNR (2,628 bits, 51.49 dB), and PEE at PREC 3 keeps more capacity (3,648 bits) for about 3 dB less than DE at PREC 4. Quality targets are demanding, since most stickers miss 30 dB at the default. The results also point to four directions that remain to be tested. Image RDH intuitions do not transfer: keyframe errors are bimodal, so reducing shifted slots (for example by skipping series whose errors are always large) promises more than raising $T$, and $\mathrm{MSE}_c=aT^2+b$ can predict coordinate distortion before embedding. Locations should respect structure and time: when body changes are sub-pixel (PREC ≥ 3), moving the header from layer transforms to path slots or to slots with more decimals should raise worst-frame quality without changing capacity, and at PREC 0 an embedding that skips the padding yet stays invertible by the receiver, which we have not tested, could remove the padding cost. Vector-animation studies should report rendered metrics with worst-frame values, because coordinate metrics alone are overly optimistic. Finally, keyed order costs almost nothing, and the 64 KB limit matters only at high PREC.
+
+Limitations are as follows. The metric code passes self-comparison and a one-point test, but timing is a single measurement taken while runs shared the machine, per-frame values are rounded to 0.1 dB, and the error distribution is recovered from capacity rather than measured per slot. PSNR and SSIM do not always match human judgment, alpha is dropped, and rlottie stands in for Telegram's player. The dataset is not a random sample, and its six sets are unbalanced (from 1 to 16 stickers), so set effects cannot be fully separated from sticker effects even though the main comparison holds within each set. It also uses one message per length. Small effects such as PREC 5 versus 6 need care, frame-level results are descriptive, and the synthetic test uses a single shape. The exposure analysis ignores easing and weighs every series equally, and of the 80 frames with zero exposure, 76 are identical to the cover, whereas the other 4, the first and last frames of two stickers, are not. Both stickers are among the three whose renders differ on repetition, which is consistent with render noise, and leaving out those two stickers gives the same conclusions. The region ablation files serve only to measure distortion and cannot be extracted, and the comparison of header only with PREC 3 is across runs, because the header-only files carry the PREC 0 header, which differs in the PREC field and the CRC. Rendering the same cover twice gave identical frames on all but 3 of 50 stickers (lowest self-PSNR 30.3 dB), and restricted to the 47 deterministic stickers, the header-only worst frame still lies within 0.5 dB of PREC 3 on 38 for both methods. Histogram shifting, encryption, and steganalysis \cite{croix24} are not evaluated.
+
+\section{Conclusion}
+We adapted two-pass temporal PEE and pairwise DE to the keyframe numbers of Telegram animated stickers and evaluated them on 50 stickers under 48 configurations. All 2,400 trials returned the message without bit errors and restored every keyframe value, and at $\mathrm{PREC}=0$ also the canonical file byte for byte. At $T=1$, PEE gave a median 3,810 bits and a per-sticker median of 1.83 times DE, while DE gave higher pixel PSNR (33.00 ± 8.19 against 29.44 ± 7.12 dB) on 45 of 50 stickers and twice the efficiency per changed slot. Bimodal keyframe errors make larger thresholds costly (3.4\% to 5.7\% capacity for 7 to 9 dB), coordinate MSE follows $aT^2+b$ with a median $R^2$ of 1.000, and three or more decimals lift pixel PSNR to about 48 to 51 dB at the cost of level-2 reversibility. Visible distortion concentrates in mid-animation, because most keyframe series stop before the end and rest on unchanged anchors. At the default precision the body, including zero-bit padding, sets the worst frame, whereas once body changes are sub-pixel the header region sets it on 40 (PEE) and 41 (DE) of 50 stickers, and in both cases the change is amplified by edge contrast, structure, and time. Future work will relocate the header, test padding-free embedding, reduce shifted slots, compare against histogram shifting, and test steganalysis and human perception.
+
+\bibliographystyle{IEEEtran}
+\bibliography{article}
+\end{document}
