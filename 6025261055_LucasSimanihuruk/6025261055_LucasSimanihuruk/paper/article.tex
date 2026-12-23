@@ -1,0 +1,370 @@
+\documentclass[10pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage[labelfont=bf,font=small]{caption}
+\usepackage{cite}
+\usepackage{microtype}
+\usepackage[colorlinks=true,linkcolor=black,citecolor=black,urlcolor=blue]{hyperref}
+\usepackage{url}
+
+\setlength{\parskip}{4pt}
+\setlength{\parindent}{0pt}
+\renewcommand{\arraystretch}{1.1}
+
+\DeclareMathOperator*{\argmin}{arg\,min}
+\newcommand{\abs}[1]{\left|#1\right|}
+
+\title{\textbf{Adaptive Anchor Selection for Reversible Image Steganography Based on Difference Expansion}}
+\author{Lucas Simanihuruk\\
+\small Sepuluh Nopember Institute of Technology}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+IrsyadStego is a reversible image steganography method built on Difference Expansion (DE). It splits the pixels into groups of three and fixes the third pixel of each group as the anchor. In this paper we ask whether that choice matters, and we propose picking the anchor position that has the smallest mean absolute difference to the other two pixels. On eight test images the middle pixel won in every case, with a mean difference of 9.94 against 12.58 for the two end positions, about 21\% lower. Average capacity consequently increases from 45,178 to 47,312 bits (+4.73\%). When candidates are used from left to right at the same message size, PSNR drops slightly (by 0.07 to 0.15 dB) and SSIM barely changes. If the candidates with the smallest differences are used first, PSNR improves by roughly 6 to 8 dB over the baseline, and the middle anchor starts to pay off for large messages (52.80 dB against 52.40 dB at 30,000 bits). All variants restore the original image and the message bits exactly.
+\end{abstract}
+
+\noindent\textbf{Keywords:} steganography, difference expansion, reversible data hiding, anchor pixel, capacity.
+
+%% ------------------------------------------------------------------
+\section{Introduction}
+
+Steganography hides a secret message inside ordinary digital media so that nobody notices it is there \cite{cheddad2010}. For most applications a small, permanent change to the carrier is acceptable. Reversible data hiding is different: once the message has been extracted, the original image can be restored bit for bit. This is what makes it suitable for medical images, forensic material and documents whose integrity has to be preserved \cite{shi2016}.
+
+Among reversible methods, Difference Expansion (DE) is one of the oldest and still one of the easiest to follow. Tian \cite{tian2003} expands the difference between two neighbouring pixels to carry a bit, and Alattar \cite{alattar2004} generalised the idea to vectors of several adjacent pixels, which raises the payload. Much of the later work on DE deals with the side information it requires: Kim et al.\ \cite{kim2008} introduced a new DE transform, and Hu et al.\ \cite{hu2009} designed a more compressible overflow location map. A second line of work replaces the plain difference by a prediction error \cite{thodi2007}, which was developed further with sorting and a rhombus predictor \cite{sachnev2009}, interpolation \cite{luo2010}, adaptive error expansion with pixel selection \cite{li2011}, pairwise expansion \cite{ou2013}, improved embedding \cite{coltuc2011} and local prediction combined with DE \cite{dragoi2014}. Histogram-based schemes \cite{ni2006}, \cite{tai2009} form a third family. A related but non-reversible idea is pixel-value differencing \cite{wu2003}, which hides more bits where neighbouring pixels differ strongly.
+
+IrsyadStego \cite{ramadhan2025}, \cite{ramadhan2024} is a recent open-source implementation in the DE tradition. It cuts the flattened image into groups of three pixels and uses the third pixel as the anchor. Any pixel of the group, the anchor included, can carry one bit when its difference from the anchor lies between $-5$ and $5$. The original description gives no reason for choosing the third pixel, even though the size of the differences decides two things at once: how many pixels qualify as candidates (capacity), and how much each pixel has to change (stego quality).
+
+This paper looks at whether the anchor position affects capacity and quality. We make three contributions. First, we propose choosing the anchor by the smallest mean absolute difference and give the matching extraction procedure. Second, we evaluate the idea on eight USC-SIPI images \cite{usc-sipi} with five message sizes, measuring capacity, PSNR, MSE, SSIM and exact recovery. Third, we add an analysis of the order in which candidates are used (left to right versus smallest difference first) and of how that order interacts with the anchor position.
+
+%% ------------------------------------------------------------------
+\section{Method}
+
+\subsection{Original IrsyadStego}\label{sec:original}
+
+The image is flattened into a pixel sequence and cut into groups $(p_1, p_2, p_3)$. In the original version the anchor is $p_3$. For every pixel $p_i$ in a group the difference $d = p_i - p_3$ is computed. When $-5 \le d \le 5$ the pixel is a candidate, and for a secret bit $s$ it is replaced by $p_i' = p_i + d + s$. The outcome is recorded in a key: ``00'' for bit 1, ``11'' for bit 0 and ``10'' for a pixel that is left unused. Candidates are taken from left to right until the message runs out. This version does not check bounds, so $p_i'$ can end up outside 0 to 255.
+
+\subsection{Range safeguard}\label{sec:range}
+
+To compare quality fairly, and so that the stego image can be saved as an 8-bit PNG, the implementation adds a range check. The base value is defined as $p_j + 2d$, which equals $p_i + d$. A pixel is a candidate only if $-5 \le d \le 5$ and $0 \le p_j + 2d \le 255$. Bit 0 gives $p_j + 2d$ (key ``11''). Bit 1 gives $p_j + 2d + 1$ (key ``00''), or $p_j + 2d - 1$ when adding one would exceed 255 (key ``01''). Without the safeguard the runs produced 29,995 out-of-range values in total, and with it there were none.
+
+\subsection{Anchor selection by smallest mean difference}\label{sec:anchor}
+
+Let $j \in \{1,2,3\}$ be the position of the anchor in a group. For each position we compute the mean absolute difference to the other two pixels, taken over all groups:
+\begin{equation}
+D(j) = \operatorname*{mean}_{k,\; i \neq j} \abs{p_i - p_j}
+\label{eq:Dj}
+\end{equation}
+The anchor position is then $j^{*} = \argmin_j D(j)$. The motivation is spatial correlation in natural images: the farther apart two pixels are, the larger their difference tends to be. An anchor at either end has one neighbour two steps away, whereas a middle anchor has both neighbours right next to it. Because $j^{*}$ is fixed once for the whole image (and turned out to be 2 for every test image), the receiver only has to know this one parameter as part of the method, and no per-group side information is needed.
+
+\subsection{Embedding and extraction with the middle anchor}\label{sec:extract}
+
+Embedding works as in Section~\ref{sec:range}, except that the anchor is the second pixel of the group. Extraction needs the stego image and the key. The anchor shift $e$ is read from the key at the anchor position: ``00'' means $+1$, ``01'' means $-1$, and ``11'' or ``10'' means 0, so the original anchor is $p_j = p_j' - e$. For each of the other pixels, with shift $e_i$ taken from its key, we compute $f = p_i' - p_j'$ and then recover the difference $d = (f - e_i + e) \mathbin{/\!/} 2$ and the pixel $p_i = p_j + d$. The bit comes from the key, where ``00'' and ``01'' mean 1 and ``11'' means 0. The anchor also carries a bit unless its key is ``10'', so the bits are collected in image order ($p_1$, $p_2$, $p_3$ of each group), the anchor included. Fig.~\ref{fig:extract} summarises the procedure, which restores the anchor first and then every other pixel in the group.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{image1.png}
+\caption{Extraction and recovery with the middle anchor.}
+\label{fig:extract}
+\end{figure}
+
+\subsection{Candidate usage order}\label{sec:order}
+
+As an additional analysis we compare two usage rules: (a) candidates are used from left to right, and (b) candidates with the smallest $\abs{d}$ are used first. In case (b) the chosen pixels are put back into image order before the bits are assigned, so extraction still reads the bits in image order. The anchor always differs from itself by zero, which makes it the cheapest bit carrier, since it changes by at most 1.
+
+%% ------------------------------------------------------------------
+\section{Experimental setup}
+
+\subsection{Dataset and message preparation}
+
+Testing uses eight grayscale USC-SIPI images \cite{usc-sipi}: Aerial, Baboon, Boat, Chemical plant, Clock, Moon Surface, Pepper and Resolution Chart. All are $256 \times 256$; three of them (Baboon, Boat and Pepper) are $512 \times 512$ originals that we downscaled with \texttt{INTER\_AREA} interpolation. The messages are random bits generated with a fixed seed, in sizes of 1,000, 5,000, 10,000, 20,000 and 30,000 bits. We stopped at 30,000 bits so that every image can hold the message under every variant; the smallest capacity is 33,907 bits, on Baboon.
+
+\subsection{Experimental procedure}\label{sec:procedure}
+
+Fig.~\ref{fig:pipeline} outlines the procedure. For every image and message size, the same message bits are embedded with each of the five variants in Table~\ref{tab:variants}. A run yields a stego image, a key map and the capacity, which is the number of pixels that could carry a bit. The stego image is then checked in three ways: quality against the original, the number of pixel values outside 0 to 255, and a recovery test. Fig.~\ref{fig:decision} shows the embedding procedure of the range-checked variants, from collecting the candidates to writing the bits. Altogether there are $8$ images $\times$ $5$ message sizes $\times$ $5$ variants $= 200$ runs, and the results are averaged over the eight images.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.78\linewidth]{image2.png}
+\caption{Evaluation pipeline used in the experiments.}
+\label{fig:pipeline}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.66\linewidth]{image3.png}
+\caption{Embedding procedure with anchor $p_j$: candidate collection, selection by usage order, and bit writing with the range safeguard and key codes.}
+\label{fig:decision}
+\end{figure}
+
+\subsection{Evaluation metrics}\label{sec:metrics}
+
+Stego quality is measured with MSE, PSNR and SSIM \cite{wang2004} against the original image. For an image of $M \times N$ pixels, MSE and PSNR are defined as
+\begin{align}
+\mathrm{MSE} &= \frac{1}{MN} \sum (c - s)^2 \label{eq:mse}\\
+\mathrm{PSNR} &= 20 \log_{10}\!\left(\frac{255}{\sqrt{\mathrm{MSE}}}\right) \label{eq:psnr}
+\end{align}
+where $c$ is the cover pixel and $s$ the stego pixel. SSIM is computed with a data range of 255. A higher PSNR or SSIM and a lower MSE mean that the stego image is closer to the original.
+
+Capacity is the number of pixels that satisfy the candidate rule, so it is the largest message an image can hold under a given variant. For the recovery test we save the stego image as an 8-bit PNG, read it back, extract with the key map, and compare the recovered image and bits with the originals. The original version can produce values outside 0 to 255, which an 8-bit PNG cannot store. For that version we therefore check recovery directly on the stego array and report the number of out-of-range values instead.
+
+\subsection{Compared variants}
+
+All variants build on the Difference Expansion idea \cite{tian2003}. We compare five of them (Table~\ref{tab:variants}). The original IrsyadStego version \cite{ramadhan2025}, \cite{ramadhan2024} serves as the reference. The v4 variant adds the range safeguard from Section~\ref{sec:range} and keeps the third pixel as anchor, which isolates the effect of the safeguard. The other three variants change the anchor position, the usage order, or both. Every variant needs the key map for extraction, and the key map stores two bits per pixel.
+
+\begin{table}[htbp]
+\centering
+\caption{Variants compared in the experiments.}
+\label{tab:variants}
+\small
+\begin{tabular}{@{}lllll@{}}
+\toprule
+\textbf{Variant} & \textbf{Anchor} & \textbf{Candidate order} & \textbf{Range check} & \textbf{Recovery test}\\
+\midrule
+Original (no range check)    & 3rd pixel & left to right        & no  & direct (no PNG)\\
+v4 (3rd-pixel anchor)        & 3rd pixel & left to right        & yes & via 8-bit PNG\\
+v4 + middle anchor           & 2nd pixel & left to right        & yes & via 8-bit PNG\\
+v4 + smallest $\abs{d}$ first    & 3rd pixel & smallest $\abs{d}$ first & yes & via 8-bit PNG\\
+v4 + middle + smallest $\abs{d}$ & 2nd pixel & smallest $\abs{d}$ first & yes & via 8-bit PNG\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ------------------------------------------------------------------
+\section{Results}
+
+\subsection{Anchor position analysis}
+
+Averaged over the eight test images, the mean absolute difference to the other two pixels of a group is $D(2) = 9.94$ for the middle position and $12.58$ for the end positions ($j = 1$ and $3$), about 21\% lower (Fig.~\ref{fig:anchorbar}). The middle pixel gave the smallest value on every image, so the rule in Section~\ref{sec:anchor} returns $j^{*} = 2$ for the whole data set. This matches the spatial-correlation argument: a middle anchor has both group neighbours at distance one, whereas an end anchor has one neighbour at distance two.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.5\linewidth]{image4.png}
+\caption{Mean absolute difference between the anchor and the other two pixels of a group, by anchor position.}
+\label{fig:anchorbar}
+\end{figure}
+
+\subsection{Capacity}
+
+A smaller mean difference puts more pixels inside the range $-5$ to $5$, so capacity should go up, and Table~\ref{tab:capacity} shows that it does: the middle anchor raises the mean capacity from 45,178 to 47,312 bits (+4.7\%). The usage order has no effect on capacity because it only decides which of the same candidates are used first. The range safeguard costs 14 bits on average (0.03\%), which fits with it excluding the few candidates whose base value would fall outside 0 to 255.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean capacity over the eight test images.}
+\label{tab:capacity}
+\small
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+\textbf{Variant} & \textbf{Mean capacity (bits)} & \textbf{Change vs v4 (bits)} & \textbf{Change vs v4 (\%)}\\
+\midrule
+Original (no range check)        & 45,192 & +14    & +0.03\\
+v4 (3rd-pixel anchor)            & 45,178 & 0      & 0\\
+v4 + middle anchor               & 47,312 & +2,134 & +4.7\\
+v4 + smallest $\abs{d}$ first    & 45,178 & 0      & 0\\
+v4 + middle + smallest $\abs{d}$ & 47,312 & +2,134 & +4.7\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Stego quality at equal message size}
+
+Tables~\ref{tab:psnr} to~\ref{tab:ssim} and Fig.~\ref{fig:curves} give the mean PSNR, MSE and SSIM for each message size. Three things stand out.
+
+First, the range safeguard hardly matters for quality. The v4 variant stays within 0.02 dB of the original version at every message size (46.46 against 46.44 dB at 30,000 bits, for example), so making the stego image storable as an 8-bit PNG costs no visible quality.
+
+Second, with candidates used left to right the middle anchor buys capacity at a small price in quality. Compared with v4, PSNR is lower by 0.07 to 0.15 dB and MSE is higher by about 2 to 4\% (0.557 against 0.575 at 10,000 bits), while SSIM is equal to within 0.0002.
+
+Third, using the smallest $\abs{d}$ first makes a large difference. Quality improves by 7.8 to 8.1 dB for messages up to 20,000 bits (51.33 to 59.28 dB at 10,000 bits, with MSE falling from 0.557 to 0.077), and at these sizes the two smallest-$\abs{d}$ variants are identical to two decimals. At 30,000 bits they separate: the middle anchor reaches 52.80 dB against 52.40 dB for the third-pixel anchor, MSE falls from 0.404 to 0.361 ($-10.6$\%) and SSIM rises from 0.9984 to 0.9986. Relative to v4, the gain at 30,000 bits is 6.3 dB for the combined variant and 5.9 dB for the smallest-$\abs{d}$ order alone.
+
+\begin{table}[htbp]
+\centering
+\caption{Mean PSNR (dB) by message size (bits).}
+\label{tab:psnr}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Variant} & \textbf{1,000} & \textbf{5,000} & \textbf{10,000} & \textbf{20,000} & \textbf{30,000}\\
+\midrule
+Original (no range check)        & 61.47 & 54.35 & 51.32 & 48.18 & 46.44\\
+v4 (3rd-pixel anchor)            & 61.47 & 54.35 & 51.33 & 48.19 & 46.46\\
+v4 + middle anchor               & 61.38 & 54.20 & 51.20 & 48.12 & 46.34\\
+v4 + smallest $\abs{d}$ first    & 69.24 & 62.34 & 59.28 & 56.32 & 52.40\\
+v4 + middle + smallest $\abs{d}$ & 69.24 & 62.34 & 59.28 & 56.32 & 52.80\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Mean MSE by message size (bits).}
+\label{tab:mse}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Variant} & \textbf{1,000} & \textbf{5,000} & \textbf{10,000} & \textbf{20,000} & \textbf{30,000}\\
+\midrule
+Original (no range check)        & 0.055 & 0.278 & 0.557 & 1.119 & 1.663\\
+v4 (3rd-pixel anchor)            & 0.055 & 0.278 & 0.557 & 1.118 & 1.660\\
+v4 + middle anchor               & 0.056 & 0.289 & 0.575 & 1.144 & 1.717\\
+v4 + smallest $\abs{d}$ first    & 0.008 & 0.038 & 0.077 & 0.152 & 0.404\\
+v4 + middle + smallest $\abs{d}$ & 0.008 & 0.038 & 0.077 & 0.152 & 0.361\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\caption{Mean SSIM by message size (bits).}
+\label{tab:ssim}
+\small
+\begin{tabular}{@{}lrrrrr@{}}
+\toprule
+\textbf{Variant} & \textbf{1,000} & \textbf{5,000} & \textbf{10,000} & \textbf{20,000} & \textbf{30,000}\\
+\midrule
+Original (no range check)        & 0.9999 & 0.9987 & 0.9971 & 0.9944 & 0.9922\\
+v4 (3rd-pixel anchor)            & 0.9999 & 0.9987 & 0.9971 & 0.9942 & 0.9920\\
+v4 + middle anchor               & 0.9999 & 0.9987 & 0.9971 & 0.9944 & 0.9921\\
+v4 + smallest $\abs{d}$ first    & 1.0000 & 0.9998 & 0.9996 & 0.9993 & 0.9984\\
+v4 + middle + smallest $\abs{d}$ & 1.0000 & 0.9998 & 0.9996 & 0.9993 & 0.9986\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.95\linewidth]{image5.png}
+\caption{PSNR (left) and SSIM (right) against message size for the five variants.}
+\label{fig:curves}
+\end{figure}
+
+\subsection{Results per image}
+
+Table~\ref{tab:perimage} lists PSNR per image at 30,000 bits, the largest message tested. With left-to-right usage the middle anchor lowers PSNR on seven of the eight images, by 0.03 to 0.35 dB; only Clock improves (+0.25 dB). Combined with the smallest-$\abs{d}$-first order, the middle anchor never reduces PSNR relative to the third-pixel anchor, and the gains range from 0.00 dB (Resolution Chart) to 0.96 dB (Aerial). Relative to v4 the combined method improves PSNR by 1.33 to 8.22 dB, depending on the image. The smallest gain is on Resolution Chart, where v4 already reaches 53.23 dB, and the second smallest is on Baboon (+4.45 dB), the image with the lowest capacity. At 10,000 bits the smallest-$\abs{d}$-first variants give 59.22 to 59.36 dB on every image, whereas left-to-right usage gives 49.50 to 51.08 dB on the seven natural-texture images and 59.26 dB on Resolution Chart.
+
+\begin{table}[htbp]
+\centering
+\caption{PSNR (dB) per image at 30,000 bits.}
+\label{tab:perimage}
+\small
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\begin{tabular}{@{}lC{2.6cm}C{2.6cm}C{2.9cm}C{3.2cm}@{}}
+\toprule
+\textbf{Image} & \textbf{v4 (3rd-pixel anchor)} & \textbf{v4 + middle anchor} & \textbf{v4 + smallest $\abs{d}$ first} & \textbf{v4 + middle + smallest $\abs{d}$}\\
+\midrule
+Aerial           & 45.44 & 45.13 & 50.66 & 51.62\\
+Baboon           & 45.68 & 45.33 & 49.43 & 50.13\\
+Boat             & 45.63 & 45.53 & 53.38 & 53.44\\
+Chemical plant   & 44.99 & 44.73 & 51.82 & 52.67\\
+Clock            & 46.78 & 47.03 & 54.32 & 54.55\\
+Moon Surface     & 44.67 & 44.62 & 51.68 & 51.97\\
+Pepper           & 45.27 & 45.14 & 53.39 & 53.49\\
+Resolution Chart & 53.23 & 53.20 & 54.56 & 54.56\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Why smallest \texorpdfstring{$\abs{d}$}{|d|} first helps}\label{sec:why}
+
+A candidate with difference $d$ changes by $d$ or $d+1$, depending on the secret bit, so for random bits its expected squared change is $\bigl(d^2+(d+1)^2\bigr)/2$. This is smallest, 0.5, for $d = 0$ and $d = -1$, and at least 2.5 for every other $d$. A message of $n$ bits carried only by such cheapest pixels therefore gives the expected lower bound
+\begin{equation}
+\mathrm{MSE} = \frac{0.5\,n}{N}
+\label{eq:bound}
+\end{equation}
+where $N = 65{,}536$ is the number of pixels. Table~\ref{tab:bound} and Fig.~\ref{fig:bound} compare this lower bound with the measured MSE. Up to 20,000 bits the smallest-$\abs{d}$ variants sit on the bound. By construction every anchor has $d = 0$ with respect to itself, and an image of 65,536 pixels has 21,845 groups, so the anchors alone provide 21,845 such carriers, and at these sizes the smallest-$\abs{d}$ rule selects only zero-difference pixels. The measured MSE leaves the bound somewhere between 20,000 and 30,000 bits, which is consistent with this count; we did not separately count the extra zero-difference pixels that are not anchors. Sorting by $\abs{d}$ does not separate $d = -1$ from the costlier $d = +1$, so ordering by expected cost is a possible refinement that we did not test. Left-to-right usage, in contrast, mixes cheap and costly carriers and stays about 7 times above the bound at every size.
+
+\begin{table}[htbp]
+\centering
+\caption{Measured mean MSE against the zero-difference bound $0.5n/N$.}
+\label{tab:bound}
+\small
+\newcolumntype{C}[1]{>{\centering\arraybackslash}p{#1}}
+\begin{tabular}{@{}rC{2.4cm}C{2cm}C{3cm}C{3.4cm}@{}}
+\toprule
+\textbf{Message size $n$ (bits)} & \textbf{Bound $0.5n/N$} & \textbf{v4} & \textbf{v4 + smallest $\abs{d}$} & \textbf{v4 + middle + smallest $\abs{d}$}\\
+\midrule
+1,000  & 0.0076 & 0.055 & 0.008 & 0.008\\
+5,000  & 0.0381 & 0.278 & 0.038 & 0.038\\
+10,000 & 0.0763 & 0.557 & 0.077 & 0.077\\
+20,000 & 0.1526 & 1.118 & 0.152 & 0.152\\
+30,000 & 0.2289 & 1.660 & 0.404 & 0.361\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.62\linewidth]{image6.png}
+\caption{Mean MSE against message size, with the zero-difference bound and the number of anchors per image.}
+\label{fig:bound}
+\end{figure}
+
+\subsection{Range safeguard and recovery}
+
+Table~\ref{tab:recovery} reports the recovery test and the range check over all 40 runs of each variant. Every variant recovered the original image and all message bits exactly. The original version produced 29,995 stego values outside 0 to 255 over its 40 runs, so its stego images cannot be written as 8-bit images without clipping, and clipping would break exact recovery. The four range-checked variants produced no out-of-range values and were recovered through an actual 8-bit PNG round trip.
+
+\begin{table}[htbp]
+\centering
+\caption{Recovery test and out-of-range values (sum over 40 runs per variant).}
+\label{tab:recovery}
+\small
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+\textbf{Variant} & \textbf{Runs} & \textbf{Image recovered} & \textbf{Bits recovered} & \textbf{Out-of-range values}\\
+\midrule
+Original (no range check)        & 40 & 40 / 40 & 40 / 40 & 29,995\\
+v4 (3rd-pixel anchor)            & 40 & 40 / 40 & 40 / 40 & 0\\
+v4 + middle anchor               & 40 & 40 / 40 & 40 / 40 & 0\\
+v4 + smallest $\abs{d}$ first    & 40 & 40 / 40 & 40 / 40 & 0\\
+v4 + middle + smallest $\abs{d}$ & 40 & 40 / 40 & 40 / 40 & 0\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+%% ------------------------------------------------------------------
+\section{Discussion}
+
+The anchor position affects capacity more than quality. The data support the idea behind the proposal: the middle pixel is closest to both neighbours in its group, and choosing it by the smallest mean difference gives 4.7\% more capacity. The effect on quality is small and not consistently positive. With left-to-right usage the middle anchor lowers PSNR by 0.07 to 0.15 dB on average, and only Clock improves. One possible reason, which we did not test, is that the extra candidates gained by the middle anchor are mostly pixels with $\abs{d}$ close to the limit of 5, and these are costly when taken in image order. Looking at the distribution of $\abs{d}$ among the used candidates would settle the question.
+
+The usage order matters much more than the anchor. Taking the smallest-$\abs{d}$ candidates first gives about 8 dB for messages up to 20,000 bits, and Table~\ref{tab:bound} shows that this reaches the lowest MSE the embedding rule allows while zero-difference carriers last. Beyond that point the supply of cheap carriers decides the outcome. The middle anchor creates more small-$\abs{d}$ pixels, which explains why it adds 0.40 dB at 30,000 bits and never lowers PSNR in the combined variant. The benefit of the combination therefore shrinks as the message approaches capacity, as on Baboon (+4.45 dB over v4 at 30,000 bits, against +8.22 dB on Pepper).
+
+The original paper \cite{ramadhan2024} reports average PSNR between 45.81 and 53.56 dB per image, and our baseline at 30,000 bits lies between 44.67 and 53.23 dB, which is a comparable range. Message sizes and the handling of out-of-range values differ between the two studies, so we do not claim a direct comparison. What the present results add is a measured effect of the range safeguard (none on quality, 14 bits of capacity), of the anchor position, and of the usage order. One way to read the anchor is as a very simple predictor for the other two pixels in the group, which places this work close to the prediction-error methods \cite{thodi2007}, \cite{sachnev2009}; a fair comparison with them would first require dealing with the key map overhead (Section~\ref{sec:limits}).
+
+In practice, the middle anchor is the better choice if capacity matters, the smallest-$\abs{d}$-first order if quality matters, and both together for large messages. All variants need the key map at the receiver, so the choice of variant does not change the amount of side information (Section~\ref{sec:limits}).
+
+%% ------------------------------------------------------------------
+\section{Limitations}\label{sec:limits}
+
+The key map stores two bits for every pixel, 131,072 bits for a $256 \times 256$ image, which is more than the largest message we tested (30,000 bits). Results are reported for the message alone, so the net payload is not evaluated. The key map would have to be compressed, or replaced by a location rule, before the capacity figures can be compared fairly with methods that carry less side information, for example those built around a compressed location map \cite{hu2009}.
+
+All messages are random bits from a single seed, and the results are averages without confidence intervals. Differences of 0.07 to 0.15 dB between variants should be treated as indicative until the experiment is repeated over many random seeds. Real payloads, such as encrypted text, were not tested.
+
+The data set is small and homogeneous: eight grayscale $256 \times 256$ images, three of them downscaled from $512 \times 512$. The middle pixel won on every one, so there is no evidence yet for images where another position would be selected, and the claim that the anchor should be chosen by the smallest mean difference is supported only for $j^{*} = 2$.
+
+Messages stop at 30,000 bits because the smallest capacity is 33,907 bits. Behaviour at full capacity, where the advantage of the smallest-$\abs{d}$-first order should disappear, was not measured. We also did not evaluate security or robustness. The experiments cover fidelity (PSNR, MSE, SSIM) and exact recovery only, so resistance to steganalysis, and the effect of the usage order on detectability, remain untested, and no other reversible data hiding method was run on the same images and messages. Finally, the original version was verified on the raw stego array rather than through a PNG, because it produces values outside 0 to 255.
+
+%% ------------------------------------------------------------------
+\section{Conclusion}
+
+This paper examined the choice of anchor pixel in IrsyadStego. Choosing the anchor by the smallest mean absolute difference selected the middle pixel on all eight test images, where the mean difference is about 21\% lower (9.94 against 12.58), and it raised the mean capacity by 4.7\% (45,178 to 47,312 bits). With candidates used left to right, the cost is 0.07 to 0.15 dB of PSNR and no measurable change in SSIM. A range safeguard removed all 29,995 out-of-range values of the original version at no cost in quality, and every image was recovered through an 8-bit PNG.
+
+Using the smallest-difference candidates first improved PSNR by about 8 dB up to 20,000 bits, which matches the lower bound for zero-difference carriers, and the middle anchor extended this advantage to larger messages (52.80 versus 52.40 dB at 30,000 bits, and never worse on any image). Every variant recovered the original image and message bits exactly.
+
+Future work includes compressing the key map and reporting the net payload, repeating the experiment over many random seeds and real payloads, testing larger and more varied images, evaluating resistance to steganalysis, comparing with other reversible data hiding methods such as prediction-error expansion \cite{thodi2007}, and choosing the anchor adaptively per block instead of once per image.
+
+%% ------------------------------------------------------------------
+\section*{Declaration of Generative AI Use}
+During the preparation of this work the author used Claude Sonnet 5.5 (Anthropic) for brainstorming ideas, for help in implementing those ideas. After using this tool, the author reviewed and edited the content as needed and validation.
+
+\bibliographystyle{ieeetr}
+\bibliography{article}
+
+\end{document}
