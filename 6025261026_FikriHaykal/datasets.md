@@ -29,7 +29,7 @@ Not every sticker can hold a payload. The method needs at least 128 slots that c
 
 Ninety-six stickers passed. From those we kept every sticker from the character packs (35), then added AnimatedEmojies stickers that also work under the wider profile, and finally AnimatedEmojies stickers spread evenly over the capacity range, until there were 50. The selection was made on 11 November 2026. All 50 covers run at 60 fps, range from 8.7 to 53.3 KB, and carry at most three fractional digits in any keyframe number.
 
-The covers are numbered 01–50. These numbers are the `NN` in the per-sticker files under [`results/`](results/). The source position is the sticker's index in the set, in the order `getStickerSet` returns it.
+The covers are numbered 01–50. These numbers are the `NN` in the per-sticker files inside `results.zip` under [`results/`](results/). The source position is the sticker's index in the set, in the order `getStickerSet` returns it.
 
 | Covers | Set | Source position in the set, in order |
 |---|---|---|

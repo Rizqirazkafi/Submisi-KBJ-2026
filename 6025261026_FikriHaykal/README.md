@@ -19,14 +19,14 @@ Animated stickers on Telegram look like short videos, yet each one is a Telegram
 ├── datasets.md     the Telegram sticker sets used as covers, and why they are not included
 ├── paper/          the paper: LaTeX source, bibliography, figures, and compiled PDF
 ├── src/            source code (Stegiano)
-└── results/        raw numbers and HTML reports of every experiment run
+└── results/        results.zip: raw numbers and HTML reports of every experiment run
 ```
 
 | Item | What it is for |
 |---|---|
 | [`src/`](src/) | The implementation, called Stegiano. It hides a message in the keyframe numbers of a Telegram animated sticker and later recovers both the message and the original sticker exactly. It has three parts: `stegiano_core`, the library that implements PEE, DE, and histogram shifting; Presaka, a command-line tool for embedding, testing, measuring distortion, and running experiments; and Grahaka, a FastAPI service with a Telegram bot that receives stickers and extracts the hidden message. The folder is a complete code repository on its own, with its own dependencies and Docker setup |
 | [`paper/`](paper/) | The paper draft. `article.tex` is the source, `article.bib` the bibliography, and `article.pdf` the compiled paper. Figures sit next to them in their original format (PNG or PDF), numbered in the order they appear (`fig1-…` to `fig8c-…`). `IEEEtran.cls` and `IEEEtran.bst` are included so it compiles with `latexmk -pdf article.tex` inside the folder |
-| [`results/`](results/) | The output of the 48 main runs and 6 ablation runs behind the paper: per-sticker CSV and JSON files plus offline HTML reports. No sticker files are included. Folder naming and every column are explained in [`results/README.md`](results/README.md) |
+| [`results/`](results/) | The output of the 48 main runs and 6 ablation runs behind the paper: per-sticker CSV and JSON files plus offline HTML reports, packed into a single archive, `results.zip`, to be extracted in place. No sticker files are included. How to extract it, folder naming, and every column are explained in [`results/README.md`](results/README.md) |
 | [`datasets.md`](datasets.md) | The seven public sticker sets that were downloaded, how the 50 covers were selected from them, how to rebuild that set, and why the stickers themselves are not redistributed |
 
 **For everything about the code**, including installation, a walkthrough from cloning to running each tool, the project structure, every command and setting, the method, and the experiment design, see **[`src/README.md`](src/README.md)**.

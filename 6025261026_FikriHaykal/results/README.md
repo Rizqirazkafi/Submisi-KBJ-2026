@@ -6,6 +6,27 @@ Only numbers and HTML reports are included. The cover, stego, and restored stick
 
 The findings themselves are discussed in the paper. This folder holds the per-sticker data behind them so every table and figure can be checked or recomputed.
 
+## Getting the files
+
+All 54 run folders are packed into a single archive, [`results.zip`](results.zip) (about 27 MB, 5,671 files once extracted). Extract it inside this folder:
+
+```bash
+cd results
+unzip results.zip
+```
+
+This puts the 54 run folders next to this README, so every relative link below works as written. The archive also holds a copy of this README at its root.
+
+```text
+results/
+├── README.md
+├── results.zip
+├── de_T1_p0_panjang_key/      ← after extraction, one folder per run
+├── de_T1_p0_panjang_nokey/
+├── …
+└── pee_T16_p0_pendek_nokey/
+```
+
 ## Folder names
 
 ```text
@@ -38,7 +59,7 @@ How the 48 runs map to the experiments (E1–E5, run ids R01–R48) is listed in
     └── summary.html     overview of the run with links to each per-sticker page
 ```
 
-`NN` is the cover number, 01–50, matching the cover list in [`../datasets.md`](../datasets.md). The HTML pages open offline in any browser; start from `metrics/summary.html`.
+Every run folder holds the same 105 files: 3 under `results/` and 102 under `metrics/` (two per cover plus the two summaries). `NN` is the cover number, 01–50, matching the cover list in [`../datasets.md`](../datasets.md). The HTML pages open offline in any browser; start from `metrics/summary.html`.
 
 ## Main columns
 
