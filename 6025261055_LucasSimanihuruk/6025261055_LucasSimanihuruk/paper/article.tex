@@ -68,11 +68,11 @@ The anchor position is then $j^{*} = \argmin_j D(j)$. The motivation is spatial 
 
 \subsection{Embedding and extraction with the middle anchor}\label{sec:extract}
 
-Embedding works as in Section~\ref{sec:range}, except that the anchor is the second pixel of the group. Extraction needs the stego image and the key. The anchor shift $e$ is read from the key at the anchor position: ``00'' means $+1$, ``01'' means $-1$, and ``11'' or ``10'' means 0, so the original anchor is $p_j = p_j' - e$. For each of the other pixels, with shift $e_i$ taken from its key, we compute $f = p_i' - p_j'$ and then recover the difference $d = (f - e_i + e) \mathbin{/\!/} 2$ and the pixel $p_i = p_j + d$. The bit comes from the key, where ``00'' and ``01'' mean 1 and ``11'' means 0. Fig.~\ref{fig:extract} summarises the procedure, which restores the anchor first and then every other pixel in the group.
+Embedding works as in Section~\ref{sec:range}, except that the anchor is the second pixel of the group. Extraction needs the stego image and the key. The anchor shift $e$ is read from the key at the anchor position: ``00'' means $+1$, ``01'' means $-1$, and ``11'' or ``10'' means 0, so the original anchor is $p_j = p_j' - e$. For each of the other pixels, with shift $e_i$ taken from its key, we compute $f = p_i' - p_j'$ and then recover the difference $d = (f - e_i + e) \mathbin{/\!/} 2$ and the pixel $p_i = p_j + d$. The bit comes from the key, where ``00'' and ``01'' mean 1 and ``11'' means 0. The anchor also carries a bit unless its key is ``10'', so the bits are collected in image order ($p_1$, $p_2$, $p_3$ of each group), the anchor included. Fig.~\ref{fig:extract} summarises the procedure, which restores the anchor first and then every other pixel in the group.
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.62\linewidth]{image1.png}
+\includegraphics[width=0.66\linewidth]{image1.png}
 \caption{Extraction and recovery with the middle anchor.}
 \label{fig:extract}
 \end{figure}
@@ -90,7 +90,7 @@ Testing uses eight grayscale USC-SIPI images \cite{usc-sipi}: Aerial, Baboon, Bo
 
 \subsection{Experimental procedure}\label{sec:procedure}
 
-Fig.~\ref{fig:pipeline} outlines the procedure. For every image and message size, the same message bits are embedded with each of the five variants in Table~\ref{tab:variants}. A run yields a stego image, a key map and the capacity, which is the number of pixels that could carry a bit. The stego image is then checked in three ways: quality against the original, the number of pixel values outside 0 to 255, and a recovery test. Fig.~\ref{fig:decision} shows the per-pixel decision rule that all range-checked variants follow during embedding. Altogether there are $8$ images $\times$ $5$ message sizes $\times$ $5$ variants $= 200$ runs, and the results are averaged over the eight images.
+Fig.~\ref{fig:pipeline} outlines the procedure. For every image and message size, the same message bits are embedded with each of the five variants in Table~\ref{tab:variants}. A run yields a stego image, a key map and the capacity, which is the number of pixels that could carry a bit. The stego image is then checked in three ways: quality against the original, the number of pixel values outside 0 to 255, and a recovery test. Fig.~\ref{fig:decision} shows the embedding procedure of the range-checked variants, from collecting the candidates to writing the bits. Altogether there are $8$ images $\times$ $5$ message sizes $\times$ $5$ variants $= 200$ runs, and the results are averaged over the eight images.
 
 \begin{figure}[htbp]
 \centering
@@ -101,8 +101,8 @@ Fig.~\ref{fig:pipeline} outlines the procedure. For every image and message size
 
 \begin{figure}[htbp]
 \centering
-\includegraphics[width=0.78\linewidth]{image3.png}
-\caption{Embedding decision for one pixel in a group with anchor $p_j$, including the range safeguard and the key codes.}
+\includegraphics[width=0.66\linewidth]{image3.png}
+\caption{Embedding procedure with anchor $p_j$: candidate collection, selection by usage order, and bit writing with the range safeguard and key codes.}
 \label{fig:decision}
 \end{figure}
 
@@ -274,12 +274,12 @@ Resolution Chart & 53.23 & 53.20 & 54.56 & 54.56\\
 
 \subsection{Why smallest \texorpdfstring{$\abs{d}$}{|d|} first helps}\label{sec:why}
 
-A pixel with $d = 0$ changes by at most one gray level (by 0 or 1, depending on the secret bit), while a pixel with $\abs{d} = k$ changes by about $k$. For random bits, a carrier with $d = 0$ adds an expected squared change of 0.5, so a message of $n$ bits carried only by such pixels gives
+A candidate with difference $d$ changes by $d$ or $d+1$, depending on the secret bit, so for random bits its expected squared change is $\bigl(d^2+(d+1)^2\bigr)/2$. This is smallest, 0.5, for $d = 0$ and $d = -1$, and at least 2.5 for every other $d$. A message of $n$ bits carried only by such cheapest pixels therefore gives the expected lower bound
 \begin{equation}
 \mathrm{MSE} = \frac{0.5\,n}{N}
 \label{eq:bound}
 \end{equation}
-where $N = 65{,}536$ is the number of pixels. Table~\ref{tab:bound} and Fig.~\ref{fig:bound} compare this lower bound with the measured MSE. Up to 20,000 bits the smallest-$\abs{d}$ variants sit on the bound, so the messages are carried almost entirely by zero-difference pixels. By construction every anchor has $d = 0$ with respect to itself, and an image of 65,536 pixels has 21,845 groups, so the anchors alone provide about 21,845 such carriers. The measured MSE leaves the bound somewhere between 20,000 and 30,000 bits, which is consistent with this count; we did not separately count the extra zero-difference pixels that are not anchors. Left-to-right usage, in contrast, mixes cheap and costly carriers and stays about 7 times above the bound at every size.
+where $N = 65{,}536$ is the number of pixels. Table~\ref{tab:bound} and Fig.~\ref{fig:bound} compare this lower bound with the measured MSE. Up to 20,000 bits the smallest-$\abs{d}$ variants sit on the bound. By construction every anchor has $d = 0$ with respect to itself, and an image of 65,536 pixels has 21,845 groups, so the anchors alone provide 21,845 such carriers, and at these sizes the smallest-$\abs{d}$ rule selects only zero-difference pixels. The measured MSE leaves the bound somewhere between 20,000 and 30,000 bits, which is consistent with this count; we did not separately count the extra zero-difference pixels that are not anchors. Sorting by $\abs{d}$ does not separate $d = -1$ from the costlier $d = +1$, so ordering by expected cost is a possible refinement that we did not test. Left-to-right usage, in contrast, mixes cheap and costly carriers and stays about 7 times above the bound at every size.
 
 \begin{table}[htbp]
 \centering
