@@ -1,0 +1,76 @@
+{
+  "name": "trace_cal",
+  "video": "trace_cal.mp4",
+  "fps": 30,
+  "width": 1280,
+  "height": 720,
+  "frames": 1969,
+  "duration_s": 65.633,
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 7.943,
+      "state": "idle"
+    },
+    {
+      "start": 7.943,
+      "end": 11.396,
+      "state": "active"
+    },
+    {
+      "start": 11.396,
+      "end": 21.301,
+      "state": "idle"
+    },
+    {
+      "start": 21.301,
+      "end": 24.518,
+      "state": "active"
+    },
+    {
+      "start": 24.518,
+      "end": 33.734,
+      "state": "idle"
+    },
+    {
+      "start": 33.734,
+      "end": 37.831,
+      "state": "active"
+    },
+    {
+      "start": 37.831,
+      "end": 44.179,
+      "state": "idle"
+    },
+    {
+      "start": 44.179,
+      "end": 48.701,
+      "state": "active"
+    },
+    {
+      "start": 48.701,
+      "end": 54.926,
+      "state": "idle"
+    },
+    {
+      "start": 54.926,
+      "end": 59.227,
+      "state": "active"
+    },
+    {
+      "start": 59.227,
+      "end": 65.646,
+      "state": "idle"
+    }
+  ],
+  "expected_action": {
+    "idle": [
+      "SKIP",
+      "LOW"
+    ],
+    "active": [
+      "MEDIUM",
+      "HIGH"
+    ]
+  }
+}

@@ -1,0 +1,151 @@
+{
+  "name": "trace_dense",
+  "video": "trace_dense.mp4",
+  "fps": 30,
+  "width": 1280,
+  "height": 720,
+  "frames": 3384,
+  "duration_s": 112.8,
+  "segments": [
+    {
+      "start": 0.0,
+      "end": 4.743,
+      "state": "idle"
+    },
+    {
+      "start": 4.743,
+      "end": 8.328,
+      "state": "active"
+    },
+    {
+      "start": 8.328,
+      "end": 14.223,
+      "state": "idle"
+    },
+    {
+      "start": 14.223,
+      "end": 19.995,
+      "state": "active"
+    },
+    {
+      "start": 19.995,
+      "end": 24.397,
+      "state": "idle"
+    },
+    {
+      "start": 24.397,
+      "end": 29.387,
+      "state": "active"
+    },
+    {
+      "start": 29.387,
+      "end": 33.031,
+      "state": "idle"
+    },
+    {
+      "start": 33.031,
+      "end": 36.696,
+      "state": "active"
+    },
+    {
+      "start": 36.696,
+      "end": 40.561,
+      "state": "idle"
+    },
+    {
+      "start": 40.561,
+      "end": 45.639,
+      "state": "active"
+    },
+    {
+      "start": 45.639,
+      "end": 49.276,
+      "state": "idle"
+    },
+    {
+      "start": 49.276,
+      "end": 55.189,
+      "state": "active"
+    },
+    {
+      "start": 55.189,
+      "end": 58.4,
+      "state": "idle"
+    },
+    {
+      "start": 58.4,
+      "end": 61.98,
+      "state": "active"
+    },
+    {
+      "start": 61.98,
+      "end": 65.247,
+      "state": "idle"
+    },
+    {
+      "start": 65.247,
+      "end": 70.556,
+      "state": "active"
+    },
+    {
+      "start": 70.556,
+      "end": 74.656,
+      "state": "idle"
+    },
+    {
+      "start": 74.656,
+      "end": 79.071,
+      "state": "active"
+    },
+    {
+      "start": 79.071,
+      "end": 83.049,
+      "state": "idle"
+    },
+    {
+      "start": 83.049,
+      "end": 87.961,
+      "state": "active"
+    },
+    {
+      "start": 87.961,
+      "end": 92.173,
+      "state": "idle"
+    },
+    {
+      "start": 92.173,
+      "end": 95.798,
+      "state": "active"
+    },
+    {
+      "start": 95.798,
+      "end": 100.088,
+      "state": "idle"
+    },
+    {
+      "start": 100.088,
+      "end": 104.001,
+      "state": "active"
+    },
+    {
+      "start": 104.001,
+      "end": 107.334,
+      "state": "idle"
+    },
+    {
+      "start": 107.334,
+      "end": 112.804,
+      "state": "active"
+    }
+  ],
+  "expected_action": {
+    "idle": [
+      "SKIP",
+      "LOW"
+    ],
+    "active": [
+      "MEDIUM",
+      "HIGH"
+    ]
+  }
+}
