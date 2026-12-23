@@ -14,7 +14,7 @@ from the code in `src/`. Total run time is a few minutes on a free Google Colab 
 | Fig. 5 (PSNR and SSIM curves) | notebook section 5 plot (`results/psnr_ssim_vs_message_size.png`) |
 | Section 4.1 / Fig. 4 (anchor position, 9.94 vs 12.58) | **not in the notebook**: Eq. (1) computed separately on the eight images (see note below) |
 | Section 4.5 / Table 7 / Fig. 6 (zero-difference bound) | bound column is plain arithmetic, Eq. (4): `0.5 * n / 65536`; the measured columns come from the MSE table. Fig. 6 was plotted separately |
-| Fig. 1 to 3 | flowcharts drawn by hand, no code |
+| Fig. 1 to 3 | flowcharts, not produced by the notebook |
 
 Expected values are listed in `results/results.md`. Use them as the answer key.
 
