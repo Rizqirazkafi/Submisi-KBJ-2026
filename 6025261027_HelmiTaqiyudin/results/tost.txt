@@ -1,0 +1,24 @@
+### results/main/2026-11-17T16-16-44-737Z-cold-q.jsonl
+results/main/2026-11-17T16-16-44-737Z-cold-q.jsonl
+new connections, 14399 measured rows, margin +/-0.5, 2000 resamples, seed 1
+vs            h  n*     95% CI           90% CI          equivalent (90% CI inside h+/-margin)   p_TOST
+Edge near DB  1  1.13  [1.08, 1.17]  [1.09, 1.16]  yes  (bounds 0.50 to 1.50)   0.0000  (2000/2000 resamples with a crossing)
+Function      1  0.81  [0.78, 0.83]  [0.79, 0.83]  yes  (bounds 0.50 to 1.50)   0.0000  (2000/2000 resamples with a crossing)
+VPS           3  2.73  [2.71, 2.76]  [2.71, 2.75]  yes  (bounds 2.50 to 3.50)   0.0000  (2000/2000 resamples with a crossing)
+
+### results/main/2026-11-17T18-55-49-946Z-warm-q.jsonl
+results/main/2026-11-17T18-55-49-946Z-warm-q.jsonl
+reused connections, 14386 measured rows, margin +/-0.5, 2000 resamples, seed 1
+vs            h  n*     95% CI           90% CI          equivalent (90% CI inside h+/-margin)   p_TOST
+Edge near DB  1  1.16  [1.14, 1.17]  [1.15, 1.17]  yes  (bounds 0.50 to 1.50)   0.0000  (2000/2000 resamples with a crossing)
+Function      1  0.93  [0.92, 0.94]  [0.92, 0.93]  yes  (bounds 0.50 to 1.50)   0.0000  (2000/2000 resamples with a crossing)
+VPS           1  0.93  [0.93, 0.94]  [0.93, 0.94]  yes  (bounds 0.50 to 1.50)   0.0000  (2000/2000 resamples with a crossing)
+
+### results/campus/2026-11-18T06-33-39-964Z-cold-q.jsonl
+results/campus/2026-11-18T06-33-39-964Z-cold-q.jsonl
+new connections, 4800 measured rows, margin +/-0.5, 2000 resamples, seed 1
+vs            h  n*     95% CI           90% CI          equivalent (90% CI inside h+/-margin)   p_TOST
+Edge near DB  1  1.13  [1.05, 1.22]  [1.06, 1.20]  yes  (bounds 0.50 to 1.50)   0.0045  (2000/2000 resamples with a crossing)
+Function      1  0.73  [0.66, 0.78]  [0.67, 0.77]  yes  (bounds 0.50 to 1.50)   0.0005  (2000/2000 resamples with a crossing)
+VPS           3  2.63  [2.51, 2.71]  [2.52, 2.70]  yes  (bounds 2.50 to 3.50)   0.0180  (2000/2000 resamples with a crossing)
+

@@ -1,0 +1,44 @@
+results/campus/2026-11-18T06-33-39-964Z-cold-q.jsonl
+rows 4800: 4800 measured, 0 failed, 0 warm-ups
+
+Entry PoP, new runtime instances, spread at n = 0 (IQR / median)
+  Edge (Singapore)           SIN 100%               new instance  19%   spread 0.78
+  Edge (US East)             SIN 100%               new instance  21%   spread 1.39
+  VPS (Singapore)            direct 100%            new instance   0%   spread 0.26
+  VPS (US East)              direct 100%            new instance   0%   spread 0.06
+  Edge near DB (Singapore)   SIN 100%               new instance  22%   spread 0.54
+  Edge near DB (US East)     SIN 100%               new instance  32%   spread 0.61
+  Function (Singapore)       sin1 100%              new instance   0%   spread 0.13
+  Function (US East)         sin1 100%              new instance   0%   spread 0.07
+
+Filters: all instances, all entries -> 4800 rows
+
+Handshake steps, median ms: TCP, TLS alone, request (first byte after TLS) at n = 0
+  request is shown for all instances and for warm instances only
+  Edge (Singapore)           TCP   34  TLS   46  request  100 /   87
+  Edge (US East)             TCP   33  TLS   46  request  102 /   86
+  VPS (Singapore)            TCP   32  TLS   44  request   43 /   43
+  VPS (US East)              TCP  247  TLS  262  request  273 /  273
+  Edge near DB (Singapore)   TCP   33  TLS   45  request  119 /  102
+  Edge near DB (US East)     TCP   33  TLS   45  request  392 /  338
+  Function (Singapore)       TCP   21  TLS   55  request   56 /   56
+  Function (US East)         TCP   21  TLS   55  request  279 /  279
+
+Median TTFB (ms), n = 0, 1, 2, 3, 4, 6
+  Edge (Singapore)             187   198   213   216   230   234
+  Edge (US East)               200   420   666   922  1144  1629
+  VPS (Singapore)              125   131   136   136   139   147
+  VPS (US East)                788   805   821   830   831   860
+  Edge near DB (Singapore)     203   213   227   231   257   258
+  Edge near DB (US East)       573   452   454   474   459   486
+  Function (Singapore)         133   139   139   144   143   148
+  Function (US East)           356   363   363   366   371   376
+
+Break-even of Edge against each setup, 95% bootstrap interval from 2000 resamples
+  n*: median curves cross; fit: straight lines through the medians cross; slope: D_E - D_Y (ms per query); p95: 95th percentiles cross
+  Edge vs Edge near DB (Singapore)   n*  none - (1933 resamples without a crossing) fit -7.09  slope   -2  p95 none
+  Edge vs Function (Singapore)       n*  0.00 [0.00, 0.00]     fit -10.19  slope    6  p95 0.00
+  Edge vs VPS (Singapore)            n*  0.00 [0.00, 0.00]     fit -14.39  slope    5  p95 0.00
+  Edge vs Edge near DB (US East)     n*  1.13 [1.05, 1.22]     fit  1.27  slope  248  p95 1.50
+  Edge vs Function (US East)         n*  0.73 [0.66, 0.78]     fit  0.70  slope  236  p95 0.00
+  Edge vs VPS (US East)              n*  2.63 [2.51, 2.71]     fit  2.63  slope  228  p95 1.41

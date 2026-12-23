@@ -1,0 +1,597 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Break-even Dashboard</title>
+<style>
+  :root {
+    color-scheme: light;
+    --surface: #f6f5f0;
+    --panel: #fcfcfb;
+    --line: #dddad0;
+    --grid: #e8e6de;
+    --text: #17202a;
+    --text-2: #52514e;
+    --accent: #1f5f8b;
+    --accent-ink: #ffffff;
+    --danger: #a93a1b;
+    --s-E: #2a78d6;
+    --s-P: #eb6834;
+    --s-R: #1baf7a;
+    --s-O: #eda100;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --surface: #141413;
+      --panel: #1a1a19;
+      --line: #36352f;
+      --grid: #2b2a26;
+      --text: #f0efec;
+      --text-2: #c3c2b7;
+      --accent: #6db0dd;
+      --accent-ink: #10202b;
+      --danger: #f0906e;
+      --s-E: #3987e5;
+      --s-P: #d95926;
+      --s-R: #199e70;
+      --s-O: #c98500;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--surface); color: var(--text); font: 15px/1.45 system-ui, "Segoe UI", Arial, sans-serif; }
+  main { max-width: 1240px; margin: 0 auto; padding: 24px 16px 48px; display: grid; gap: 16px; grid-template-columns: 300px minmax(0, 1fr); align-items: start; }
+  header { grid-column: 1 / -1; }
+  h1 { font-size: 24px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 12px; }
+  header p { margin: 4px 0 0; color: var(--text-2); }
+  section { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px; min-width: 0; }
+  .stack { display: grid; gap: 16px; min-width: 0; }
+  label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+  fieldset { border: 0; margin: 0; padding: 0; display: grid; gap: 6px; }
+  legend { padding: 0; margin-bottom: 4px; font-size: 13px; color: var(--text-2); }
+  .check { display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+  select, input[type="text"], input[type="number"] { width: 100%; padding: 7px 8px; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--line); border-radius: 6px; }
+  form { display: grid; gap: 12px; }
+  .row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  button { padding: 8px 12px; font: inherit; font-weight: 600; border-radius: 6px; border: 1px solid var(--accent); background: var(--accent); color: var(--accent-ink); cursor: pointer; }
+  button.quiet { background: transparent; color: var(--danger); border-color: var(--danger); }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  pre { margin: 12px 0 0; padding: 8px; max-height: 120px; overflow: auto; font: 12px/1.4 ui-monospace, Consolas, monospace; background: var(--surface); border-radius: 6px; white-space: pre-wrap; }
+  .error { color: var(--danger); font-size: 13px; margin: 0; }
+  .filters { display: grid; grid-template-columns: minmax(0, 2fr) 1fr 1fr; gap: 10px; align-items: end; }
+  .filters .check { grid-column: 1 / -1; }
+  .tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+  .tile { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+  .tile b { display: block; font-size: 24px; font-variant-numeric: tabular-nums; }
+  .tile span { font-size: 13px; color: var(--text-2); }
+  .chart { position: relative; }
+  .chart svg { display: block; width: 100%; }
+  .legend { display: flex; flex-wrap: wrap; gap: 14px; margin-bottom: 8px; font-size: 13px; color: var(--text-2); }
+  .key { display: inline-block; width: 16px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+  #tip { position: absolute; pointer-events: none; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; padding: 8px 10px; font-size: 13px; box-shadow: 0 2px 8px rgba(0, 0, 0, .14); min-width: 170px; }
+  #tip div { display: flex; justify-content: space-between; gap: 14px; font-variant-numeric: tabular-nums; }
+  #tip .title { color: var(--text-2); margin-bottom: 4px; }
+  ul.even { margin: 0; padding: 0; list-style: none; display: grid; gap: 6px; }
+  .note { margin: 8px 0 0; font-size: 13px; color: var(--text-2); }
+  .scroll { overflow-x: auto; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; font-size: 14px; }
+  th, td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  th:first-child, td:first-child { text-align: left; }
+  th { color: var(--text-2); font-weight: 500; }
+  @media (max-width: 860px) {
+    main { grid-template-columns: minmax(0, 1fr); }
+    .tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .filters { grid-template-columns: minmax(0, 1fr); }
+  }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Break-even Dashboard</h1>
+    <p>Measured from this laptop. Where the Edge line crosses another line is the break-even point n*.</p>
+  </header>
+
+  <div class="stack">
+    <section>
+      <h2>New run</h2>
+      <form id="run-form">
+        <fieldset id="targets"><legend>Deployments</legend></fieldset>
+        <div class="row">
+          <label>Connection
+            <select name="mode"><option value="cold">Cold (new)</option><option value="warm">Warm (reused)</option></select>
+          </label>
+          <label>Samples per cell
+            <input type="number" name="samples" min="1" max="1000" value="30">
+          </label>
+        </div>
+        <label>Query counts (n)
+          <input type="text" name="ns" value="0,1,2,3,4,6">
+        </label>
+        <label>Network label
+          <input type="text" name="network" value="broadband">
+        </label>
+        <div class="row">
+          <label>IP version
+            <select name="family"><option value="4">IPv4 (all setups)</option><option value="6">IPv6 (Cloudflare only)</option><option value="auto">Auto</option></select>
+          </label>
+          <label>Warm-up per deployment
+            <input type="number" name="warmup" min="0" max="50" value="5">
+          </label>
+        </div>
+        <fieldset>
+          <legend>Keep sampling until each cell has enough samples that</legend>
+          <label class="check"><input type="checkbox" name="quota" value="sin"> entered at Singapore</label>
+          <label class="check"><input type="checkbox" name="quota" value="warm"> hit a warm instance</label>
+        </fieldset>
+        <p class="note" style="margin: 0">IP version may change the entry PoP: on the campus network, Cloudflare over IPv4 entered at Singapore 53–71% of the time, over IPv6 about 90%. Use the network label to tell networks apart (kampus, rumah). Vercel has no IPv6. Warm-up requests are not saved. Samples outside the quota are still saved, marked as not counted.</p>
+        <p class="error" id="form-error" hidden></p>
+        <div class="row">
+          <button type="submit" id="start">Start</button>
+          <button type="button" class="quiet" id="stop" disabled>Stop</button>
+        </div>
+      </form>
+      <pre id="log" hidden></pre>
+    </section>
+  </div>
+
+  <div class="stack">
+    <section>
+      <div class="filters">
+        <label>Run <select id="run"></select></label>
+        <label>Database
+          <select id="region"><option value="sg">Singapore</option><option value="us">US East</option></select>
+        </label>
+        <label>Entry PoP
+          <select id="pop"><option value="all">All</option><option value="SIN">Singapore only</option><option value="far">Distant only</option></select>
+        </label>
+        <label class="check"><input type="checkbox" id="no-cold" checked> Leave out requests that started a new isolate</label>
+      </div>
+    </section>
+
+    <section>
+      <div class="tiles">
+        <div class="tile"><b id="t-count">–</b><span>Samples shown</span></div>
+        <div class="tile"><b id="t-sin">–</b><span>Entered at Singapore</span></div>
+        <div class="tile"><b id="t-cold">–</b><span>Started a new isolate</span></div>
+        <div class="tile"><b id="t-err">–</b><span>Failed requests</span></div>
+      </div>
+    </section>
+
+    <section>
+      <h2>Median TTFB by query count</h2>
+      <div class="legend" id="legend"></div>
+      <div class="chart" id="chart"><div id="tip" hidden></div></div>
+    </section>
+
+    <section>
+      <h2>Estimated break-even</h2>
+      <label style="max-width: 360px; margin-bottom: 10px">Predicted h to compare with
+        <select id="h-table">
+          <option value="revised">Revised: Function = 1 (Vercel ends TLS in Singapore)</option>
+          <option value="original">Original: Function = 2</option>
+        </select>
+      </label>
+      <ul class="even" id="even"></ul>
+      <p class="note">Calculated from the medians shown. Small runs are only a rough signal. On a warm connection the handshakes are gone, so h is 1 for every setup except Edge.</p>
+    </section>
+
+    <section>
+      <h2>Where the handshakes end</h2>
+      <p class="note" style="margin: 0 0 10px">Each step of a new connection takes one round trip to wherever that step ends. A step is counted as long when it takes more than 150 ms over the quickest run of that same step, since a round trip from Singapore to US East is about 220 ms. The request also includes render time, which is why it is compared with the quickest request rather than with TCP. The count of long steps is h. Uses cold runs, both database regions, and the PoP and isolate filters above.</p>
+      <div class="scroll"><table id="handshakes"></table></div>
+    </section>
+
+    <section>
+      <h2>Table</h2>
+      <div class="scroll"><table id="table"></table></div>
+    </section>
+  </div>
+</main>
+
+<script>
+  const NAMES = { E: "Edge", P: "Edge near DB", R: "Function", O: "VPS" };
+  const ORDER = ["E", "P", "R", "O"];
+  const REGIONS = { sg: "Singapore", us: "US East" };
+  const $ = (id) => document.getElementById(id);
+  const css = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+  const SVG = "http://www.w3.org/2000/svg";
+
+  let rows = [];
+  let runs = [];
+  let shownRun = null;
+  let wasRunning = false;
+
+  function el(tag, attrs = {}, text) {
+    const node = document.createElementNS(SVG, tag);
+    for (const [key, value] of Object.entries(attrs)) node.setAttribute(key, value);
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function quantile(values, q) {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.min(sorted.length - 1, Math.floor(sorted.length * q))];
+  }
+
+  const ok = (r) => r.status === 200 && !r.error && r.ttfbMs != null;
+  const percent = (part, whole) => (whole ? `${Math.round((part / whole) * 100)}%` : "–");
+  const ms = (value) => `${Math.round(value)} ms`;
+
+  function keep(r) {
+    return r.dbRegion === $("region").value && passes(r);
+  }
+
+  // The filters that apply to every panel: PoP and new-isolate, not the database region.
+  function passes(r) {
+    if (r.warmup || !ok(r)) return false;
+    if ($("no-cold").checked && r.isolateRequests === 1) return false;
+    const pop = $("pop").value;
+    // Vercel and the VPS have no Cloudflare PoP, so this filter leaves them in.
+    if (pop === "all" || !r.pop) return true;
+    return pop === "SIN" ? r.pop === "SIN" : r.pop !== "SIN";
+  }
+
+  // One series per setup, one point per query count.
+  function buildSeries(shown) {
+    const series = [];
+    for (const platform of ORDER) {
+      const own = shown.filter((r) => r.platform === platform);
+      if (own.length === 0) continue;
+      const ns = [...new Set(own.map((r) => r.n))].sort((a, b) => a - b);
+      const points = ns.map((n) => {
+        const cell = own.filter((r) => r.n === n);
+        const ttfb = cell.map((r) => r.ttfbMs);
+        const data = cell.map((r) => r.dataMs).filter((v) => v != null);
+        return { n, count: cell.length, p50: quantile(ttfb, 0.5), p90: quantile(ttfb, 0.9), data: data.length ? quantile(data, 0.5) : null };
+      });
+      series.push({ platform, name: NAMES[platform] ?? platform, color: css(`--s-${platform}`), points });
+    }
+    return series;
+  }
+
+  function renderTiles(all, shown) {
+    const pool = all.filter((r) => r.dbRegion === $("region").value && !r.warmup);
+    const withPop = pool.filter((r) => r.pop);
+    const withIsolate = pool.filter((r) => r.isolateRequests != null);
+    $("t-count").textContent = shown.length;
+    $("t-sin").textContent = percent(withPop.filter((r) => r.pop === "SIN").length, withPop.length);
+    $("t-cold").textContent = percent(withIsolate.filter((r) => r.isolateRequests === 1).length, withIsolate.length);
+    $("t-err").textContent = pool.filter((r) => !ok(r)).length;
+  }
+
+  function renderLegend(series) {
+    const legend = $("legend");
+    legend.replaceChildren();
+    for (const s of series) {
+      const item = document.createElement("span");
+      const key = document.createElement("i");
+      key.className = "key";
+      key.style.background = s.color;
+      item.append(key, s.name);
+      legend.append(item);
+    }
+  }
+
+  function renderChart(series) {
+    const box = $("chart");
+    const tip = $("tip");
+    box.querySelector("svg")?.remove();
+    tip.hidden = true;
+    const points = series.flatMap((s) => s.points);
+    if (points.length === 0) {
+      const empty = el("svg", { viewBox: "0 0 600 60" });
+      empty.append(el("text", { x: 0, y: 30, fill: css("--text-2"), "font-size": 14 }, "No samples match these filters."));
+      box.prepend(empty);
+      return;
+    }
+
+    const width = Math.max(320, box.clientWidth);
+    const height = 360;
+    const m = { top: 12, right: 112, bottom: 44, left: 56 };
+    const nMin = Math.min(...points.map((p) => p.n));
+    const nMax = Math.max(...points.map((p) => p.n));
+    const top = niceMax(Math.max(...points.map((p) => p.p50)));
+    const x = (n) => m.left + (nMax === nMin ? 0 : ((n - nMin) / (nMax - nMin)) * (width - m.left - m.right));
+    const y = (v) => height - m.bottom - (v / top) * (height - m.top - m.bottom);
+    const svg = el("svg", { viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": "Median TTFB by query count. The same values are in the table below." });
+    const textColor = css("--text-2");
+
+    for (let i = 0; i <= 4; i++) {
+      const value = (top / 4) * i;
+      svg.append(el("line", { x1: m.left, x2: width - m.right, y1: y(value), y2: y(value), stroke: css("--grid") }));
+      svg.append(el("text", { x: m.left - 8, y: y(value) + 4, "text-anchor": "end", fill: textColor, "font-size": 12 }, Math.round(value)));
+    }
+    const ticks = [...new Set(points.map((p) => p.n))].sort((a, b) => a - b);
+    for (const n of ticks) svg.append(el("text", { x: x(n), y: height - m.bottom + 18, "text-anchor": "middle", fill: textColor, "font-size": 12 }, n));
+    svg.append(el("text", { x: (m.left + width - m.right) / 2, y: height - 6, "text-anchor": "middle", fill: textColor, "font-size": 12 }, "Sequential queries (n)"));
+    svg.append(el("text", { x: 14, y: height / 2, transform: `rotate(-90 14 ${height / 2})`, "text-anchor": "middle", fill: textColor, "font-size": 12 }, "Median TTFB (ms)"));
+
+    const surface = css("--panel");
+    const ends = [];
+    for (const s of series) {
+      const line = s.points.map((p) => `${x(p.n)},${y(p.p50)}`).join(" ");
+      svg.append(el("polyline", { points: line, fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round" }));
+      for (const p of s.points) svg.append(el("circle", { cx: x(p.n), cy: y(p.p50), r: 4, fill: s.color, stroke: surface, "stroke-width": 2 }));
+      const last = s.points.at(-1);
+      ends.push({ name: s.name, x: x(last.n) + 10, y: y(last.p50) + 4 });
+    }
+    // Keep the end labels from landing on each other.
+    ends.sort((a, b) => a.y - b.y);
+    ends.forEach((end, i) => {
+      if (i > 0) end.y = Math.max(end.y, ends[i - 1].y + 16);
+      svg.append(el("text", { x: end.x, y: end.y, fill: css("--text"), "font-size": 12 }, end.name));
+    });
+
+    const hair = el("line", { y1: m.top, y2: height - m.bottom, stroke: textColor, "stroke-dasharray": "3 3", visibility: "hidden" });
+    svg.append(hair);
+    const hit = el("rect", { x: m.left - 16, y: m.top, width: width - m.left - m.right + 32, height: height - m.top - m.bottom, fill: "transparent" });
+    svg.append(hit);
+
+    hit.addEventListener("pointermove", (event) => {
+      const rect = svg.getBoundingClientRect();
+      const px = ((event.clientX - rect.left) / rect.width) * width;
+      const n = ticks.reduce((best, t) => (Math.abs(x(t) - px) < Math.abs(x(best) - px) ? t : best), ticks[0]);
+      hair.setAttribute("x1", x(n));
+      hair.setAttribute("x2", x(n));
+      hair.setAttribute("visibility", "visible");
+      tip.replaceChildren();
+      const title = document.createElement("div");
+      title.className = "title";
+      title.textContent = `n = ${n}`;
+      tip.append(title);
+      for (const s of series) {
+        const point = s.points.find((p) => p.n === n);
+        if (!point) continue;
+        const line = document.createElement("div");
+        const name = document.createElement("span");
+        const key = document.createElement("i");
+        key.className = "key";
+        key.style.background = s.color;
+        name.append(key, s.name);
+        const value = document.createElement("b");
+        value.textContent = ms(point.p50);
+        line.append(name, value);
+        tip.append(line);
+      }
+      tip.hidden = false;
+      const scale = rect.width / width;
+      const left = x(n) * scale + 12;
+      tip.style.left = `${Math.min(left, rect.width - tip.offsetWidth - 4)}px`;
+      tip.style.top = `${m.top * scale + 8}px`;
+    });
+    hit.addEventListener("pointerleave", () => {
+      hair.setAttribute("visibility", "hidden");
+      tip.hidden = true;
+    });
+    box.prepend(svg);
+  }
+
+  function niceMax(value) {
+    const step = 10 ** Math.floor(Math.log10(value || 1));
+    return Math.ceil(value / step) * step;
+  }
+
+  // The last point where Edge goes from faster to slower, read off the medians. Noise can make
+  // the lines touch earlier, so the crossing that stays is the one that counts.
+  function breakEven(edge, other) {
+    const shared = edge.points
+      .map((p) => ({ n: p.n, gap: p.p50 - (other.points.find((o) => o.n === p.n)?.p50 ?? NaN) }))
+      .filter((p) => !Number.isNaN(p.gap));
+    if (shared.length < 2) return "Needs at least two shared query counts.";
+    if (shared.at(-1).gap < 0) return `Edge stays faster up to n = ${shared.at(-1).n}.`;
+    for (let i = shared.length - 1; i > 0; i--) {
+      const [a, b] = [shared[i - 1], shared[i]];
+      if (a.gap < 0) return `n* ≈ ${(a.n + (-a.gap / (b.gap - a.gap)) * (b.n - a.n)).toFixed(1)}`;
+    }
+    return `Edge is slower at every n from ${shared[0].n}.`;
+  }
+
+  // h = steps of a new connection that travel to the database region. A reused connection
+  // skips TCP and TLS, which leaves only the request.
+  const H_TABLES = { revised: { P: 1, R: 1, O: 3 }, original: { P: 1, R: 2, O: 3 } };
+
+  function predictedH(platform) {
+    const mode = runs.find((r) => r.runId === shownRun)?.mode;
+    if (mode === "warm") return 1;
+    return H_TABLES[$("h-table").value][platform] ?? "?";
+  }
+
+  function renderBreakEven(series) {
+    const list = $("even");
+    list.replaceChildren();
+    const edge = series.find((s) => s.platform === "E");
+    const others = series.filter((s) => s.platform !== "E");
+    if (!edge || others.length === 0) {
+      const item = document.createElement("li");
+      item.textContent = "Needs Edge and at least one other setup in this run.";
+      list.append(item);
+      return;
+    }
+    for (const other of others) {
+      const item = document.createElement("li");
+      const name = document.createElement("b");
+      name.textContent = `Edge vs ${other.name}: `;
+      item.append(name, breakEven(edge, other), ` · predicted h = ${predictedH(other.platform)}`);
+      list.append(item);
+    }
+  }
+
+  function renderTable(series) {
+    const table = $("table");
+    table.replaceChildren();
+    const head = table.insertRow();
+    for (const title of ["Setup", "n", "Samples", "TTFB median", "TTFB p90", "Query time median"]) {
+      const th = document.createElement("th");
+      th.textContent = title;
+      head.append(th);
+    }
+    for (const s of series) {
+      for (const p of s.points) {
+        const row = table.insertRow();
+        for (const value of [s.name, p.n, p.count, ms(p.p50), ms(p.p90), p.data == null ? "–" : ms(p.data)]) {
+          row.insertCell().textContent = value;
+        }
+      }
+    }
+  }
+
+  const LONG_OVER_MS = 150;
+
+  // Per deployment: TCP, the TLS handshake on its own, and the request until the first byte at
+  // n = 0. Each is one round trip, so a long one means that step travels to the database region.
+  function renderHandshakes() {
+    const table = $("handshakes");
+    table.replaceChildren();
+    const fresh = rows.filter((r) => passes(r) && r.tcpMs != null && r.tlsMs != null);
+    if (fresh.length === 0) {
+      table.insertRow().insertCell().textContent = "Needs a cold run (new connection per sample).";
+      return;
+    }
+    const labels = [...new Set(fresh.map((r) => r.label))];
+    const stats = labels.map((label) => {
+      const own = fresh.filter((r) => r.label === label);
+      const first = own.filter((r) => r.n === 0);
+      const entries = own.map((r) => r.pop ?? r.vercelEdge).filter(Boolean);
+      const common = entries.length ? Object.entries(entries.reduce((acc, e) => ((acc[e] = (acc[e] ?? 0) + 1), acc), {})).sort((a, b) => b[1] - a[1])[0] : null;
+      return {
+        platform: own[0].platform,
+        region: own[0].dbRegion,
+        count: own.length,
+        tcp: quantile(own.map((r) => r.tcpMs), 0.5),
+        tls: quantile(own.map((r) => r.tlsMs - r.tcpMs), 0.5),
+        request: first.length ? quantile(first.map((r) => r.ttfbMs - r.tlsMs), 0.5) : null,
+        entry: common ? `${common[0]} (${percent(common[1], entries.length)})` : "–",
+      };
+    });
+    const quickest = (key) => Math.min(...stats.map((s) => s[key]).filter((v) => v != null));
+    const limits = { tcp: quickest("tcp"), tls: quickest("tls"), request: quickest("request") };
+    stats.sort((a, b) => a.region.localeCompare(b.region) || ORDER.indexOf(a.platform) - ORDER.indexOf(b.platform));
+
+    const head = table.insertRow();
+    for (const title of ["Setup", "Database", "Samples", "Entry", "TCP", "TLS", "Request (n = 0)", "h"]) {
+      const th = document.createElement("th");
+      th.textContent = title;
+      head.append(th);
+    }
+    for (const s of stats) {
+      const long = (key) => s[key] != null && s[key] > limits[key] + LONG_OVER_MS;
+      const mark = (key) => (s[key] == null ? "–" : `${ms(s[key])}${long(key) ? " · long" : ""}`);
+      const h = s.request == null ? "–" : String(["tcp", "tls", "request"].filter(long).length);
+      const row = table.insertRow();
+      for (const value of [NAMES[s.platform] ?? s.platform, REGIONS[s.region] ?? s.region, s.count, s.entry, mark("tcp"), mark("tls"), mark("request"), h]) {
+        row.insertCell().textContent = value;
+      }
+    }
+  }
+
+  function render() {
+    const shown = rows.filter(keep);
+    const series = buildSeries(shown);
+    renderTiles(rows, shown);
+    renderLegend(series);
+    renderChart(series);
+    renderBreakEven(series);
+    renderHandshakes();
+    renderTable(series);
+  }
+
+  async function getJson(url) {
+    return (await fetch(url)).json();
+  }
+
+  async function loadRows() {
+    shownRun = $("run").value;
+    rows = shownRun ? await getJson(`/api/runs/${shownRun}`) : [];
+    render();
+  }
+
+  async function loadRuns(select) {
+    runs = await getJson("/api/runs");
+    const picked = select ?? $("run").value;
+    $("run").replaceChildren(...runs.map((r) => {
+      const option = document.createElement("option");
+      option.value = r.runId;
+      const ip = r.family === "auto" ? "IP auto" : `IPv${r.family}`;
+      const quota = r.quota.length ? ` · quota ${r.quota.join("+")}` : "";
+      option.textContent = `${new Date(r.startedAt).toLocaleString()} · ${r.mode} · ${r.network} · ${r.samples} samples · ${ip}${quota}`;
+      return option;
+    }));
+    if (runs.some((r) => r.runId === picked)) $("run").value = picked;
+    await loadRows();
+  }
+
+  async function loadTargets() {
+    const targets = await getJson("/api/targets");
+    if (targets.length === 0) {
+      const note = document.createElement("p");
+      note.className = "error";
+      note.textContent = "No bench/targets.json yet. Copy it from bench/targets.example.json.";
+      $("targets").append(note);
+    }
+    for (const t of targets) {
+      const label = document.createElement("label");
+      label.className = "check";
+      const box = document.createElement("input");
+      box.type = "checkbox";
+      box.value = t.label;
+      box.checked = true;
+      label.append(box, `${NAMES[t.platform] ?? t.platform} · ${REGIONS[t.dbRegion] ?? t.dbRegion}`);
+      $("targets").append(label);
+    }
+  }
+
+  async function poll() {
+    const state = await getJson("/api/status");
+    $("start").disabled = state.running;
+    $("stop").disabled = !state.running;
+    $("log").hidden = state.log.length === 0;
+    $("log").textContent = state.log.join("\n");
+    $("log").scrollTop = $("log").scrollHeight;
+    if (state.running && state.runId) {
+      if (state.runId === shownRun) await loadRows();
+      else await loadRuns(state.runId);
+    } else if (wasRunning) {
+      await loadRuns(state.runId);
+    }
+    wasRunning = state.running;
+  }
+
+  $("run-form").addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    const labels = [...$("targets").querySelectorAll("input:checked")].map((box) => box.value);
+    const res = await fetch("/api/run", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({
+        labels,
+        mode: form.get("mode"),
+        ns: form.get("ns").replace(/\s/g, ""),
+        samples: Number(form.get("samples")),
+        network: form.get("network"),
+        family: form.get("family"),
+        warmup: Number(form.get("warmup")),
+        quota: form.getAll("quota"),
+      }),
+    });
+    const body = await res.json();
+    $("form-error").hidden = res.ok;
+    $("form-error").textContent = res.ok ? "" : body.error;
+    await poll();
+  });
+  $("stop").addEventListener("click", () => fetch("/api/stop", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" }).then(poll));
+  $("run").addEventListener("change", loadRows);
+  for (const id of ["region", "pop", "no-cold", "h-table"]) $(id).addEventListener("change", render);
+  new ResizeObserver(() => rows.length && render()).observe($("chart"));
+  matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+
+  loadTargets();
+  loadRuns().then(render);
+  poll();
+  setInterval(poll, 3000);
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+# The VPS build context is the repo root; keep secrets and other platforms' output out of the image.
+.env
+.env.*
+deploy/vps/.env
+.dev.vars
+.neon
+.git
+.next
+.open-next
+.wrangler
+.vercel
+node_modules
+results
+bench/targets.json
+bun.lock

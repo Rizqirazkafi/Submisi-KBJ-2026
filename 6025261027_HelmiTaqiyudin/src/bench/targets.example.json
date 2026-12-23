@@ -1,0 +1,10 @@
+[
+  { "label": "E-sg", "platform": "E", "dbRegion": "sg", "url": "https://eb-edge-sg.<your-subdomain>.workers.dev" },
+  { "label": "P-sg", "platform": "P", "dbRegion": "sg", "url": "https://eb-placed-sg.<your-subdomain>.workers.dev" },
+  { "label": "R-sg", "platform": "R", "dbRegion": "sg", "url": "https://<your-project-sg>.vercel.app" },
+  { "label": "O-sg", "platform": "O", "dbRegion": "sg", "url": "https://vps-sg.example.com" },
+  { "label": "E-us", "platform": "E", "dbRegion": "us", "url": "https://eb-edge-us.<your-subdomain>.workers.dev" },
+  { "label": "P-us", "platform": "P", "dbRegion": "us", "url": "https://eb-placed-us.<your-subdomain>.workers.dev" },
+  { "label": "R-us", "platform": "R", "dbRegion": "us", "url": "https://<your-project-us>.vercel.app" },
+  { "label": "O-us", "platform": "O", "dbRegion": "us", "url": "https://vps-us.example.com" }
+]
