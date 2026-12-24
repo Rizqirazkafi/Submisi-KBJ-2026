@@ -1,0 +1,34 @@
+DUAL LICENSE AGREEMENT — SOURCE CODE AND RESEARCH PAPER
+Copyright (c) 2026 Achmad Mustofa (NRP 6025261023)
+Department of Informatics, Institut Teknologi Sepuluh Nopember (ITS), Surabaya, Indonesia
+
+This submission is licensed under two open licenses depending on artifact type:
+
+  1. SOURCE CODE (all files under `src/`):
+     Licensed under the MIT License (OSI-approved Open Source Software license).
+
+  2. RESEARCH PAPER, FIGURES, TABLES, AND RESULTS (all files under `paper/` and `results/`):
+     Licensed under the Creative Commons Attribution 4.0 International License (CC BY 4.0).
+     Full text: https://creativecommons.org/licenses/by/4.0/legalcode
+
+================================================================================
+MIT LICENSE (for source code under `src/`)
+================================================================================
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
