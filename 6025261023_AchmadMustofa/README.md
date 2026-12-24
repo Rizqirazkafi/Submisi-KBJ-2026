@@ -64,3 +64,15 @@ This submission uses a dual license (see [`LICENSE`](./LICENSE)):
   - `scipy==1.18.0`
   - `matplotlib==3.11.1`
 - **Execution Steps:** See [`src/README.md`](./src/README.md) and [`datasets.md`](./datasets.md).
+
+---
+
+## Declaration of AI Use
+
+In the preparation of this research and manuscript, the author used **Claude** (Anthropic, version Claude Haiku 5.5, model `claude-haiku-5-5`) as follows:
+
+1. **Programming:** Claude was used to modify and refine the experiment and verification scripts. Every code change was re-tested and validated by the author, including manual calculation of sample pixels and comparison of outputs with the original result files.
+2. **Translation:** Claude was used to translate the manuscript from Indonesian into English. The translation was reviewed and edited by the author.
+3. **Manuscript flow check:** Claude was used to check the coherence between sections. Suggested revisions were applied only after the author reviewed and approved them.
+
+The research ideas, data, experimental results, and conclusions remain the sole responsibility of the author.
