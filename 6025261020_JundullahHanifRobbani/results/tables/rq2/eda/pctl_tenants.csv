@@ -1,0 +1,160 @@
+run,scenario,rule,tenant,sent,timeout_frac,p50,p90,p95,p99
+H0_P3rec-cap_oracle_r1,Calibration,Max-min,a,76800,0.9945182291666667,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r1,Calibration,Max-min,b,57600,0.9895659722222222,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r1,Calibration,Max-min,c,38400,0.0,11.4,12.62,13.56,18.16
+H0_P3rec-cap_oracle_r2,Calibration,Max-min,a,76800,0.9966536458333334,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r2,Calibration,Max-min,b,57600,0.9878472222222222,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r2,Calibration,Max-min,c,38400,0.0,11.43,12.98,14.38,21.440100000000022
+H0_P3rec-cap_oracle_r3,Calibration,Max-min,a,76800,0.9929947916666667,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r3,Calibration,Max-min,b,57600,0.9934375,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r3,Calibration,Max-min,c,38400,0.0,11.4,12.75,13.86,18.43
+H0_P3rec-cap_oracle_r4,Calibration,Max-min,a,76800,0.9943229166666666,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r4,Calibration,Max-min,b,57600,0.9912152777777777,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r4,Calibration,Max-min,c,38400,0.0,11.38,12.6,13.56,17.45
+H0_P3rec-cap_oracle_r5,Calibration,Max-min,a,76800,0.9951953125,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r5,Calibration,Max-min,b,57600,0.9904861111111111,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r5,Calibration,Max-min,c,38400,0.0,11.41,12.89,14.09,19.370100000000022
+H0_P3rec-cap_oracle_r6,Calibration,Max-min,a,76800,0.9983854166666667,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r6,Calibration,Max-min,b,57600,0.9883854166666667,2000.0,2000.0,2000.0,2000.0
+H0_P3rec-cap_oracle_r6,Calibration,Max-min,c,38401,0.0,11.37,12.41,13.29,20.36
+H1_P1rec-cap_oracle_r1,Overload,Static,a,76800,0.9944921875,2000.0,2000.0,2000.0,2000.0
+H1_P1rec-cap_oracle_r1,Overload,Static,b,57600,0.9891493055555556,2000.0,2000.0,2000.0,2000.0
+H1_P1rec-cap_oracle_r1,Overload,Static,c,38400,0.0,11.36,12.32,13.08,16.73010000000002
+H1_P1rec-cap_oracle_r2,Overload,Static,a,76800,0.9968098958333333,2000.0,2000.0,2000.0,2000.0
+H1_P1rec-cap_oracle_r2,Overload,Static,b,57600,0.9902951388888889,2000.0,2000.0,2000.0,2000.0
+H1_P1rec-cap_oracle_r2,Overload,Static,c,38400,0.0,11.38,12.62,13.62,18.36010000000002
+H1_P1rec-cap_oracle_r3,Overload,Static,a,76800,0.9940885416666667,2000.0,2000.0,2000.0,2000.0
+H1_P1rec-cap_oracle_r3,Overload,Static,b,57600,0.9900347222222222,2000.0,2000.0,2000.0,2000.0
+H1_P1rec-cap_oracle_r3,Overload,Static,c,38400,0.0,11.45,12.63,13.52,17.690100000000022
+H1_P2rec-cap_oracle_r1,Overload,Pro-rata,a,76800,0.9799609375,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r1,Overload,Pro-rata,b,57600,0.9921701388888889,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r1,Overload,Pro-rata,c,38400,0.9962760416666666,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r2,Overload,Pro-rata,a,76800,0.9900130208333333,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r2,Overload,Pro-rata,b,57600,0.9871354166666667,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r2,Overload,Pro-rata,c,38400,0.9990885416666667,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r3,Overload,Pro-rata,a,76799,0.9789580593497311,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r3,Overload,Pro-rata,b,57600,0.9904166666666666,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r3,Overload,Pro-rata,c,38400,0.9999739583333334,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r4,Overload,Pro-rata,a,76800,0.9934375,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r4,Overload,Pro-rata,b,57600,0.9911805555555555,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r4,Overload,Pro-rata,c,38400,0.9985416666666667,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r5,Overload,Pro-rata,a,76799,0.9886066224820635,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r5,Overload,Pro-rata,b,57600,0.9891493055555556,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r5,Overload,Pro-rata,c,38400,0.9987760416666667,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r6,Overload,Pro-rata,a,76800,0.9836979166666666,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r6,Overload,Pro-rata,b,57600,0.9864409722222223,2000.0,2000.0,2000.0,2000.0
+H1_P2rec-cap_oracle_r6,Overload,Pro-rata,c,38400,0.9997916666666666,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r1,Overload,Max-min,a,76800,0.9972395833333333,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r1,Overload,Max-min,b,57600,0.9853645833333333,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r1,Overload,Max-min,c,38400,0.0,11.36,12.43,13.32,17.800100000000022
+H1_P3rec-cap_oracle_r2,Overload,Max-min,a,76800,0.995546875,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r2,Overload,Max-min,b,57600,0.9935763888888889,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r2,Overload,Max-min,c,38400,0.0,11.43,12.99,14.28,21.27020000000004
+H1_P3rec-cap_oracle_r3,Overload,Max-min,a,76800,0.9930208333333334,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r3,Overload,Max-min,b,57600,0.9887326388888888,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r3,Overload,Max-min,c,38400,0.0,11.4,12.45,13.33,19.31030000000006
+H1_P3rec-cap_oracle_r4,Overload,Max-min,a,76800,0.9969010416666667,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r4,Overload,Max-min,b,57600,0.9866840277777778,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r4,Overload,Max-min,c,38400,0.0,11.41,12.5,13.36,18.83020000000004
+H1_P3rec-cap_oracle_r5,Overload,Max-min,a,76800,0.9946484375,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r5,Overload,Max-min,b,57600,0.9925347222222223,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r5,Overload,Max-min,c,38400,0.0,11.42,12.48,13.25,17.64010000000002
+H1_P3rec-cap_oracle_r6,Overload,Max-min,a,76799,0.9963150561856274,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r6,Overload,Max-min,b,57599,0.9895310682477126,2000.0,2000.0,2000.0,2000.0
+H1_P3rec-cap_oracle_r6,Overload,Max-min,c,38399,0.0,11.4,12.78,13.96,20.6305999999999
+H1_P5rec-cap_oracle_r1,Overload,Credit,a,76800,0.9933723958333334,2000.0,2000.0,2000.0,2000.0
+H1_P5rec-cap_oracle_r1,Overload,Credit,b,57600,0.9879513888888889,2000.0,2000.0,2000.0,2000.0
+H1_P5rec-cap_oracle_r1,Overload,Credit,c,38400,0.0,11.39,12.47,13.28,17.71
+H1_P5rec-cap_oracle_r2,Overload,Credit,a,76800,0.9967578125,2000.0,2000.0,2000.0,2000.0
+H1_P5rec-cap_oracle_r2,Overload,Credit,b,57600,0.9956597222222222,2000.0,2000.0,2000.0,2000.0
+H1_P5rec-cap_oracle_r2,Overload,Credit,c,38400,0.0,11.36,12.43,13.33,18.32010000000002
+H1_P5rec-cap_oracle_r3,Overload,Credit,a,76800,0.9975,2000.0,2000.0,2000.0,2000.0
+H1_P5rec-cap_oracle_r3,Overload,Credit,b,57600,0.9931076388888889,2000.0,2000.0,2000.0,2000.0
+H1_P5rec-cap_oracle_r3,Overload,Credit,c,38400,0.0,11.45,12.96,14.23,20.460100000000022
+H1_P6rec-cap_oracle_r1,Overload,DRF,a,76800,0.9920572916666667,2000.0,2000.0,2000.0,2000.0
+H1_P6rec-cap_oracle_r1,Overload,DRF,b,57600,0.9961805555555555,2000.0,2000.0,2000.0,2000.0
+H1_P6rec-cap_oracle_r1,Overload,DRF,c,38400,0.0,11.36,12.47,13.41,18.260200000000044
+H1_P6rec-cap_oracle_r2,Overload,DRF,a,76800,0.9860546875,2000.0,2000.0,2000.0,2000.0
+H1_P6rec-cap_oracle_r2,Overload,DRF,b,57600,0.9970138888888889,2000.0,2000.0,2000.0,2000.0
+H1_P6rec-cap_oracle_r2,Overload,DRF,c,38400,0.0,11.38,12.3,13.070499999999956,18.31010000000002
+H1_P6rec-cap_oracle_r3,Overload,DRF,a,76800,0.9900260416666666,2000.0,2000.0,2000.0,2000.0
+H1_P6rec-cap_oracle_r3,Overload,DRF,b,57600,0.9973958333333334,2000.0,2000.0,2000.0,2000.0
+H1_P6rec-cap_oracle_r3,Overload,DRF,c,38400,0.0,11.42,12.82,13.87,20.510100000000023
+H1_P7rec-cap_oracle_r1,Overload,First-come,a,76800,0.0,11.19,12.17,13.34,22.610099999999946
+H1_P7rec-cap_oracle_r1,Overload,First-come,b,57600,0.9961111111111111,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r1,Overload,First-come,c,38400,0.999921875,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r2,Overload,First-come,a,76801,0.0,11.2,12.11,13.39,35.75
+H1_P7rec-cap_oracle_r2,Overload,First-come,b,57601,0.9991145987048836,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r2,Overload,First-come,c,38401,1.0,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r3,Overload,First-come,a,76800,0.0,11.22,12.3,13.48,23.960799999999583
+H1_P7rec-cap_oracle_r3,Overload,First-come,b,57600,0.9962152777777777,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r3,Overload,First-come,c,38400,0.9998958333333333,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r4,Overload,First-come,a,76800,0.0,11.25,12.24,13.41,23.710099999999947
+H1_P7rec-cap_oracle_r4,Overload,First-come,b,57600,0.9972048611111111,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r4,Overload,First-come,c,38400,1.0,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r5,Overload,First-come,a,76800,0.0,11.28,12.67,14.69,45.89029999999984
+H1_P7rec-cap_oracle_r5,Overload,First-come,b,57600,0.9987152777777778,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r5,Overload,First-come,c,38400,1.0,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r6,Overload,First-come,a,76800,0.0,11.26,12.63,14.04,26.59
+H1_P7rec-cap_oracle_r6,Overload,First-come,b,57600,0.9961284722222222,2000.0,2000.0,2000.0,2000.0
+H1_P7rec-cap_oracle_r6,Overload,First-come,c,38400,1.0,2000.0,2000.0,2000.0,2000.0
+H2_P2rec-cap_oracle_r1,Near capacity,Pro-rata,a,67200,0.0,11.15,11.78,12.27,14.580199999999895
+H2_P2rec-cap_oracle_r1,Near capacity,Pro-rata,b,45600,0.0,11.21,11.96,12.52,15.11
+H2_P2rec-cap_oracle_r1,Near capacity,Pro-rata,c,24001,0.12128661305778926,11.32,2000.0,2000.0,2000.0
+H2_P2rec-cap_oracle_r2,Near capacity,Pro-rata,a,67200,0.0,11.15,11.8,12.37,20.960699999999633
+H2_P2rec-cap_oracle_r2,Near capacity,Pro-rata,b,45600,0.0,11.2,11.93,12.48,15.86
+H2_P2rec-cap_oracle_r2,Near capacity,Pro-rata,c,24000,0.10829166666666666,11.3,2000.0,2000.0,2000.0
+H2_P2rec-cap_oracle_r3,Near capacity,Pro-rata,a,67200,0.0,11.15,11.79,12.36,16.110099999999946
+H2_P2rec-cap_oracle_r3,Near capacity,Pro-rata,b,45600,0.0,11.21,11.96,12.56,15.27
+H2_P2rec-cap_oracle_r3,Near capacity,Pro-rata,c,24000,0.0715,11.28,1392.5270000000007,2000.0,2000.0
+H2_P3rec-cap_oracle_r1,Near capacity,Max-min,a,67200,0.9897321428571428,2000.0,2000.0,2000.0,2000.0
+H2_P3rec-cap_oracle_r1,Near capacity,Max-min,b,45600,0.0,11.21,12.08,12.77,15.580300000000062
+H2_P3rec-cap_oracle_r1,Near capacity,Max-min,c,24000,0.0,11.2,12.14,12.93,15.62
+H2_P3rec-cap_oracle_r2,Near capacity,Max-min,a,67200,0.9849553571428571,2000.0,2000.0,2000.0,2000.0
+H2_P3rec-cap_oracle_r2,Near capacity,Max-min,b,45600,0.0,11.21,12.05,12.78,15.68
+H2_P3rec-cap_oracle_r2,Near capacity,Max-min,c,24000,0.0,11.23,12.18,12.96,15.830099999999984
+H2_P3rec-cap_oracle_r3,Near capacity,Max-min,a,67200,0.9824702380952381,2000.0,2000.0,2000.0,2000.0
+H2_P3rec-cap_oracle_r3,Near capacity,Max-min,b,45600,0.0,11.23,12.11,12.87,16.940100000000022
+H2_P3rec-cap_oracle_r3,Near capacity,Max-min,c,24000,0.0,11.23,12.22,13.050499999999994,16.920099999999987
+H2_P3rec-kubelet_oracle_r1,Near capacity,Kubelet-only,a,67200,0.0,11.09,11.59,11.98,15.180099999999948
+H2_P3rec-kubelet_oracle_r1,Near capacity,Kubelet-only,b,45600,1.0,2000.0,2000.0,2000.0,2000.0
+H2_P3rec-kubelet_oracle_r1,Near capacity,Kubelet-only,c,24000,0.0,11.12,11.67,12.120499999999993,14.570499999999921
+H2_P3rec-kubelet_oracle_r2,Near capacity,Kubelet-only,a,67200,0.0,11.06,11.57,11.93,14.17
+H2_P3rec-kubelet_oracle_r2,Near capacity,Kubelet-only,b,45600,1.0,2000.0,2000.0,2000.0,2000.0
+H2_P3rec-kubelet_oracle_r2,Near capacity,Kubelet-only,c,24000,0.0,11.1,11.67,12.09,14.07
+H2_P3rec-kubelet_oracle_r3,Near capacity,Kubelet-only,a,67200,0.0,11.07,11.6,11.99,14.88
+H2_P3rec-kubelet_oracle_r3,Near capacity,Kubelet-only,b,45600,1.0,2000.0,2000.0,2000.0,2000.0
+H2_P3rec-kubelet_oracle_r3,Near capacity,Kubelet-only,c,24000,0.0,11.11,11.72,12.25,14.44
+H2_P7rec-cap_oracle_r1,Near capacity,First-come,a,67200,0.0,11.11,11.72,12.22,15.18
+H2_P7rec-cap_oracle_r1,Near capacity,First-come,b,45600,0.008377192982456141,11.18,13.5,670.7024999999999,1837.4566000000013
+H2_P7rec-cap_oracle_r1,Near capacity,First-come,c,24000,0.9999583333333333,2000.0,2000.0,2000.0,2000.0
+H2_P7rec-cap_oracle_r2,Near capacity,First-come,a,67200,0.0,11.11,11.71,12.24,15.43
+H2_P7rec-cap_oracle_r2,Near capacity,First-come,b,45600,0.0,11.17,11.86,12.46,15.69
+H2_P7rec-cap_oracle_r2,Near capacity,First-come,c,24000,0.999875,2000.0,2000.0,2000.0,2000.0
+H2_P7rec-cap_oracle_r3,Near capacity,First-come,a,67200,0.0,11.13,11.86,12.56,16.24
+H2_P7rec-cap_oracle_r3,Near capacity,First-come,b,45600,0.015657894736842107,11.23,64.09499999999949,1013.180999999999,2000.0
+H2_P7rec-cap_oracle_r3,Near capacity,First-come,c,24000,1.0,2000.0,2000.0,2000.0,2000.0
+V100_P2rec-cap_oracle_r1,Load 1.00,Pro-rata,a,70560,0.6424886621315192,2000.0,2000.0,2000.0,2000.0
+V100_P2rec-cap_oracle_r1,Load 1.00,Pro-rata,b,48000,0.712375,2000.0,2000.0,2000.0,2000.0
+V100_P2rec-cap_oracle_r1,Load 1.00,Pro-rata,c,25440,0.9943003144654088,2000.0,2000.0,2000.0,2000.0
+V100_P2rec-cap_oracle_r2,Load 1.00,Pro-rata,a,70560,0.625921201814059,2000.0,2000.0,2000.0,2000.0
+V100_P2rec-cap_oracle_r2,Load 1.00,Pro-rata,b,48001,0.6631528509822712,2000.0,2000.0,2000.0,2000.0
+V100_P2rec-cap_oracle_r2,Load 1.00,Pro-rata,c,25440,0.9727987421383648,2000.0,2000.0,2000.0,2000.0
+V100_P3rec-cap_oracle_r1,Load 1.00,Max-min,a,70560,0.9892715419501134,2000.0,2000.0,2000.0,2000.0
+V100_P3rec-cap_oracle_r1,Load 1.00,Max-min,b,48000,0.0,11.27,12.57,13.860499999999956,20.45010000000002
+V100_P3rec-cap_oracle_r1,Load 1.00,Max-min,c,25440,0.0,11.29,12.671000000000022,14.0,20.31
+V100_P3rec-cap_oracle_r2,Load 1.00,Max-min,a,70560,0.9861819727891157,2000.0,2000.0,2000.0,2000.0
+V100_P3rec-cap_oracle_r2,Load 1.00,Max-min,b,48000,0.0,11.31,12.51,13.49,18.76
+V100_P3rec-cap_oracle_r2,Load 1.00,Max-min,c,25440,0.0,11.31,12.62,13.71,18.502200000000013
+V90_P2rec-cap_oracle_r1,Load 0.90,Pro-rata,a,63841,0.0,11.2,12.04,12.82,20.123999999999796
+V90_P2rec-cap_oracle_r1,Load 0.90,Pro-rata,b,43200,0.0,11.2,12.14,12.94,17.79010000000002
+V90_P2rec-cap_oracle_r1,Load 0.90,Pro-rata,c,22560,0.0006205673758865249,11.26,12.54,14.27,571.0387999999997
+V90_P2rec-cap_oracle_r2,Load 0.90,Pro-rata,a,63840,0.0,11.19,11.930999999999985,12.58,16.66
+V90_P2rec-cap_oracle_r2,Load 0.90,Pro-rata,b,43200,0.0,11.19,11.99,12.65,16.210200000000043
+V90_P2rec-cap_oracle_r2,Load 0.90,Pro-rata,c,22560,0.0,11.23,12.16,12.91,16.55
+V90_P3rec-cap_oracle_r1,Load 0.90,Max-min,a,63840,0.9405231829573935,2000.0,2000.0,2000.0,2000.0
+V90_P3rec-cap_oracle_r1,Load 0.90,Max-min,b,43200,0.0,11.25,12.26,13.03,17.030500000000103
+V90_P3rec-cap_oracle_r1,Load 0.90,Max-min,c,22560,0.0,11.3,12.46,13.41,16.958199999999998
+V90_P3rec-cap_oracle_r2,Load 0.90,Max-min,a,63840,0.9404918546365915,2000.0,2000.0,2000.0,2000.0
+V90_P3rec-cap_oracle_r2,Load 0.90,Max-min,b,43200,0.0,11.24,12.22,12.97,16.43030000000006
+V90_P3rec-cap_oracle_r2,Load 0.90,Max-min,c,22560,0.0,11.29,12.42,13.31,17.254099999999998

@@ -1,0 +1,18 @@
+reference ranking (300-780 s, 50 ms, tau 0.01): Load 0.90/Max-min=2; Load 0.90/Pro-rata=1; Load 1.00/Max-min=1; Load 1.00/Pro-rata=2; Near capacity/First-come=2; Near capacity/Kubelet-only=3; Near capacity/Max-min=4; Near capacity/Pro-rata=1; Overload/Credit=2; Overload/DRF=2; Overload/First-come=1; Overload/Max-min=2; Overload/Pro-rata=6; Overload/Static=2
+tau -> SLO interval (ms) around 50 ms with the reference ranking (None: differs at 50 ms)
+  tau 0.001: (14, 1521)
+  tau 0.002: (14, 1789)
+  tau 0.003: (13, 1999)
+  tau 0.005: (12, 1999)
+  tau 0.01: (12, 1999)
+  tau 0.02: (12, 1999)
+  tau 0.05: (12, 1999)
+  tau 0.1: (12, 1999)
+  tau 0.15: None
+  tau 0.2: None
+window -> SLO interval at tau 0.01
+  (300, 780): (12, 1999)
+  (400, 780): (12, 1999)
+  (500, 780): (12, 1999)
+  (600, 780): (12, 1999)
+  (300, 600): (12, 1999)

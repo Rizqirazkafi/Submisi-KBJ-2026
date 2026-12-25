@@ -1,0 +1,38 @@
+# Template of one experiment service: a Deployment with one replica of cpusvc and its ClusterIP Service.
+# NAME stands for the service letter and must be replaced before the file is applied, for example:
+#   sed "s/NAME/c/g" manifests/svc.tmpl.yaml | kubectl apply -f -
+# With NAME replaced by a or b, the result equals the corresponding service in 10-services.yaml; see that
+# file for the meaning of the fields. run_arm.sh does not use this template. It applies 10-services.yaml.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: svc-NAME, namespace: fairvpa, labels: {app: svc-NAME, fairvpa/svc: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: svc-NAME}}
+  template:
+    metadata: {labels: {app: svc-NAME, fairvpa/svc: "true"}}
+    spec:
+      priorityClassName: fairvpa-same
+      nodeSelector: {fairvpa/role: test}
+      tolerations: [{key: fairvpa/test, operator: Exists, effect: NoSchedule}]
+      containers:
+      - name: app
+        image: docker.io/fairvpa/cpusvc:v1
+        imagePullPolicy: Never
+        env: [{name: COST_MS, value: "10"}]
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+        resizePolicy:
+        - {resourceName: cpu, restartPolicy: NotRequired}
+        - {resourceName: memory, restartPolicy: NotRequired}
+        resources:
+          requests: {cpu: 250m, memory: 64Mi}
+          limits: {memory: 128Mi}
+---
+# ClusterIP Service in front of the pod.
+apiVersion: v1
+kind: Service
+metadata: {name: svc-NAME, namespace: fairvpa}
+spec:
+  selector: {app: svc-NAME}
+  ports: [{port: 8080, targetPort: 8080}]

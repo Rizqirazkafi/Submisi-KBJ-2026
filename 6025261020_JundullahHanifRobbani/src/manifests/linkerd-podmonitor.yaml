@@ -1,0 +1,19 @@
+# PodMonitor for the Prometheus operator of the kube-prometheus stack (namespace monitoring).
+# It makes that Prometheus scrape the Linkerd proxy of every experiment pod (label fairvpa/svc=true in
+# the namespace fairvpa) every 10 s, on the admin port of the proxy, path /metrics. The proxies export
+# the inbound latency histograms and response counters that promdump.py reads.
+# This is the "bring your own Prometheus" setup described in the Linkerd documentation, limited to the
+# namespace fairvpa.
+apiVersion: monitoring.coreos.com/v1
+kind: PodMonitor
+metadata: {name: linkerd-proxy-fairvpa, namespace: monitoring}
+spec:
+  namespaceSelector: {matchNames: [fairvpa]}
+  selector: {matchLabels: {fairvpa/svc: "true"}}
+  podMetricsEndpoints:
+  - port: linkerd-admin
+    path: /metrics
+    interval: 10s
+    # Copy the pod label app into the label deployment, by which the queries in promdump.py group.
+    relabelings:
+    - {sourceLabels: [__meta_kubernetes_pod_label_app], targetLabel: deployment}

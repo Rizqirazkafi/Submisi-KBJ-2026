@@ -1,0 +1,33 @@
+# LaTeX build files
+*.aux
+*.log
+*.bbl
+*.blg
+*.out
+*.toc
+*.lof
+*.lot
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
+# Raw run logs, unpacked from results/raw/*.tar.xz
+/src/data/
+/src/e1b/data/
+
+# Files rebuilt by the analysis scripts. The stored copies are in results/.
+/src/summary.csv
+/src/fairness_e1.csv
+/src/e1b/summary_*.csv
+/src/e1b/eda/
+/src/paper/figures/*.pdf
+/src/figures/
+
+# Console logs of the run scripts
+/src/logs/*
+!/src/logs/.gitkeep

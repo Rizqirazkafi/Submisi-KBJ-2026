@@ -1,0 +1,171 @@
+@misc{kep1287,
+  author = {{Kubernetes SIG Node}},
+  title = {In-place update of pod resources: documentation ``Resize {CPU} and Memory Resources assigned to Containers'' (v1.37), enhancement issue \#1287 and {KEP-1287}},
+  howpublished = {\url{https://v1-37.docs.kubernetes.io/docs/tasks/configure-pod-container/resize-container-resources/}; \url{https://github.com/kubernetes/enhancements/issues/1287}; \url{https://github.com/kubernetes/enhancements/tree/master/keps/sig-node/1287-in-place-update-pod-resources}},
+  note = {Stable since v1.35}
+}
+
+@misc{vpadocs,
+  author = {{Kubernetes SIG Autoscaling}},
+  title = {Vertical Pod Autoscaler 1.8.1 documentation: features ({InPlaceOrRecreate} and {InPlace} modes, fallback behavior) and recommender flags},
+  howpublished = {\url{https://github.com/kubernetes/autoscaler/blob/vertical-pod-autoscaler-1.8.1/vertical-pod-autoscaler/docs/features.md} and \url{https://github.com/kubernetes/autoscaler/blob/vertical-pod-autoscaler-1.8.1/vertical-pod-autoscaler/docs/flags.md}}
+}
+
+@misc{kep5836,
+  author = {{Kubernetes SIG Scheduling}},
+  title = {Preemption for in-place pod resize: documentation ``Pod Priority and Preemption'' (v1.37), enhancement issue \#5836 and {KEP-5836}},
+  howpublished = {\url{https://v1-37.docs.kubernetes.io/docs/concepts/scheduling-eviction/pod-priority-preemption/#preemption-for-in-place-pod-resize}; \url{https://github.com/kubernetes/enhancements/issues/5836}; \url{https://github.com/kubernetes/enhancements/tree/master/keps/sig-scheduling/5836-scheduler-preemption-for-ippr}},
+  note = {Alpha and disabled by default in v1.37, the version used in this paper (feature gate InPlacePodVerticalScalingSchedulerPreemption); beta and enabled by default since v1.38}
+}
+
+@misc{kep6438,
+  author = {{Kubernetes SIG Node}},
+  title = {Resize gates for in-place pod resize: enhancement issue \#6438 and {KEP-6438} pull request \#6459},
+  howpublished = {\url{https://github.com/kubernetes/enhancements/issues/6438}; \url{https://github.com/kubernetes/enhancements/pull/6459}},
+  note = {Open, alpha planned for v1.39, not yet in the documentation}
+}
+
+@article{thomson2003axiomatic,
+  author = {Thomson, William},
+  title = {Axiomatic and Game-Theoretic Analysis of Bankruptcy and Taxation Problems: A Survey},
+  journal = {Mathematical Social Sciences},
+  volume = {45},
+  number = {3},
+  pages = {249--297},
+  year = {2003},
+  doi = {10.1016/S0165-4896(02)00070-7}
+}
+
+@inproceedings{baresi2021kosmos,
+  author = {Baresi, L. and Hu, D. Y. X. and Quattrocchi, G. and Terracciano, L.},
+  title = {{KOSMOS}: Vertical and Horizontal Resource Autoscaling for {Kubernetes}},
+  booktitle = {Service-Oriented Computing (ICSOC 2021)},
+  series = {Lecture Notes in Computer Science},
+  volume = {13121},
+  pages = {821--829},
+  publisher = {Springer},
+  year = {2021},
+  doi = {10.1007/978-3-030-91431-8_59}
+}
+
+@misc{kosmoscode,
+  author = {{deib-polimi}},
+  title = {{KOSMOS} contention manager, \texttt{logic.go}},
+  howpublished = {\url{https://github.com/deib-polimi/kosmos/blob/3acc49a3/pkg/pod-autoscaler/pkg/contention-manager/logic.go#L20-L27}},
+  note = {Functions \texttt{proportional()}, lines 20--27, and \texttt{Solve()}, commit 3acc49a3}
+}
+
+@article{wang2020dyverse,
+  author = {Wang, Nan and Matthaiou, Michail and Nikolopoulos, Dimitrios S. and Varghese, Blesson},
+  title = {{DYVERSE}: {DY}namic {VER}tical Scaling in Multi-tenant Edge Environments},
+  journal = {Future Generation Computer Systems},
+  volume = {108},
+  pages = {598--612},
+  year = {2020},
+  doi = {10.1016/j.future.2020.02.043}
+}
+
+@inproceedings{bhardwaj2023cilantro,
+  author = {Bhardwaj, R. and Kandasamy, K. and Biswal, A. and Guo, W. and Hindman, B. and Gonzalez, J. and Jordan, M. and Stoica, I.},
+  title = {Cilantro: Performance-Aware Resource Allocation for General Objectives via Online Feedback},
+  booktitle = {Proc. 17th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  pages = {623--643},
+  publisher = {USENIX Association},
+  year = {2023},
+  url = {https://www.usenix.org/conference/osdi23/presentation/bhardwaj}
+}
+
+@inproceedings{vuppalapati2023karma,
+  author = {Vuppalapati, M. and Fikioris, G. and Agarwal, R. and Cidon, A. and Khandelwal, A. and Tardos, {\'E}.},
+  title = {Karma: Resource Allocation for Dynamic Demands},
+  booktitle = {Proc. 17th USENIX Symposium on Operating Systems Design and Implementation (OSDI)},
+  pages = {645--662},
+  publisher = {USENIX Association},
+  address = {Boston, MA},
+  month = jul,
+  year = {2023},
+  note = {Also arXiv:2305.17222}
+}
+
+@inproceedings{ghodsi2011drf,
+  author = {Ghodsi, A. and Zaharia, M. and Hindman, B. and Konwinski, A. and Shenker, S. and Stoica, I.},
+  title = {Dominant Resource Fairness: Fair Allocation of Multiple Resource Types},
+  booktitle = {8th USENIX Symposium on Networked Systems Design and Implementation (NSDI 11)},
+  publisher = {USENIX Association},
+  year = {2011},
+  url = {https://www.usenix.org/conference/nsdi11/dominant-resource-fairness-fair-allocation-multiple-resource-types}
+}
+
+@inproceedings{delima2025bursty,
+  author = {de Lima, M. and Teylo, L. and Drummond, L.},
+  title = {Towards a Novel Vertical Scaling Approach for Bursty Workloads in {Kubernetes}},
+  booktitle = {Proceedings of the 18th IEEE/ACM International Conference on Utility and Cloud Computing, UCC 2025},
+  address = {Nantes, France},
+  pages = {1--6},
+  month = dec,
+  year = {2025},
+  doi = {10.1145/3773274.3774699},
+  note = {{HAL} hal-05466865}
+}
+
+@misc{xie2026rankaware,
+  author = {Xie, T.},
+  title = {Rank-Aware {CPU} Reservation and In-Place Adjustment for {MPI} {CFD} on {Kubernetes}},
+  howpublished = {arXiv:2603.22691v2},
+  note = {Preprint, under review},
+  year = {2026}
+}
+
+@techreport{jain1984quantitative,
+  author = {Jain, R. and Chiu, D. and Hawe, W.},
+  title = {A Quantitative Measure of Fairness and Discrimination for Resource Allocation in Shared Computer Systems},
+  institution = {Digital Equipment Corporation},
+  type = {DEC Research Report},
+  number = {TR-301},
+  month = sep,
+  year = {1984},
+  note = {arXiv:cs/9809099}
+}
+
+@article{hossfeld2017qoe,
+  author = {Ho{\ss}feld, Tobias and Skorin-Kapov, Lea and Heegaard, Poul E. and Varela, Martin},
+  title = {Definition of {QoE} Fairness in Shared Systems},
+  journal = {IEEE Communications Letters},
+  volume = {21},
+  number = {1},
+  pages = {184--187},
+  year = {2017},
+  doi = {10.1109/LCOMM.2016.2616342}
+}
+
+@article{breslau1998besteffort,
+  author = {Breslau, Lee and Shenker, Scott},
+  title = {Best-Effort versus Reservations: A Simple Comparative Analysis},
+  journal = {ACM SIGCOMM Computer Communication Review},
+  volume = {28},
+  number = {4},
+  pages = {3--16},
+  year = {1998},
+  doi = {10.1145/285243.285248}
+}
+
+@inproceedings{hoefler2015scientific,
+  author = {Hoefler, T. and Belli, R.},
+  title = {Scientific Benchmarking of Parallel Computing Systems: Twelve Ways to Tell the Masses When Reporting Performance Results},
+  booktitle = {Proceedings of the International Conference for High Performance Computing, Networking, Storage and Analysis (SC '15)},
+  pages = {1--12},
+  year = {2015},
+  doi = {10.1145/2807591.2807644}
+}
+
+@inproceedings{schroeder2006open,
+  author = {Schroeder, Bianca and Wierman, Adam and Harchol-Balter, Mor},
+  title = {Open Versus Closed: A Cautionary Tale},
+  booktitle = {3rd Symposium on Networked Systems Design and Implementation (NSDI 06)},
+  pages = {239--252},
+  publisher = {USENIX Association},
+  address = {San Jose, CA},
+  month = may,
+  year = {2006},
+  url = {https://www.usenix.org/conference/nsdi-06/open-versus-closed-cautionary-tale}
+}

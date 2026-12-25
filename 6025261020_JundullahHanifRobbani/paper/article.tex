@@ -1,0 +1,384 @@
+% Allocation Fairness and Request Latency in In-Place Vertical Pod Autoscaling
+% IEEE conference format (IEEEtran.cls and IEEEtran.bst are in this folder).
+% Build: pdflatex article && bibtex article && pdflatex article && pdflatex article
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage[hyphens]{url} % let long URLs in the reference list break at hyphens
+\usepackage[hidelinks]{hyperref}
+\usepackage{etoolbox}
+% IEEEtran sets the reference list in \footnotesize. Use the size of the body text instead.
+\patchcmd{\thebibliography}{\footnotesize}{\normalsize}{}{\PackageWarning{article}{reference font patch failed}}
+\hypersetup{pdftitle={Allocation Fairness and Request Latency in In-Place Vertical Pod Autoscaling}}
+
+\newtheorem{proposition}{Proposition}
+\newcommand{\cpu}[1]{\mbox{#1\,m}}
+
+\begin{document}
+
+\title{Allocation Fairness and Request Latency in In-Place Vertical Pod Autoscaling}
+
+\author{\IEEEauthorblockN{Jundullah Hanif Robbani}
+\IEEEauthorblockA{\textit{Department of Informatics} \\
+\textit{Institut Teknologi Sepuluh Nopember}\\
+Surabaya, Indonesia \\
+6025261020@student.its.ac.id}}
+
+\maketitle
+
+\begin{abstract}
+In-place pod resize lets the Kubernetes Vertical Pod Autoscaler (VPA) change the CPU of running pods. When pods of equal priority grow on a full node, the kubelet admits each resize whole or defers it, and no component divides the remaining capacity. On a single-node testbed, for pods without CPU limits, the stock VPA path gave the first pod to grow at least 2.4 of 3\,CPU during 10 minutes of equal demand in all 6 runs. With a custom VPA recommender we compared six division rules at a real load of 1.19, the tenants' total CPU need over the CPU budget, and three of them with kubelet-only admission at 0.95 (39 runs), and validated at 0.90 and 1.00 (8 indicative runs). We rank the rules by the share of requests answered within a service-level objective (SLO), and the ranking held for any SLO from 12 to 1999\,ms. A tenant was answered in time only when its allocation covered its CPU need. Of 177 tenant-runs, every one allocated at least 1.042 times its fitted need answered at least 98\% of requests in time once steady, and every one below 1.01 times its need at most 0.2\%. Jain's index did not order the rules by outcome. The proportional (pro-rata) rule answered at least 77\% of every tenant's requests in time at real loads 0.90 and 0.95, and under 0.3\% at 1.00 and 1.19. The results come from one node and one synthetic service that neither sheds load nor cancels work.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Kubernetes, vertical autoscaling, in-place pod resize, fairness, fair division, SLO
+\end{IEEEkeywords}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+In-place pod resize, stable since Kubernetes v1.35, changes the CPU and memory of a running pod without a restart~\cite{kep1287}, and the Vertical Pod Autoscaler (VPA) can apply its recommendations this way in its \texttt{InPlace} mode~\cite{vpadocs}. When the node has room, a resize is admitted at once. When it does not, the kubelet defers the resize and retries it later~\cite{kep1287}. Kubernetes retries deferred resizes in order of priority, quality-of-service (QoS) class and waiting time~\cite{kep1287}, but defines no rule for dividing the remaining capacity among pods of equal priority. Resize preemption~\cite{kep5836} evicts only lower-priority pods and does not help among pods of equal priority. Kubernetes Enhancement Proposal (KEP) 6438, still under review, would let an external controller hold a resize that grows a pod until the controller admits it~\cite{kep6438}, but it does not say how the remaining capacity should be divided.
+
+The gap matters whenever several pods on a full node grow at the same time, that is, whenever their periods of high demand overlap. Without a rule, the kubelet admits each resize that fits when it arrives, and in our runs the pod that grew first kept what it obtained. A rule could instead give every pod the same amount, or the same fraction of what it asked for. Each choice leaves a different set of pods with enough CPU, and a pod with too little CPU answers its requests late. We call each service that owns one such pod a tenant.
+
+Dividing a fixed budget among competing demands is a well-studied problem with many candidate rules~\cite{thomson2003axiomatic}. Container autoscalers already use some of these rules. The released code of KOSMOS~\cite{baresi2021kosmos} divides contended node capacity in proportion to demand~\cite{kosmoscode}, and DYVERSE orders vertical scale-ups by priority~\cite{wang2020dyverse}. Cilantro~\cite{bhardwaj2023cilantro} allocates cluster resources among jobs for user-specified objectives that can include fairness, and Karma~\cite{vuppalapati2023karma} shares a single resource, such as memory, among users over time with credits. We found no experimental comparison of division rules for pods that grow in place at the same time, judged on both allocation fairness and each tenant's attainment of a service-level objective (SLO). We make this comparison for two research questions.
+\begin{itemize}
+\item[RQ1] How does the stock VPA in-place path divide a full node among equal-priority pods that grow at the same time?
+\item[RQ2] When the pods' claims exceed the node's capacity, which division rule answers the most requests within the SLO, in total and for the worst tenant, and do allocation fairness indices rank the rules the same way?
+\end{itemize}
+
+We answer them on a single-node testbed with a synthetic open-loop service. The rules run inside a custom VPA recommender, and the stock VPA updater and the kubelet apply them. We fixed the design and analysis of each scenario before its runs and state which analyses were added after the data were seen. For pods without CPU limits, the stock VPA path gave most of the node to the pod that grew first (RQ1), and allocation fairness indices did not order the rules by outcome (RQ2). A tenant's share of requests answered within the SLO was near 1 only when its allocation reached its CPU need, which the indices do not measure. We do not propose a new rule.
+
+%=====================================================================
+\section{Background and Related Work}
+\label{sec:background}
+%=====================================================================
+This section answers four questions in turn: what Kubernetes does when in-place resizes contend for a node, how dividing a fixed budget has been studied, which autoscalers divide a node and how they were evaluated, and how fairness is measured. Each answer ends with what it leaves open for our question.
+
+\subsection{In-Place Resize and VPA}
+A resize changes a running pod's CPU and memory requests and limits through the pod's \texttt{resize} subresource, without a restart~\cite{kep1287}. The kubelet admits a resize if the new requests fit the node's allocatable capacity minus what the other pods hold. Otherwise it marks the resize \emph{Deferred} and retries deferred resizes in order of priority, QoS class and waiting time~\cite{kep1287}. Resize preemption~\cite{kep5836} evicts only lower-priority pods, and the proposed resize gates~\cite{kep6438} would let a controller hold a resize that grows a pod until the controller admits it. None of these says how the capacity should be divided among pods of equal priority.
+
+VPA's recommender sets each pod's CPU target at the 90th percentile of the pod's past usage plus a 15\% safety margin, the defaults in VPA 1.8.1~\cite{vpadocs}. In that version the \texttt{InPlace} update mode is alpha and behind the \texttt{InPlace} feature gate. In this mode VPA never evicts a pod and waits while a resize is Deferred, while in \texttt{InPlaceOrRecreate} mode it evicts a pod whose resize stays Deferred for more than 5 minutes~\cite{vpadocs}. Each target is computed from the pod's own usage. In our runs neither mode lowered any pod's target so that the targets together fit the node, and the pod that grew first kept what it obtained (Section~\ref{sec:statusquo}).
+
+\subsection{Division Rules}
+Dividing a budget $B$ among demand claims $d_i$ whose sum exceeds $B$ is a \emph{claims problem}. Thomson~\cite{thomson2003axiomatic} surveys the rules proposed for it, among them the proportional and the constrained equal awards rules, and compares them on their properties. Table~\ref{tab:rules} lists the rules we evaluate. Pro-rata is the proportional rule, which gives every claim the same fraction $B/\sum_j d_j$. Max-min, the constrained equal awards rule, pays every claim below a common level in full and caps the others at that level. Static gives every tenant an equal share $B/N$, or its claim if that is smaller. Dominant Resource Fairness (DRF)~\cite{ghodsi2011drf} applies max-min to each tenant's largest share of any resource when tenants need several resources, and in Karma~\cite{vuppalapati2023karma} users who donate unused resources earn credits when others borrow them, and spend the credits to borrow later. We run DRF and a credit-weighted max-min inspired by Karma in the Overload scenario only (Section~\ref{sec:scenarios}). First-come and kubelet-only serve resizes in arrival order, as Kubernetes does without a rule. First-come grants each resize whatever capacity is left, even if that is less than the claim, while the kubelet grants a resize in full or not at all. The claims literature compares rules by properties of the allocation. Whether each tenant's service then meets its SLO is outside its scope.
+
+\begin{table}[t]
+\caption{Division rules.}
+\label{tab:rules}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{1.75cm}>{\raggedright\arraybackslash}p{6.15cm}@{}}
+\toprule
+Rule & Allocation when $\sum_i d_i > B$ \\
+\midrule
+Static & $a_i=\min(d_i, B/N)$ \\
+Pro-rata & $a_i = B\,d_i/\sum_j d_j$, the same fraction of each claim \\
+Max-min & $a_i=\min(d_i,\ell)$, level $\ell$ such that $\sum_i a_i=B$ \\
+First-come & in arrival order, $a_i = \min(d_i,\, B-\textstyle\sum_{j\ne i} a_j)$, with $a_j$ what the others hold at that time \\
+Kubelet-only & whole $d_i$ if it fits when requested, else old allocation \\
+DRF & $a_i=\lambda_i d_i$ for CPU and memory, with the dominant shares $\lambda_i\max_r(d_{ir}/B_r)$ raised together until a claim is met ($\lambda_i=1$) or a resource is used up \\
+Credit & max-min with the level of tenant $i$ weighted by $1+c_i$, where the credit $c_i$ grows while $i$ holds less than $\min(d_i,B/N)$ \\
+\bottomrule
+\multicolumn{2}{@{}p{7.9cm}@{}}{\scriptsize $N$ is the number of tenants, $B$ the CPU budget, $d_i$ tenant $i$'s claim and $a_i$ its allocation. $\ell$ is the common level that makes the allocations sum to $B$. A tenant that has not yet grown holds its initial \cpu{250}. $r$ runs over CPU and memory, with claims $d_{ir}$ and budgets $B_r$.}
+\end{tabular}
+\end{table}
+
+\subsection{Vertical Scaling of Containers that Share a Node}
+Several autoscalers divide a node, or a cluster, among the containers on it. KOSMOS~\cite{baresi2021kosmos} combines vertical and horizontal scaling, and a per-node contention manager keeps the sum of the containers' allocations within the node's capacity. The paper does not state the division rule. When the total exceeds the node's capacity, the code scales every container's desired CPU by a common factor, and its memory by a separate one~\cite{kosmoscode}. Our pro-rata reproduces only this division step. DYVERSE~\cite{wang2020dyverse} decides which application on a multi-tenant edge node is scaled first by a priority score, computed by one static and three dynamic schemes. One of these schemes lowers the score of large workloads for fairness. DYVERSE reports the SLO violation rate over all requests on the node, with no per-tenant fairness measure. The Dynamic Resizing Strategy (DRS)~\cite{delima2025bursty} uses in-place resize to throttle co-located pods temporarily while one application bursts. Xie~\cite{xie2026rankaware} sets per-rank CPU requests for co-located Message Passing Interface (MPI) jobs on Kubernetes and demonstrates their adjustment by in-place resize. It compares proportional, uniform and equal requests, reports the ratio of the slowest to the fastest completion time, and found no consistent advantage of proportional requests. Cilantro~\cite{bhardwaj2023cilantro} learns from online feedback how to divide cluster resources among jobs for user-specified objectives, which can include fairness. It compares 15 allocation policies, among them an equal split, on utilities derived from each job's SLO, including the lowest utility among the jobs. It scales jobs horizontally and does not resize pods in place. The vertical autoscalers above either fix one division rule or report an aggregate over tenants. None of these works compares several division rules for pods that grow in place at the same time and reports each tenant's SLO attainment, which is the comparison we make.
+
+\subsection{Fairness Measures}
+We measure fairness on what each tenant is \emph{given} and on what it \emph{obtains}. For $N$ tenants, tenant $i$ has allocation $a_i$, claim $d_i$, fitted CPU need $n_i$ (Section~\ref{sec:why}) and $s_i$ requests sent.
+\begin{itemize}
+\item \emph{Jain's index}~\cite{jain1984quantitative}, $J(x)=\left(\sum_i x_i\right)^2/\left(N\sum_i x_i^2\right)$, is 1 when all $x_i$ are equal and $1/N$ when one tenant has everything. We apply it to raw CPU, $x_i=a_i$, which treats tenants as equally entitled, and to the granted fraction, $x_i=a_i/d_i$, which treats each claim as the entitlement. Jain et al. recommend this ratio of allocation to entitlement when users are not equally entitled.
+\item \emph{Headroom} $h_i=a_i/n_i$ is the allocation relative to need.
+\item The \emph{within-SLO share} $w_i$ is the fraction of tenant $i$'s requests that complete within the SLO, with timeouts counted as misses. We report every $w_i$, the worst-tenant share $\min_i w_i$, and \emph{goodput} $G=\sum_i w_i s_i/\sum_i s_i$, the share of all requests that complete within the SLO.
+\item The \emph{steady share} is $w_i$ over $t=600$--780\,s only, the last 180\,s of the window, to leave out the backlog that builds up at each tenant's demand step.
+\item As a check that needs no SLO value, we also use each tenant's 90th-percentile (p90) latency over all requests sent, with timeouts counted at the timeout.
+\end{itemize}
+A \emph{tenant-run} is one tenant in one run, and a \emph{cell} is one rule in one scenario.
+We fixed the 50\,ms SLO before the runs. It has no external reference. It is more than four times the median response time of a tenant above its need (11.2\,ms), and Section~\ref{sec:slo} shows that the ranking of the rules is the same for every SLO from 12\,ms to 1999\,ms. The value chosen therefore does not change the ranking. We use the shares as measured, with no pass/fail cutoff. The worst-tenant share shows how badly the worst tenant fared, and goodput shows how many requests were served in time. Neither says how spread out the shares are, and we therefore report every share as well.
+
+Allocation measures and outcome measures can disagree. An equality index reads as fair when every tenant fails equally. Ho{\ss}feld et al.~\cite{hossfeld2017qoe} separate fairness of service quality from fairness of user experience, show that Jain's index lacks properties they require of an experience fairness index, and note that experience fairness says nothing about how good the system is. Breslau and Shenker~\cite{breslau1998besteffort} model an application with a hard bandwidth requirement as having zero utility below it, and an equal link share then gives every such application zero utility once the share falls below the requirement. Cilantro~\cite{bhardwaj2023cilantro} gives an example in which an equal CPU split misses one job's SLO. We found no measurement of whether the same happens to CPU-limited containers with unequal needs that grow in place, and Section~\ref{sec:why} measures it.
+
+
+%=====================================================================
+\section{Method}
+\label{sec:method}
+%=====================================================================
+\subsection{Implementation}
+Each rule maps per-tenant claims and a node budget to allocations. The rules run inside the cluster as a custom VPA recommender (Fig.~\ref{fig:arch}). Every 5\,s the recommender computes the budget, each tenant's claim and the rule's allocation, and writes the allocation as the VPA target. The budget is the node's allocatable CPU less that of unmanaged pods. The stock VPA updater and the kubelet then apply it like any other recommendation. The kubelet-only arm shows what the kubelet does without a rule. It uses the same recommender with the budget set to 100\,CPU, which is more than the node has. The recommender then never scales a claim down. Every target is then the tenant's full claim, and the kubelet admits or defers each resize as it arrives.
+
+\begin{figure}[t]
+\centering
+\begin{tikzpicture}[font=\small,
+  box/.style={draw,rounded corners=2pt,align=center,minimum height=1.35cm,inner sep=2pt,fill=gray!6},
+  arr/.style={-{Latex[length=1.6mm]},semithick}]
+  \node[box,text width=2.0cm] (rec) {custom VPA\\ recommender\\ claims, rule, $B$};
+  \node[box,text width=1.25cm,right=0.25cm of rec] (vpa) {VPA\\ object\\ (target)};
+  \node[box,text width=1.4cm,right=0.25cm of vpa] (upd) {VPA\\ updater,\\ resize};
+  \node[box,text width=1.85cm,right=0.25cm of upd] (kub) {kubelet\\ admit/defer,\\ CPU limit};
+  \draw[arr] (rec) -- (vpa);
+  \draw[arr] (vpa) -- (upd);
+  \draw[arr] (upd) -- (kub);
+  \node[box,text width=4.2cm,below=0.5cm of vpa.south east,anchor=north,xshift=0.2cm] (pods) {tenants a, b, c\\ $\leftarrow$ open-loop load\\ logger of claim, allocation\\ and latency};
+  \draw[arr] (kub.south) |- (pods.east);
+  \draw[arr] (pods.west) -| node[pos=0.75,left,align=right]{scheduled\\ rates} (rec.south);
+\end{tikzpicture}
+\caption{Control path of the rule comparison. The custom recommender replaces the stock VPA recommender, and the stock VPA updater and the kubelet apply its targets. $B$ is the CPU budget.}
+\label{fig:arch}
+\end{figure}
+
+\subsection{Testbed and Workload}
+\label{sec:testbed}
+\begin{table}[t]
+\caption{Experimental setup.}
+\label{tab:setup}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{1.6cm}>{\raggedright\arraybackslash}p{6.3cm}@{}}
+\toprule
+Host & Laptop, Intel Core i5-1135G7 (4 cores, 8 threads), Linux 6.19.6, cgroup v2, Docker 29.3.0 \\
+Cluster & kind, Kubernetes v1.37.0, containerd 2.3.4. Test node capped at 4.5\,CPU (3.5\,CPU for RQ1), request budget 3000\,m, memory budget 1536\,MiB \\
+Autoscaler & VPA 1.8.1, \texttt{InPlace} feature gate on, updater flags \texttt{-{}-updater-interval=10s -{}-min-replicas=1}, resize preemption gate off. Custom recommender every 5\,s \\
+Tenants & Go HTTP server, 10\,ms CPU per request, no cancellation, one replica each, CPU limit = request (RQ2). Linkerd edge-26.9.3 sidecar without CPU request or limit \\
+Load & Open-loop generator on a separate node, fixed intervals, 2\,s timeout (10\,s for RQ1), SLO 50\,ms \\
+Node load & 0.9 to 3.3 of 4.5\,CPU busy, node throttled in at most 0.5\% of periods over $t=300$--780\,s \\
+\bottomrule
+\end{tabular}
+\end{table}
+Table~\ref{tab:setup} summarises the setup. The cluster is kind (Kubernetes in Docker) on a laptop with Kubernetes v1.37.0 and VPA 1.8.1 in \texttt{InPlace} mode. One worker node holds the tenants. It has 8\,CPU allocatable, and a placeholder pod holds requests that leave a budget of $B=3000$\,m for the tenants, where 1000\,m (millicores) is one CPU. Separately, Docker caps the CPU time of the node at 4.5\,CPU, a cap that was reached in at most 0.5\% of periods (Table~\ref{tab:setup}). Memory is managed with a 1536\,MiB budget. Tenant b also holds 900\,MiB of memory that it does not use, a memory ballast. This makes memory b's largest share of any resource, and DRF then treats b differently from max-min. Each pod's CPU limit equals its request, which makes the allocation a hard cap on its CPU use. Each tenant (a, b, c) is one replica of a Go HTTP server. It does about 10\,ms of CPU work per request and does not cancel work for clients that have left. A request that times out therefore still uses CPU. Each pod also runs the Linkerd proxy as a sidecar. The recommender can read request latencies from the proxies, an option that was off in all runs, and the latencies we report come from the load generator's log. Load is open-loop~\cite{schroeder2006open}, which means that requests are sent at fixed intervals whether or not earlier ones were answered. The client timeout is 2\,s and the SLO is 50\,ms. Tenants step from 20 requests per second (rps) to their high rate at $t=0$, 120 and 240\,s and hold it until $t=780$\,s. Results use the window $t=300$--780\,s, which starts 60\,s after the last step.
+
+A tenant's \emph{claim} is the CPU the recommender asks for on its behalf. The recommender knows each tenant's request rate from the load schedule and sets the claim to the rate times 10\,ms times a margin $m=1.25$. Each request per second therefore adds \cpu{12.5} to the claim. We call this the \emph{scheduled claim}. It stands in for an exact demand estimate, so that the comparison tests the division rules without the error of a demand estimator. We added the margin after a calibration run without it, in which a claim of the rate times 10\,ms left tenant c at a headroom of 1.00 and c answered almost no request in time (Section~\ref{sec:design}). The margin was 1.25 in every run we report. Table~\ref{tab:terms} lists the terms used in the rest of the paper.
+
+\begin{table}[t]
+\caption{Terms used in this paper.}
+\label{tab:terms}
+\centering
+\footnotesize
+\begin{tabular}{@{}p{1.75cm}p{6.15cm}@{}}
+\toprule
+Term & Meaning \\
+\midrule
+Rate $r_i$ & requests per second that tenant $i$ is sent \\
+Need $n_i$ & CPU tenant $i$ needs to serve $r_i$ in time, fitted from the runs (Section~\ref{sec:why}) \\
+Claim $d_i$ & CPU the recommender asks for: $r_i\times10$\,ms$\times m$, with $m=1.25$ \\
+Budget $B$ & CPU that the rule divides, \cpu{3000} \\
+Allocation $a_i$ & CPU the rule gives tenant $i$, applied as request and limit \\
+Headroom $h_i$ & $a_i/n_i$, above 1 when the allocation covers the need \\
+Real load $L$ & $\sum_i n_i/B$, above 1 when no division covers every need \\
+Share $w_i$ & fraction of tenant $i$'s requests answered within the SLO \\
+Goodput $G$ & fraction of all requests answered within the SLO \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Scenarios}
+\label{sec:scenarios}
+In \emph{Overload} the high rates are 160/120/80\,rps, giving a real load of $L=1.19$ and claims of 1.5 times the budget. No division can then cover every tenant's need, and this scenario shows which tenants each rule leaves short. The three rates differ so that different rules leave different tenants short. In \emph{Near capacity} the rates are 140/95/50\,rps, giving $L=0.95$ and claims of 1.19 times the budget. A division that covers every need exists, but the claims, which include the margin, still exceed the budget. Every rule must therefore cut the claims, and a rule can cut a tenant below its need. Overload ran the six rules, and Near capacity ran pro-rata, max-min, first-come and the kubelet-only arm. A later \emph{validation} scaled the Near-capacity tenant mix to 133/90/47 and 147/100/53\,rps, $L=0.898$ and 0.997, which we label loads 0.90 and 1.00. It ran only pro-rata and max-min, the two rules whose ranking reversed between Overload and Near capacity, and placed four tenants at headroom between 0.97 and 1.01, a range that no earlier run had reached.
+
+\subsection{Design and Analysis}
+\label{sec:design}
+We fixed the Overload design, measures, windows and exclusion rules before any run, and randomised the run order. We designed Near capacity after the Overload results and the validation after the main analysis, and fixed each before its runs. We ran 3 or 6 repetitions per rule in Overload and 3 in Near capacity (39 runs), and 2 runs per cell in the validation (8 runs). Six calibration runs repeated max-min on the Overload schedule and give the spread between identical runs. Six runs of a stock-VPA arm in Overload grew no pod and are left out of the comparison (Section~\ref{sec:statusquo}). Together these are 59 runs and 177 tenant-runs. We excluded four further calibration runs, two made before the margin was added and two in which the recommender used an outdated configuration. All validation runs completed. Four choices departed from the plan. We added the margin $m$ after the first calibration runs (Section~\ref{sec:testbed}). We added the kubelet-only arm after the stock-VPA arm grew no pod. We report each tenant's share in place of the planned pass/fail cutoff at 0.95, a choice made after the data were seen, because the cutoff hides partial shares such as pro-rata's c at 0.80. We dropped a planned regime in which CPU requests act only as weights after its first 8 runs, in which no tenant's share exceeded 0.03.
+After seeing the data we added the rank comparison of allocation and outcome measures, the analysis of allocation relative to need, the explanation of the index values, the pro-rata proposition, and the sensitivity to the SLO and to the measure (Section~\ref{sec:results}).
+
+Allocations were identical across repetitions, and every outcome we report is the median over runs unless it is stated as a bound, which then holds in every run. Runs differed little. Within a scenario-rule cell, a tenant's share varied by at most 0.054 and goodput by at most 0.009 between runs, except first-come in Near capacity, where b's share varied by 0.10 and goodput by 0.033. Over the 6 calibration runs the worst-tenant share varied by 0 and goodput by 0.0005, and every difference we report between rules is larger. Hoefler and Belli ask that a report state whether its measurements are deterministic and give confidence intervals for those that are not~\cite{hoefler2015scientific}. Our allocations were deterministic. The outcomes varied little between runs, and cells have only 2, 3 or 6 runs. We therefore report medians and the largest differences between runs, and use no confidence intervals or significance tests. The validation cells have 2 runs each and are indicative. Within each scenario we rank rules by goodput and by the worst-tenant share, and treat values within 0.01 as tied. To ask whether an allocation measure orders the rules the same way as an outcome measure, we use Spearman's rank correlation $\rho$ over the 14 scenario-rule cells. Each measure's values are replaced by their ranks, and $\rho$ is the ordinary correlation of the two lists of ranks. It is 1 when both measures put the cells in the same order, $-1$ when one order is the reverse of the other, and near 0 when the orders are unrelated. Because it uses ranks, $\rho$ ignores how large the differences are and asks only about order, which is how the rules are compared. Before ranking we round allocation measures to 3 decimals and treat goodput values within 0.01 as tied, as in the ranking of the rules. $\rho$ is descriptive only, because the cells are not independent.
+
+%=====================================================================
+\section{Results}
+\label{sec:resultsall}
+%=====================================================================
+\subsection{Division by the Stock VPA Path (RQ1)}
+\label{sec:statusquo}
+%=====================================================================
+This experiment used a different setup from the rule comparison. Two services, A and B, ran with one replica each, the same priority and a CPU request but no CPU limit. Without a limit, a pod's request only sets its share of CPU time when the node is busy, and the node was capped at 3.5\,CPU. The request budget was \cpu{3000}, the client timeout 10\,s, and claims came from the stock usage-based recommender. Both services started at \cpu{250}. A's load rose to 2\,CPU at $t=0$ and B's at $t=180$\,s, and both stayed there until $t=780$\,s. We used three actuation paths with 2 runs each. These were VPA \texttt{InPlace}, VPA \texttt{InPlaceOrRecreate}, and a script that copies the stock VPA target into the \texttt{resize} subresource.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_statusquo.pdf}
+\caption{Stock VPA path, measured, one run per mode. (a) Under \texttt{InPlace}, B's resize stays Deferred (ticks) while A keeps 2.4\,CPU. (b) Under \texttt{InPlaceOrRecreate}, B is evicted after 5 minutes Deferred and its replacement stays \texttt{Pending} with an allocation of 0, and A's allocation rises to 2.54\,CPU for one minute. The shaded span marks where both services demand 2\,CPU, and the dashed line marks the 3\,CPU request budget.}
+\label{fig:e1}
+\end{figure}
+
+Values in this paragraph are medians over the 6 runs. In every run A was resized to about 2.4\,CPU, 65\,s after its demand step (Fig.~\ref{fig:e1}). VPA's target adds a safety margin to a high percentile of the pod's usage~\cite{vpadocs}, and A's target was above its demand of 2\,CPU. B's target then rose to 1.13\,CPU. A's \cpu{2406} left $3000-2406=\cpu{594}$ of the budget for B, which held \cpu{250}. The kubelet could not admit B's whole resize, and B stayed Deferred for 485\,s. In two runs A's allocation later rose to 2.54\,CPU, for one minute in one run and for the rest of the window in the other. Over the equal-demand window A held \cpu{2406} on average and B \cpu{247}. Jain's index over the fraction of its 2\,CPU demand that each service was granted, capped at 1, averaged 0.62, against a minimum of 0.5 for two tenants. Under \texttt{InPlaceOrRecreate}, VPA evicted B after 5 minutes Deferred, and the replacement pod requested the larger amount, did not fit, and stayed \texttt{Pending}. B's usage-based target stayed at or below 1.17\,CPU against a demand of 2\,CPU, apart from one spike to 2.54\,CPU that lasted one minute in one run. No part of the stock VPA path divides the node. VPA computes each target from that pod's own usage, and the kubelet admits a resize only if it fits. The pod that grows first therefore keeps what it obtained.
+
+The result depends on the absence of CPU limits. With the limit equal to the request, as in the rule comparison, a stock-VPA arm never grew any pod. Its target stayed at or below \cpu{296} and the applied CPU at about \cpu{250}. The third path is our copy script and is not part of Kubernetes. We ran 2 of the 3 planned repetitions per path. B's strict readiness probe also removed its endpoint for part of each run, and both services had some out-of-memory restarts. Neither changes the allocations. We report allocations only and no latencies for RQ1. Usage-based claims understated the demand of the starved pod, which is why the comparison below uses scheduled claims.
+
+%=====================================================================
+\subsection{Comparison of Division Rules (RQ2)}
+\label{sec:results}
+%=====================================================================
+In every run the applied CPU equalled the allocation that the rule computes from the claims, and allocations were identical across repetitions. DRF moved \cpu{202} from b to a relative to a CPU-only allocation (1000/1000/1000), because of b's memory ballast, and a's allocation was \cpu{71} above the \cpu{1131} we predicted before the runs.
+
+\subsubsection{Allocation Arithmetic}
+Each request per second adds $1.25\times10\,\text{ms}=\cpu{12.5}$ to a claim. In Overload the claims are 2000/1500/1000\,m (sum 4500), and in Near capacity 1750/1187.5/625\,m (sum 3562.5), against $B=3000$. Before its step each tenant sends 20\,rps and holds a claim of \cpu{250}.
+\begin{itemize}
+\item \emph{Static} caps every claim at $B/3=\cpu{1000}$. In Overload all three claims exceed it, giving 1000/1000/1000.
+\item \emph{Max-min} raises a common level until the budget is used. In Overload the level is \cpu{1000}, the same as static. In Near capacity c's claim of \cpu{625} lies below the level, and a and b split the remaining 2375\,m equally (1187/1187/625). The credit rule allocated exactly as max-min in every run. Its credit term did not change the allocation within one run.
+\item \emph{Pro-rata} multiplies every claim by $B/\sum_j d_j$, which is $3000/4500=0.667$ in Overload (1333/1000/666) and $3000/3562.5=0.842$ in Near capacity (1473/1000/526).
+\item \emph{First-come} grants growth in arrival order from what is left. When a steps up, b and c still hold \cpu{250} each, and a receives its full claim. When b steps up, only $3000-2000-250-250=\cpu{500}$ is left in Overload. This takes b to \cpu{750} and leaves nothing for c (2000/750/250). In Near capacity the same steps give 1750/1000/250.
+\item \emph{Kubelet-only} admits a resize only if it fits whole. In Near capacity a's \cpu{1750} fits ($1750+250+250=2250$). b's \cpu{1187.5} does not ($1750+1187.5+250=3187.5>3000$), and b is Deferred at \cpu{250}. c's \cpu{625} fits ($1750+250+625=2625$), and b's retries never fit again.
+\item \emph{DRF} makes each tenant's largest share of CPU or memory equal. b's ballast makes memory its largest share. DRF then moves CPU from b to a relative to max-min.
+\end{itemize}
+
+\subsubsection{Goodput Arithmetic}
+Goodput weights each tenant's share by the requests it sent. In most cells each share was near 0 or near 1, and goodput was then the fraction of all requests sent by the tenants near 1. In Overload the tenants send 360\,rps in total, c sends $80/360=0.222$ of all requests and a sends $160/360=0.444$, which are the goodputs of the rules that give a share near 1 only to c or only to a. In Near capacity, \{b,c\} sends $145/285=0.509$ and \{a,c\} sends $190/285=0.667$. Pro-rata's 0.962 is a and b ($235/285=0.825$) plus c's partial share, and first-come's 0.797 is a ($140/285=0.491$) plus b's partial share.
+
+\begin{table*}[t]
+\caption{Measured allocation and outcome per scenario and rule.}
+\label{tab:fair}
+\centering
+\footnotesize
+\setlength{\tabcolsep}{3.0pt}
+\begin{tabular}{@{}llccccccccc@{}}
+\toprule
+ & & & \multicolumn{4}{c}{Allocation} & \multicolumn{4}{c}{Outcome} \\
+\cmidrule{4-7}\cmidrule{8-11}
+Scenario & Rule & $n$ & $a_i$ a/b/c (m) & $J(a_i)$ & $J(a_i/d_i)$ & min $h_i$ & Share a/b/c & Worst tenant & Goodput & Rank \\
+\midrule
+\multirow{6}{*}{Overload} & First-come & 6 & 2000/750/250 & 0.65 & 0.78 & 0.31 & 1.00/0/0 & 0 & 0.443 & 1 \\
+ & Static & 3 & 1000/1000/1000 & 1.00 & 0.92 & 0.63 & 0/0/1.00 & 0 & 0.222 & 2 \\
+ & Max-min & 6 & 1000/1000/1000 & 1.00 & 0.92 & 0.63 & 0/0/1.00 & 0 & 0.222 & 2 \\
+ & Credit & 3 & 1000/1000/1000 & 1.00 & 0.92 & 0.63 & 0/0/1.00 & 0 & 0.222 & 2 \\
+ & DRF & 3 & 1202/797/1000 & 0.97 & 0.92 & 0.67 & 0/0/1.00 & 0 & 0.222 & 2 \\
+ & Pro-rata & 6 & 1333/1000/666 & 0.93 & 1.00 & 0.83 & 0/0/0 & 0 & 0.000 & 3 \\
+\midrule
+\multirow{4}{*}{Near capacity} & Pro-rata & 3 & 1473/1000/526 & 0.87 & 1.00 & 1.04 & 1.00/1.00/0.80 & 0.797 & 0.962 & 1 \\
+ & First-come & 3 & 1750/1000/250 & 0.73 & 0.90 & 0.50 & 1.00/0.92/0 & 0 & 0.797 & 2 \\
+ & Kubelet-only & 3 & 1750/250/625 & 0.65 & 0.80 & 0.26 & 1.00/0/1.00 & 0 & 0.666 & 3 \\
+ & Max-min & 3 & 1187/1187/625 & 0.93 & 0.97 & 0.85 & 0/1.00/1.00 & 0 & 0.508 & 4 \\
+\midrule
+\multirow{2}{*}{Load 0.90$^\ddagger$} & Pro-rata & 2 & 1477/1000/522 & 0.87 & 1.00 & 1.10 & 1.00/1.00/0.99 & 0.988 & 0.996 & 1 \\
+ & Max-min & 2 & 1287/1125/587 & 0.92 & 0.99 & 0.97 & 0/1.00/1.00 & 0 & 0.507 & 2 \\
+\midrule
+\multirow{2}{*}{Load 1.00$^\ddagger$} & Max-min & 2 & 1168/1168/662 & 0.95 & 0.97 & 0.80 & 0/1.00/1.00 & 0 & 0.509 & 1 \\
+ & Pro-rata & 2 & 1470/1000/530 & 0.87 & 1.00 & 0.99 & 0/0/0 & 0 & 0.002 & 2 \\
+\bottomrule
+\end{tabular}
+
+\vspace{2pt}
+\parbox{0.86\textwidth}{\scriptsize Window $t=300$--780\,s. $n$ is the number of runs, and allocation columns are identical across runs. Allocations are truncated to whole millicores. $J(a_i)$ is Jain's index over the allocations and $J(a_i/d_i)$ over the granted fractions of the claims. $h_i$ is the allocation divided by the fitted need. Share a/b/c is the median over runs of each tenant's within-SLO share at the 50\,ms SLO. Worst tenant and Goodput are also medians over runs. Rank orders the rules in a scenario by goodput, and values within 0.01 share a rank. Shares and worst-tenant values shown as 0 were at most 0.0023. First-come's b in Near capacity varied most between runs, from 0.90 to 1.00. $^\ddagger$Validation runs with the Near-capacity tenant mix at real load 0.898 and 0.997, 2 runs per cell (indicative). In the kubelet-only arm, b's resize stayed Deferred for the whole window. The largest difference between the 6 identical calibration runs, which we treat as the noise floor, is 0 for the worst tenant and 0.0005 for goodput.}
+\end{table*}
+
+\subsubsection{Allocation Versus Outcome Fairness}
+The two kinds of measure ranked the rules differently (Table~\ref{tab:fair}). In Overload, first-come had the highest goodput (0.443). Static, max-min, the credit rule and DRF tied at 0.222, and pro-rata was last (at most 0.0001). First-come also had the lowest allocation indices. Every rule's worst-tenant share was at most 0.0001, and this measure did not rank the rules in Overload. In Near capacity, goodput ranked pro-rata first (0.962), then first-come, kubelet-only and max-min (0.508). Jain's index over CPU ranked max-min first (0.93) and pro-rata second (0.87). Pro-rata was also the only rule with a worst-tenant share above zero (0.797). Over the 14 scenario-rule cells, Spearman's $\rho$ between goodput and Jain's index over CPU was $-0.55$, between goodput and Jain's index over granted fractions $-0.02$, and between goodput and the minimum headroom 0.13. None of these three measures ordered the rules by goodput. Of the three, the minimum headroom came closest to the worst-tenant share ($\rho=0.61$). Fig.~\ref{fig:idx} plots goodput against both Jain's indices and against a measure built from headroom, the share of all requests sent by tenants whose allocation covers their need. Only the last follows goodput.
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{figures/fig_index_goodput.pdf}
+\caption{Goodput against three allocation measures for the 14 scenario-rule cells. Values are medians over runs at the 50\,ms SLO. (a) Jain's index over CPU and (b) over granted fractions do not order the cells by goodput. (c) The share of requests sent by tenants whose allocation is at least their fitted need ($h_i\ge1$), which uses only allocations and fitted needs, lies within 0.04 below the dashed line $y=x$ for 13 cells. The two largest of these gaps come from partly served tenants, pro-rata's c and first-come's b in Near capacity. The one miss is pro-rata at load 1.00, where a and b were 0.7\% and 0.3\% above the fitted need. Some cells overlap, for example static, max-min and the credit rule in Overload. $\rho$ is Spearman's rank correlation with goodput.}
+\label{fig:idx}
+\end{figure*}
+
+\subsubsection{Allocation Relative to Need}
+\label{sec:why}
+A tenant's outcome depended on whether its allocation reached its CPU need, and the tenants a rule left below need were the tenants that failed. To estimate each tenant's need we fitted a straight line, by least squares, to the CPU a tenant used against its request rate $r_i$. We used only the 1720 intervals of 10\,s, all with $t\ge450$\,s, in which the tenant had enough CPU, that is, in which it answered at least 99\% of its requests within the SLO and was throttled in fewer than 20\% of periods. The CPU limit is enforced over short periods, and a period is throttled when the tenant used its whole limit in it and had to wait. The fit gives $n_i = Kr_i + C_0$ with slope $K=9.842$\,ms of CPU per request and intercept $C_0=\cpu{12.5}$, a fixed part that does not depend on the rate. This value equals the \cpu{12.5} that each request per second adds to a claim only by coincidence. Their standard errors, the uncertainty of each estimate, are 0.038\,ms and \cpu{3.9}. For every tenant in every scenario-rule cell, including the validation runs that the fit did not use, the median CPU use of these intervals lay 1.5\% to 2.2\% above the fitted line. The fit therefore cannot classify headroom within about 2\% of 1. With headroom $h_i=a_i/n_i$, the 68 of the 177 tenant-runs with $h_i\ge1.042$ all had a steady within-SLO share of at least 0.984, and the 109 with $h_i<1.01$ all had at most 0.0013 (Fig.~\ref{fig:step}). No tenant-run lay between. We call this change the step, and say that a tenant failed when its steady share was below 0.01. A tenant 15\% below its need fared the same as one 84\% below. Four validation tenants had headroom between 0.97 and 1.01, and all four failed. These were a under max-min at load 0.90 ($h_i=0.974$) and all three tenants under pro-rata at load 1.00 ($h_i=0.992$, 1.003 and 1.007). Our fit cannot tell whether the step lies at the need itself or slightly above it.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_step.pdf}
+\caption{Steady within-SLO share against headroom for 153 tenant-runs of the comparison, including calibration and the excluded stock-VPA arm (open markers), and 24 of the validation (filled). Headroom is the allocation divided by the fitted need, and the steady share covers $t=600$--780\,s. The dashed line marks headroom 1.}
+\label{fig:step}
+\end{figure}
+
+The two partial shares in Table~\ref{tab:fair}, pro-rata's c (0.80) and first-come's b (0.92) in Near capacity, belonged to tenants above need, at headroom 1.04 and 1.06. Under pro-rata in Near capacity, c arrived last and spent 100\,s of the 480\,s window recovering from the backlog built up at its own demand step. If every request in those 100\,s was late and every later one was in time, its share would be $(480-100)/480\approx0.79$, close to its measured 0.80. Across all runs, the scenario-rule cells with a worst-tenant share above 0.01 were exactly those that kept every tenant at least 4\% above need. These were pro-rata at loads 0.90 and 0.95.
+
+\subsubsection{Explaining the Index Values}
+\label{sec:index}
+Three facts explain the index values in Table~\ref{tab:fair}. First, the index ignores which tenant holds which value. Static and max-min in Overload grant a, b and c 0.50, 0.67 and 1.00 of their claims, and DRF grants 0.60, 0.53 and 1.00. Both sets give an index of 0.92, although DRF moved \cpu{202} from b to a. Both left a and b below need, with goodput 0.222, and the index would be the same whichever tenants were short.
+
+Second, the index does not change when every value is multiplied by the same factor, and it carries no information on whether an allocation reaches the need. Pro-rata gave almost the same allocation at real load 0.90, 0.95 and 1.00 (Table~\ref{tab:fair}), because the budget and the tenant mix were the same and only the claims scaled. Its Jain's index was 0.87 over CPU and 1.00 over granted fractions at all three loads. Its minimum headroom fell from 1.10 to 0.99 (Table~\ref{tab:fair}), and its goodput from 0.996 to 0.962 and then 0.002.
+
+Third, the tenants' needs differ. In Overload a, b and c need about 1587, 1194 and \cpu{800}, and an equal \cpu{1000} each gives them headroom 0.63, 0.84 and 1.25. Making CPU more equal moves CPU from the large tenants, which are below need, to the small one, which already has enough. Goodput tended to fall as Jain's index over CPU rose ($\rho=-0.55$), which is consistent with this. A claim is proportional to the tenant's rate, and the need $n_i=Kr_i+C_0$ is nearly proportional to it, because the fixed part $C_0$ is small. The granted fraction $a_i/d_i$ is therefore close to a constant times the headroom $a_i/n_i$, and the index over granted fractions differed from the index over headroom by at most 0.003. It measures whether the tenants have equal headroom. It does not measure whether that headroom is above 1. Pro-rata gave every tenant a share of at least 0.97 at a common headroom of 1.11 and at most 0.0023 at 1.00. Pro-rata had an index of 1.00 over granted fractions both with goodput 0.000 and with 0.996, and over all cells this index was unrelated to goodput ($\rho=-0.02$). A simple prediction that uses only allocations and fitted needs, the share of all requests sent by tenants with $h_i\ge1$, gave $\rho=0.77$ with goodput (Fig.~\ref{fig:idx}c). Its one large miss was pro-rata at load 1.00, where a and b were 0.7\% and 0.3\% above the fitted need, within the fit's bias of 1.5\% to 2.2\% (Section~\ref{sec:why}).
+
+\subsubsection{Change Between Scenarios}
+The ranking of pro-rata reversed between the two scenarios. In Overload it ranked last on goodput (at most 0.0001). In Near capacity it ranked first (0.962), and every tenant's share was at least 0.778 in every run. The validation runs show where the change happens. Pro-rata's goodput was 0.996 at real load 0.90 and 0.002 at 1.00, while max-min's was 0.507 and 0.509. Pro-rata therefore ranked first at real load 0.90 and 0.95 and second at 1.00, where both worst-tenant shares were about zero. Headroom explains the reversal. Pro-rata gives every claim the same fraction $B/\sum_j d_j$. Every claim is the same multiple of its tenant's rate, and needs are nearly proportional to rates. Every tenant then receives nearly the same fraction of its need, about $1/L$. Pro-rata therefore puts all tenants above need together when $L<1$ and below need together when $L>1$, apart from the small effect of $C_0$ when $L$ is close to 1.
+
+\begin{proposition}[Pro-rata]
+\label{prop:p2}
+Let claims be $d_i=m\tau r_i$ with $\tau=10$\,ms, and needs $n_i=Kr_i+C_0$ with the fitted $K$ and $C_0$ of Section~\ref{sec:why}. When claims exceed the budget ($m\tau\sum_j r_j>B$), pro-rata allocates $a_i=Br_i/\sum_j r_j$, which gives $h_i=Br_i/\big(\sum_j r_j\,(Kr_i+C_0)\big)\approx1/L$, where $L=\sum_i n_i/B$ is the real load. The margin $m$ cancels, and the fixed part $C_0$ gives the smallest tenant the lowest headroom.
+\end{proposition}
+The approximation comes from the fixed part. If $C_0$ were 0, every tenant would get $h_i=B/(K\sum_j r_j)=B/\sum_j n_j=1/L$ exactly. At the high rates $C_0$ is below 3\% of every tenant's need, and it lowers the headroom of the smallest tenant most. The measured headroom agrees with the proposition. Over tenants and runs, pro-rata gave a median $h_i$ of 1.11 at $L=0.90$, 1.06 at $L=0.95$, 1.00 at $L=0.997$ and 0.84 at $L=1.19$. Multiplying every claim by the same margin does not change their proportions. Under contention pro-rata therefore gives the same allocation for any margin applied to all claims alike, such as VPA's, and such a margin protects no tenant once claims exceed the budget. Max-min caps the largest claims. It kept c above need and a below it at every load. First-come kept the earliest arrival, a, above need in both scenarios.
+
+\subsubsection{Sensitivity to the SLO and the Measure}
+\label{sec:slo}
+Because the planned 50\,ms SLO has no external reference, we checked for which SLO values the ranking holds. Checked in 1\,ms steps, the ranking of the rules in every scenario was the same as at 50\,ms for every SLO from 12\,ms to 1999\,ms, just below the 2\,s client timeout (Table~\ref{tab:slo}). The median response time of tenants above their need was 11.2\,ms. At 11\,ms no tenant had a share above 0.37, and at 10\,ms every share was 0. The ranking therefore holds for any SLO between the service's own response time and the client timeout. Tenants with a share above 0.95 at 50\,ms still had at least 0.778 at 12\,ms. Of the 141 tenant-runs of the comparison and the validation, 79 had a share below 0.05 at 50\,ms, and all but four of these stayed at most 0.059 at 1999\,ms. The four were a and b under pro-rata at load 1.00, allocated 0.7\% and 0.3\% above their fitted need. Their shares rose to 0.35 because some of their queued requests completed before the timeout. Pro-rata's c in Near capacity rose from 0.80 at 50\,ms to 0.89 at 1999\,ms.
+
+A ranking on latency percentiles needs no SLO value. Timeouts count at 2\,s. Of 159 tenant-runs, which here include the calibration runs, 64 had a p90 of at most 13.5\,ms, with a median of 12.3\,ms. Two had 64\,ms and 1393\,ms, and 93 had a p90 at the timeout. A p90 at the timeout says only that more than 10\% of requests timed out. We compared the rules on the worst tenant's p90 first and, where that tied, on the second-worst tenant's, and treated p90 values within 0.57\,ms as tied, the range over the calibration runs. This ranking agreed with goodput at loads 0.90 and 1.00 and put pro-rata last in Overload, but it did not separate first-come from the other four rules there, because it compares tenants and does not weight them by requests. In Near capacity it tied pro-rata with kubelet-only and max-min and put first-come last. Pro-rata's c timed out on 11\% of requests, which put its p90 at the timeout in two of three runs, the same as for a tenant with no request served. First-come's b had a median p90 of 13.5\,ms against at most 12.2\,ms for the other served tenants. A percentile ranking replaces the SLO with the client timeout and loses resolution when a tenant is partly served. We use it only as a check.
+
+\begin{table}[t]
+\caption{Goodput at SLOs from 12 to 1999\,ms.}
+\label{tab:slo}
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2.8pt}
+\begin{tabular}{@{}llcccccc@{}}
+\toprule
+ & & \multicolumn{5}{c}{SLO (ms)} & \\
+\cmidrule{3-7}
+Scenario & Rule & 12 & 50 & 200 & 1000 & 1999 & Rank \\
+\midrule
+\multirow{6}{*}{Overload} & First-come & 0.388 & 0.443 & 0.444 & 0.444 & 0.446 & 1 \\
+ & Static & 0.183 & 0.222 & 0.222 & 0.222 & 0.228 & 2 \\
+ & Max-min & 0.184 & 0.222 & 0.222 & 0.222 & 0.228 & 2 \\
+ & Credit & 0.185 & 0.222 & 0.222 & 0.222 & 0.226 & 2 \\
+ & DRF & 0.187 & 0.222 & 0.222 & 0.222 & 0.228 & 2 \\
+ & Pro-rata & 0.000 & 0.000 & 0.000 & 0.000 & 0.010 & 3 \\
+\midrule
+\multirow{4}{*}{Near capacity} & Pro-rata & 0.885 & 0.962 & 0.966 & 0.973 & 0.981 & 1 \\
+ & First-come & 0.742 & 0.797 & 0.800 & 0.813 & 0.822 & 2 \\
+ & Kubelet-only & 0.633 & 0.666 & 0.667 & 0.667 & 0.667 & 3 \\
+ & Max-min & 0.452 & 0.508 & 0.509 & 0.509 & 0.516 & 4 \\
+\midrule
+\multirow{2}{*}{Load 0.90} & Pro-rata & 0.892 & 0.996 & 0.998 & 1.000 & 1.000 & 1 \\
+ & Max-min & 0.438 & 0.507 & 0.508 & 0.508 & 0.537 & 2 \\
+\midrule
+\multirow{2}{*}{Load 1.00} & Max-min & 0.427 & 0.509 & 0.510 & 0.510 & 0.516 & 1 \\
+ & Pro-rata & 0.000 & 0.002 & 0.003 & 0.087 & 0.286 & 2 \\
+\bottomrule
+\multicolumn{8}{@{}p{7.9cm}@{}}{\scriptsize Median over runs, recomputed from the logged latencies of the same runs over $t=300$--780\,s. Rank orders the rules in a scenario by goodput and was the same at every SLO from 12 to 1999\,ms in 1\,ms steps. The Load 0.90 and 1.00 rows are validation runs, 2 per cell (indicative).}
+\end{tabular}
+\end{table}
+
+%=====================================================================
+\section{Discussion}
+\label{sec:discussion}
+%=====================================================================
+\subsection{Interpretation}
+In this setup, a tenant's steady within-SLO share was near 1 when its allocation was at least 4.2\% above its fitted need and near 0 when it was less than 1\% above it. Allocation fairness indices do not check whether each allocation clears its tenant's need, which explains why they did not order the rules by outcome (Section~\ref{sec:index}). Pro-rata kept every tenant at least 4\% above need at real load 0.90 and 0.95, and left every tenant within 1\% of it at 0.997, where all three failed. It gave every tenant a share of at least 0.77 only when real need was at least 5\% below the budget. When real need exceeded the budget, no division could keep every tenant above need.
+
+\subsection{Implications for Practice}
+Four observations give guidance to operators and to the designers of a controller that decides which resizes to admit, a decision that KEP-6438 leaves to the controller~\cite{kep6438}. First, once claims exceed the budget, a proportional rule cancels any margin applied to all claims alike, and the margin then protects no tenant. Second, because the step is sharp and sits near the tenant's CPU need, a policy should aim to meet each tenant's CPU need, which equal shares do not ensure. Third, once total need exceeds the budget, at least one tenant is below its need under any division, and pro-rata failed all three. Fourth, \texttt{InPlaceOrRecreate} on a full node can evict a pod whose replacement cannot start.
+
+\subsection{Threats to Validity}
+\subsubsection{Construct Validity}
+The 50\,ms SLO and the window were fixed in advance. The SLO had no external reference, but any SLO from 12\,ms to 1999\,ms gives the same ranking (Section~\ref{sec:slo}). The 2\,s client timeout has no external reference either, and an SLO at or above it cannot be studied with these runs. Claims used the scheduled rates times a margin. VPA's usage-based estimate is biased low for a starved pod (Section~\ref{sec:statusquo}). We did not test a closed-loop workload, in which a new request is sent only when an earlier one completes, or a service that sheds load. Open and closed workloads can behave very differently~\cite{schroeder2006open}, and either case may not show a sharp step.
+
+\subsubsection{Internal Validity}
+The margin was set after the calibration runs. The need fit was derived from the same runs in which the step is observed. No tenant-run had fitted headroom between 1.007 and 1.042, and the fit's own bias of 1.5\% to 2.2\% is of the same order as this gap. Repetitions were nearly identical. They measure apparatus noise and say little about variation across conditions. The host was a laptop running kind with a sidecar in every pod, and the sidecar's CPU lies outside the tenant's quota and the 3000\,m budget. Several factors vary together by design. In every scenario a is the largest tenant and arrives first, and c is the smallest and arrives last. The memory ballast is on b alone, and the Overload and Near-capacity scenarios differ in tenant rates as well as load. Only pro-rata and max-min at 0.90, 0.95 and 0.997 vary load alone.
+
+\subsubsection{External Validity}
+We used one synthetic service with a fixed cost per request, three tenants, one node, CPU only, and four load levels for pro-rata and max-min, two for first-come and one for the other rules. The credit rule saw only steady demand, and time-aware fairness was not tested. With requests acting only as CPU weights, no tenant's share exceeded 0.03 in 8 runs, and we report nothing further for that regime.
+
+%=====================================================================
+\section{Conclusion and Future Work}
+%=====================================================================
+We compared CPU division rules for concurrent in-place pod resizes in Kubernetes on one node with a synthetic open-loop service. For pods without CPU limits, the stock VPA path gave most of the node to the pod that grew first. A custom recommender imposed each rule exactly. For a service that neither sheds load nor cancels work, a tenant's within-SLO share was near 1 only when its allocation reached its CPU need, and allocation fairness indices did not order the rules by outcome. Pro-rata ranked first on goodput at real load 0.90 and 0.95, with every tenant's share at least 0.77, and gave every tenant a share below 0.003 at 0.997 and 1.19. A service that sheds load, usage-based claims and time-varying demand are needed to test how far the results hold.
+
+\section*{Artifacts}
+Code, run data and analysis scripts are in the folder \texttt{6025261020\_JundullahHanifRobbani} of the course repository, \url{https://github.com/Rizqirazkafi/Submisi-KBJ-2026}.
+
+\bibliographystyle{IEEEtran}
+\bibliography{article}
+
+\end{document}
