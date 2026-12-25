@@ -1,0 +1,169 @@
+scenario,rule,slo_ms,goodput,rank
+Overload,Static,5,0.0,1
+Overload,Static,10,0.0,1
+Overload,Static,12,0.18333912037037037,2
+Overload,Static,13,0.20605902777777776,2
+Overload,Static,20,0.2208738425925926,2
+Overload,Static,50,0.2220601851851852,2
+Overload,Static,100,0.2222222222222222,2
+Overload,Static,200,0.22224537037037037,2
+Overload,Static,500,0.22224537037037037,2
+Overload,Static,1000,0.22233796296296296,2
+Overload,Static,1500,0.2238888888888889,2
+Overload,Static,1999,0.22815972222222222,2
+Overload,Pro-rata,5,0.0,1
+Overload,Pro-rata,10,0.0,1
+Overload,Pro-rata,12,5.787037037037037e-06,6
+Overload,Pro-rata,13,5.7870537820327746e-06,6
+Overload,Pro-rata,20,4.6296430256262196e-05,6
+Overload,Pro-rata,50,5.7870554565323486e-05,6
+Overload,Pro-rata,100,5.7870554565323486e-05,6
+Overload,Pro-rata,200,5.7870554565323486e-05,6
+Overload,Pro-rata,500,5.7870554565323486e-05,6
+Overload,Pro-rata,1000,0.0003067147379325112,6
+Overload,Pro-rata,1500,0.0030816056617000744,6
+Overload,Pro-rata,1999,0.010370396258133782,6
+Overload,Max-min,5,0.0,1
+Overload,Max-min,10,0.0,1
+Overload,Max-min,12,0.18416087962962963,2
+Overload,Max-min,13,0.20805555555555555,2
+Overload,Max-min,20,0.22032407407407406,2
+Overload,Max-min,50,0.22192708333333333,2
+Overload,Max-min,100,0.2222019675925926,2
+Overload,Max-min,200,0.2222472996171487,2
+Overload,Max-min,500,0.22225019313566724,2
+Overload,Max-min,1000,0.22231770833333334,2
+Overload,Max-min,1500,0.22373842592592594,2
+Overload,Max-min,1999,0.22768715868949949,2
+Overload,Credit,5,0.0,1
+Overload,Credit,10,0.0,1
+Overload,Credit,12,0.1845196759259259,2
+Overload,Credit,13,0.20831018518518518,2
+Overload,Credit,20,0.2205324074074074,2
+Overload,Credit,50,0.22199074074074074,2
+Overload,Credit,100,0.22220486111111112,2
+Overload,Credit,200,0.22223958333333332,2
+Overload,Credit,500,0.22223958333333332,2
+Overload,Credit,1000,0.22224537037037037,2
+Overload,Credit,1500,0.2229398148148148,2
+Overload,Credit,1999,0.225625,2
+Overload,DRF,5,0.0,1
+Overload,DRF,10,0.0,1
+Overload,DRF,12,0.1865162037037037,2
+Overload,DRF,13,0.2075925925925926,2
+Overload,DRF,20,0.22050925925925927,2
+Overload,DRF,50,0.22203125,2
+Overload,DRF,100,0.22219907407407408,2
+Overload,DRF,200,0.22224537037037037,2
+Overload,DRF,500,0.22225115740740742,2
+Overload,DRF,1000,0.22236689814814814,2
+Overload,DRF,1500,0.22382523148148148,2
+Overload,DRF,1999,0.22751736111111112,2
+Overload,First-come,5,0.0,1
+Overload,First-come,10,0.0,1
+Overload,First-come,12,0.3881336805555555,1
+Overload,First-come,13,0.41669560185185184,1
+Overload,First-come,20,0.43769386574074076,1
+Overload,First-come,50,0.4433072916666667,1
+Overload,First-come,100,0.4443344907407407,1
+Overload,First-come,200,0.444453125,1
+Overload,First-come,500,0.444453125,1
+Overload,First-come,1000,0.4444560185185185,1
+Overload,First-come,1500,0.44464699074074077,1
+Overload,First-come,1999,0.4455497685185185,1
+Near capacity,Pro-rata,5,0.0,1
+Near capacity,Pro-rata,10,0.0,1
+Near capacity,Pro-rata,12,0.8848976608187135,1
+Near capacity,Pro-rata,13,0.9331798245614035,1
+Near capacity,Pro-rata,20,0.9571640558183054,1
+Near capacity,Pro-rata,50,0.9621491228070176,1
+Near capacity,Pro-rata,100,0.9644517543859649,1
+Near capacity,Pro-rata,200,0.9656944444444444,1
+Near capacity,Pro-rata,500,0.9683260233918128,1
+Near capacity,Pro-rata,1000,0.9726461988304094,1
+Near capacity,Pro-rata,1500,0.9766154970760234,1
+Near capacity,Pro-rata,1999,0.9810014619883041,1
+Near capacity,Max-min,5,0.0,1
+Near capacity,Max-min,10,0.0,1
+Near capacity,Max-min,12,0.4517251461988304,4
+Near capacity,Max-min,13,0.4865058479532164,4
+Near capacity,Max-min,20,0.5069078947368421,4
+Near capacity,Max-min,50,0.508421052631579,4
+Near capacity,Max-min,100,0.5087573099415205,4
+Near capacity,Max-min,200,0.5087865497076023,4
+Near capacity,Max-min,500,0.5087938596491228,4
+Near capacity,Max-min,1000,0.5088377192982456,4
+Near capacity,Max-min,1500,0.51078216374269,4
+Near capacity,Max-min,1999,0.5161476608187134,4
+Near capacity,Kubelet-only,5,0.0,1
+Near capacity,Kubelet-only,10,0.0,1
+Near capacity,Kubelet-only,12,0.6328070175438596,3
+Near capacity,Kubelet-only,13,0.6520029239766082,3
+Near capacity,Kubelet-only,20,0.6639619883040936,3
+Near capacity,Kubelet-only,50,0.6662573099415204,3
+Near capacity,Kubelet-only,100,0.6666301169590644,3
+Near capacity,Kubelet-only,200,0.6666666666666666,3
+Near capacity,Kubelet-only,500,0.6666666666666666,3
+Near capacity,Kubelet-only,1000,0.6666666666666666,3
+Near capacity,Kubelet-only,1500,0.6666666666666666,3
+Near capacity,Kubelet-only,1999,0.6666666666666666,3
+Near capacity,First-come,5,0.0,1
+Near capacity,First-come,10,0.0,1
+Near capacity,First-come,12,0.7421345029239766,2
+Near capacity,First-come,13,0.7757236842105263,2
+Near capacity,First-come,20,0.7941154970760234,2
+Near capacity,First-come,50,0.7970760233918128,2
+Near capacity,First-come,100,0.798625730994152,2
+Near capacity,First-come,200,0.8003874269005848,2
+Near capacity,First-come,500,0.8054020467836257,2
+Near capacity,First-come,1000,0.8130774853801169,2
+Near capacity,First-come,1500,0.8195102339181286,2
+Near capacity,First-come,1999,0.8217763157894736,2
+Load 1.00,Pro-rata,5,0.0,1
+Load 1.00,Pro-rata,10,0.0,1
+Load 1.00,Pro-rata,12,4.166652199174543e-05,2
+Load 1.00,Pro-rata,13,0.00014583270640867465,2
+Load 1.00,Pro-rata,20,0.0009409687982490862,2
+Load 1.00,Pro-rata,50,0.0018576321856175382,2
+Load 1.00,Pro-rata,100,0.002222214048089172,2
+Load 1.00,Pro-rata,200,0.0029027663966839736,2
+Load 1.00,Pro-rata,500,0.014420084153543688,2
+Load 1.00,Pro-rata,1000,0.08654829354965898,2
+Load 1.00,Pro-rata,1500,0.18185697514446272,2
+Load 1.00,Pro-rata,1999,0.286054513220973,2
+Load 1.00,Max-min,5,0.0,1
+Load 1.00,Max-min,10,0.0,1
+Load 1.00,Max-min,12,0.4265902777777778,1
+Load 1.00,Max-min,13,0.47178125000000004,1
+Load 1.00,Max-min,20,0.5053090277777779,1
+Load 1.00,Max-min,50,0.5093819444444445,1
+Load 1.00,Max-min,100,0.5099131944444444,1
+Load 1.00,Max-min,200,0.5100208333333334,1
+Load 1.00,Max-min,500,0.5100208333333334,1
+Load 1.00,Max-min,1000,0.5100659722222223,1
+Load 1.00,Max-min,1500,0.5117881944444445,1
+Load 1.00,Max-min,1999,0.5159965277777778,1
+Load 0.90,Pro-rata,5,0.0,1
+Load 0.90,Pro-rata,10,0.0,1
+Load 0.90,Pro-rata,12,0.8924965904969869,1
+Load 0.90,Pro-rata,13,0.95476485952588,1
+Load 0.90,Pro-rata,20,0.9907562199630089,1
+Load 0.90,Pro-rata,50,0.9962114421092144,1
+Load 0.90,Pro-rata,100,0.9978510957265229,1
+Load 0.90,Pro-rata,200,0.9983680681476224,1
+Load 0.90,Pro-rata,500,0.9989892053302059,1
+Load 0.90,Pro-rata,1000,0.9996064845178664,1
+Load 0.90,Pro-rata,1500,0.999876544162468,1
+Load 0.90,Pro-rata,1999,0.9999459880710797,1
+Load 0.90,Max-min,5,0.0,1
+Load 0.90,Max-min,10,0.0,1
+Load 0.90,Max-min,12,0.4377006172839506,2
+Load 0.90,Max-min,13,0.47970293209876547,2
+Load 0.90,Max-min,20,0.5048070987654321,2
+Load 0.90,Max-min,50,0.5070254629629629,2
+Load 0.90,Max-min,100,0.5074498456790123,2
+Load 0.90,Max-min,200,0.5075887345679013,2
+Load 0.90,Max-min,500,0.507596450617284,2
+Load 0.90,Max-min,1000,0.5077199074074075,2
+Load 0.90,Max-min,1500,0.5149884259259259,2
+Load 0.90,Max-min,1999,0.5366512345679013,2

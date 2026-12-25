@@ -1,0 +1,56 @@
+# Service template of the rule comparison. e1b/run_b.sh uses it for the arms whose rule runs in the
+# custom recommender (labels ending in "rec") and for the stock VPA arms (labels starting with "U").
+# One Deployment with one replica of cpusvc:v3 and an injected Linkerd proxy, plus its ClusterIP Service.
+# The proxy provides the inbound latency and request rate that fair_recommender.py and promdump.py read.
+# Initial requests: 250m CPU and 64Mi memory.
+#
+# Placeholders that run_b.sh replaces:
+#   NAME     service letter (a, b, c, ...)
+#   ENVLIST  environment variables of cpusvc for this service, taken from e1b/scenarios.sh: COST_MS,
+#            BALLAST_MI, COST_SIGMA, SLEEP_MS, MEM_PER_REQ_KB and, when set, DOWNSTREAM
+#   MEMLIM   memory limit of the scenario
+# run_b.sh also rewrites three lines by pattern:
+#   - With CPU_REGIME=cap it adds a CPU limit of 250m, equal to the initial request, to `limits`. With
+#     CPU_REGIME=weight the container has no CPU limit.
+#   - With NOPROXY=1 it switches the Linkerd injection off.
+#   - For the services listed in LOWPRIO it sets the priority class fairvpa-low.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: svc-NAME, namespace: fairvpa, labels: {app: svc-NAME, fairvpa/svc: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: svc-NAME}}
+  template:
+    metadata:
+      labels: {app: svc-NAME, fairvpa/svc: "true"}
+      annotations: {linkerd.io/inject: enabled}
+    spec:
+      priorityClassName: fairvpa-same
+      nodeSelector: {fairvpa/role: test}
+      tolerations: [{key: fairvpa/test, operator: Exists, effect: NoSchedule}]
+      containers:
+      - name: app
+        image: docker.io/fairvpa/cpusvc:v3
+        imagePullPolicy: Never
+        # ENVLIST is replaced by the list of {name, value} entries of this service
+        env: [ENVLIST]
+        ports: [{containerPort: 8080}]
+        # Tolerant readiness probe: timeout 5 s, and the pod counts as not ready only after 12 failures in a
+        # row. /healthz answers slowly when the container is short of CPU, and a pod that is not ready is
+        # removed from the endpoints of the Service. With one replica the service would then have no endpoint.
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5, timeoutSeconds: 5, failureThreshold: 12}
+        # CPU and memory can be resized in place without a restart of the container
+        resizePolicy:
+        - {resourceName: cpu, restartPolicy: NotRequired}
+        - {resourceName: memory, restartPolicy: NotRequired}
+        resources:
+          requests: {cpu: 250m, memory: 64Mi}
+          limits: {memory: MEMLIM}
+---
+# ClusterIP Service in front of the pod.
+apiVersion: v1
+kind: Service
+metadata: {name: svc-NAME, namespace: fairvpa}
+spec:
+  selector: {app: svc-NAME}
+  ports: [{port: 8080, targetPort: 8080}]

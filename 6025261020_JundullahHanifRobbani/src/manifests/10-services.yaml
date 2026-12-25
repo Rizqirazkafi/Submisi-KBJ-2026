@@ -1,0 +1,85 @@
+# Services A and B of the status quo experiment. run_arm.sh applies this file at the start of every run.
+#
+# Each service is one Deployment with one replica of cpusvc (10 ms of CPU per request) and one ClusterIP
+# Service on port 8080. The load generator calls http://svc-a.fairvpa:8080/work and
+# http://svc-b.fairvpa:8080/work.
+# Both services have the same priority class and the same initial requests, 250m CPU and 64Mi memory.
+# There is no CPU limit, so the CPU request sets the CPU weight of the container and does not cap its
+# usage. The memory limit is 128Mi.
+# The pods are placed on the test node (label fairvpa/role=test, toleration for the taint fairvpa/test).
+# The label fairvpa/svc=true marks the pods of the experiment services for arbiter.py and run_arm.sh.
+# imagePullPolicy is Never, so the image cpusvc:v1 must already be present on the node.
+
+# Service A: Deployment.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: svc-a, namespace: fairvpa, labels: {app: svc-a, fairvpa/svc: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: svc-a}}
+  template:
+    metadata: {labels: {app: svc-a, fairvpa/svc: "true"}}
+    spec:
+      priorityClassName: fairvpa-same
+      nodeSelector: {fairvpa/role: test}
+      tolerations: [{key: fairvpa/test, operator: Exists, effect: NoSchedule}]
+      containers:
+      - name: app
+        image: docker.io/fairvpa/cpusvc:v1
+        imagePullPolicy: Never
+        # COST_MS: CPU time per request in ms
+        env: [{name: COST_MS, value: "10"}]
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+        # CPU and memory can be resized in place without a restart of the container
+        resizePolicy:
+        - {resourceName: cpu, restartPolicy: NotRequired}
+        - {resourceName: memory, restartPolicy: NotRequired}
+        # initial requests; a memory limit but no CPU limit
+        resources:
+          requests: {cpu: 250m, memory: 64Mi}
+          limits: {memory: 128Mi}
+---
+# Service A: ClusterIP Service in front of the pod.
+apiVersion: v1
+kind: Service
+metadata: {name: svc-a, namespace: fairvpa}
+spec:
+  selector: {app: svc-a}
+  ports: [{port: 8080, targetPort: 8080}]
+---
+# Service B: Deployment, identical to A apart from the name.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: svc-b, namespace: fairvpa, labels: {app: svc-b, fairvpa/svc: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: svc-b}}
+  template:
+    metadata: {labels: {app: svc-b, fairvpa/svc: "true"}}
+    spec:
+      priorityClassName: fairvpa-same
+      nodeSelector: {fairvpa/role: test}
+      tolerations: [{key: fairvpa/test, operator: Exists, effect: NoSchedule}]
+      containers:
+      - name: app
+        image: docker.io/fairvpa/cpusvc:v1
+        imagePullPolicy: Never
+        env: [{name: COST_MS, value: "10"}]
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+        resizePolicy:
+        - {resourceName: cpu, restartPolicy: NotRequired}
+        - {resourceName: memory, restartPolicy: NotRequired}
+        resources:
+          requests: {cpu: 250m, memory: 64Mi}
+          limits: {memory: 128Mi}
+---
+# Service B: ClusterIP Service in front of the pod.
+apiVersion: v1
+kind: Service
+metadata: {name: svc-b, namespace: fairvpa}
+spec:
+  selector: {app: svc-b}
+  ports: [{port: 8080, targetPort: 8080}]
+---

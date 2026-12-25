@@ -1,0 +1,41 @@
+# Service template without a Linkerd proxy. e1b/run_b.sh uses it for the labels that neither end in "rec"
+# nor start with "U" (P0, P0v and P1 to P5). In those arms arbiter_b.py or the stock VPA resizes the pods.
+# One Deployment with one replica of cpusvc:v1 (10 ms of CPU per request) and its ClusterIP Service.
+# Initial requests: 250m CPU and 64Mi memory. There is no CPU limit. The memory limit is 256Mi.
+# NAME stands for the service letter. run_b.sh replaces it:
+#   sed "s/NAME/$s/g" manifests/svc.tmpl.yaml | kubectl apply -f -
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: svc-NAME, namespace: fairvpa, labels: {app: svc-NAME, fairvpa/svc: "true"}}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: svc-NAME}}
+  template:
+    metadata: {labels: {app: svc-NAME, fairvpa/svc: "true"}}
+    spec:
+      priorityClassName: fairvpa-same
+      nodeSelector: {fairvpa/role: test}
+      tolerations: [{key: fairvpa/test, operator: Exists, effect: NoSchedule}]
+      containers:
+      - name: app
+        image: docker.io/fairvpa/cpusvc:v1
+        imagePullPolicy: Never
+        # COST_MS: CPU time per request in ms
+        env: [{name: COST_MS, value: "10"}]
+        ports: [{containerPort: 8080}]
+        readinessProbe: {httpGet: {path: /healthz, port: 8080}, periodSeconds: 5}
+        # CPU and memory can be resized in place without a restart of the container
+        resizePolicy:
+        - {resourceName: cpu, restartPolicy: NotRequired}
+        - {resourceName: memory, restartPolicy: NotRequired}
+        resources:
+          requests: {cpu: 250m, memory: 64Mi}
+          limits: {memory: 256Mi}
+---
+# ClusterIP Service in front of the pod.
+apiVersion: v1
+kind: Service
+metadata: {name: svc-NAME, namespace: fairvpa}
+spec:
+  selector: {app: svc-NAME}
+  ports: [{port: 8080, targetPort: 8080}]

@@ -1,0 +1,7 @@
+run,jain_window_mean,jain_window_min,min_share_mean,cumalloc_A_cpu_s,cumalloc_B_cpu_s,cumalloc_maxmin_ratio,cumalloc_jain,f_njc_alloc,net_credit_A_cpu_s,net_credit_B_cpu_s
+arbiter_r1,0.622,0.622,0.123,1444.0,148.0,0.103,0.602,0.582,-675.0,1128.0
+arbiter_r2,0.622,0.622,0.123,1499.0,148.0,0.099,0.598,0.582,-746.0,1128.0
+inplace_r1,0.623,0.623,0.125,1444.0,150.0,0.104,0.603,0.583,-675.0,1125.0
+inplace_r2,0.623,0.623,0.125,1444.0,150.0,0.104,0.603,0.583,-691.0,1125.0
+iporrecreate_r1,0.593,0.5,0.095,1452.0,114.0,0.078,0.578,0.563,-683.0,1191.0
+iporrecreate_r2,0.602,0.5,0.103,1444.0,124.0,0.086,0.585,0.569,-675.0,1181.0

@@ -1,0 +1,114 @@
+# Deployment of fair-recommender, the custom VPA recommender (fair_recommender.py in this directory).
+# Apply with: kubectl apply -f e1b/fairrec/deploy.yaml
+#
+# Objects, in this order:
+#   Namespace fairrec
+#   ServiceAccount, ClusterRole and ClusterRoleBinding fair-recommender
+#   Role and RoleBinding fair-recommender-config
+#   AuthorizationPolicy prometheus-fair-recommender (in the namespace linkerd-viz)
+#   ConfigMap fair-recommender-config
+#   Deployment fair-recommender
+# The cluster must already have the VPA custom resources, the metrics API (metrics.k8s.io) and Linkerd
+# with its viz extension (namespace linkerd-viz and the policy.linkerd.io resources).
+#
+# The namespace is Linkerd-meshed (proxy injection enabled), so that the recommender has an mTLS identity
+# that the linkerd-viz Prometheus accepts.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: fairrec
+  annotations: {linkerd.io/inject: enabled}
+---
+# Identity of the recommender pod.
+apiVersion: v1
+kind: ServiceAccount
+metadata: {name: fair-recommender, namespace: fairrec}
+---
+# Permissions in the whole cluster: read VPA objects and patch them and their status (the targets are
+# written to the status), and read Deployments, pods, nodes and pod metrics.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata: {name: fair-recommender}
+rules:
+- apiGroups: [autoscaling.k8s.io]
+  resources: [verticalpodautoscalers]
+  verbs: [get, list, watch, patch]
+- apiGroups: [autoscaling.k8s.io]
+  resources: [verticalpodautoscalers/status]
+  verbs: [get, patch, update]
+- apiGroups: [apps]
+  resources: [deployments]
+  verbs: [get, list]
+- apiGroups: [""]
+  resources: [pods, nodes]
+  verbs: [get, list]
+- apiGroups: [metrics.k8s.io]
+  resources: [pods]
+  verbs: [get, list]
+---
+# Give these permissions to the ServiceAccount.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata: {name: fair-recommender}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: ClusterRole, name: fair-recommender}
+subjects: [{kind: ServiceAccount, name: fair-recommender, namespace: fairrec}]
+---
+# Permission to read the one ConfigMap that holds the configuration of the recommender.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata: {name: fair-recommender-config, namespace: fairrec}
+rules:
+- apiGroups: [""]
+  resources: [configmaps]
+  resourceNames: [fair-recommender-config]
+  verbs: [get]
+---
+# Give this permission to the ServiceAccount.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata: {name: fair-recommender-config, namespace: fairrec}
+roleRef: {apiGroup: rbac.authorization.k8s.io, kind: Role, name: fair-recommender-config}
+subjects: [{kind: ServiceAccount, name: fair-recommender, namespace: fairrec}]
+---
+# Allow the ServiceAccount of the recommender to query the linkerd-viz Prometheus (Server
+# prometheus-admin), from which it reads the request latency and the request rate of the pods.
+apiVersion: policy.linkerd.io/v1alpha1
+kind: AuthorizationPolicy
+metadata: {name: prometheus-fair-recommender, namespace: linkerd-viz}
+spec:
+  targetRef: {group: policy.linkerd.io, kind: Server, name: prometheus-admin}
+  requiredAuthenticationRefs:
+  - {kind: ServiceAccount, name: fair-recommender, namespace: fairrec}
+---
+# Initial configuration: max-min (P3) on usage-based claims, CPU only, control period 5 s. The keys are
+# described in fair_recommender.py. e1b/run_b.sh deletes this ConfigMap and creates it again with the
+# settings of the run before every run that uses the recommender.
+apiVersion: v1
+kind: ConfigMap
+metadata: {name: fair-recommender-config, namespace: fairrec}
+data: {policy: P3, demand: usage, resources: cpu, period: "5"}
+---
+# The recommender: one replica of the image built from e1b/fairrec/Dockerfile. imagePullPolicy is Never,
+# so the image must already be present on the node.
+apiVersion: apps/v1
+kind: Deployment
+metadata: {name: fair-recommender, namespace: fairrec}
+spec:
+  replicas: 1
+  selector: {matchLabels: {app: fair-recommender}}
+  template:
+    metadata: {labels: {app: fair-recommender}}
+    spec:
+      serviceAccountName: fair-recommender
+      # The pod is placed on the control-plane node, with the toleration that this needs. This keeps the
+      # recommender off the worker nodes that host the experiment pods.
+      nodeSelector: {kubernetes.io/hostname: mylab99-control-plane}
+      tolerations: [{key: node-role.kubernetes.io/control-plane, operator: Exists, effect: NoSchedule}]
+      containers:
+      - name: rec
+        image: docker.io/fairvpa/fair-recommender:v6
+        imagePullPolicy: Never
+        # CFG_NS: namespace of the ConfigMap that the recommender reads
+        env: [{name: CFG_NS, value: fairrec}]
+        # Requests of the recommender itself: 50m CPU and 64Mi memory. Memory limit 128Mi, no CPU limit.
+        resources: {requests: {cpu: 50m, memory: 64Mi}, limits: {memory: 128Mi}}

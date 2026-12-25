@@ -1,0 +1,56 @@
+# Base objects of both experiments: the priority classes and the placeholder pod that fixes the CPU
+# request budget of the test node.
+# Apply with: kubectl apply -f manifests/00-base.yaml
+# The namespace fairvpa must exist before this file is applied. This file does not create it.
+# The test node must carry the label fairvpa/role=test. The pods of the experiments tolerate a NoSchedule
+# taint with the key fairvpa/test on that node.
+
+# Priority class of the experiment services. Every service uses it unless e1b/run_b.sh is told
+# otherwise (see fairvpa-low below), so that no service has priority over another.
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: fairvpa-same}
+value: 1000
+globalDefault: false
+description: "Same priority for E1 services A and B"
+---
+# Priority class of the placeholder pods, above that of the services (100000 against 1000).
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: fairvpa-placeholder}
+value: 100000
+description: "Placeholder that holds worker3 CPU above the 3-CPU test budget"
+---
+# Placeholder pod. It holds CPU requests on the test node (mylab99-worker3, 8 CPU allocatable), so that
+# exactly 3000m of CPU requests remain for the experiment services. Its requests equal its limits
+# (QoS class Guaranteed) and it runs the pause image.
+# In the runs of the rule comparison (e1b/) the other pods on the node requested 200m and this pod
+# 4800m: 8000 - 200 - 4800 = 3000m. In the runs of the status quo experiment the other pods requested
+# 600m and this pod 4400m, which also left 3000m (see node_alloc_start.txt in the run folders).
+# e1b/run_b.sh checks before every run that exactly 3000m remain and stops otherwise. On a node whose
+# other pods request a different amount, change the 4800m below accordingly.
+apiVersion: v1
+kind: Pod
+metadata: {name: placeholder, namespace: fairvpa, labels: {app: placeholder}}
+spec:
+  priorityClassName: fairvpa-placeholder
+  nodeSelector: {fairvpa/role: test}
+  tolerations: [{key: fairvpa/test, operator: Exists, effect: NoSchedule}]
+  containers:
+  - name: pause
+    image: registry.k8s.io/pause:3.10
+    resources:
+      # CPU requests held by the placeholder; see the comment above for how the value is chosen.
+      requests: {cpu: 4800m, memory: 16Mi}
+      limits: {cpu: 4800m, memory: 16Mi}
+---
+# Lower priority class (500, below the 1000 of fairvpa-same). e1b/run_b.sh gives it to the services
+# listed in its variable LOWPRIO (default: none) for arms with mixed priorities, which test resize
+# preemption (KEP-5836).
+apiVersion: scheduling.k8s.io/v1
+kind: PriorityClass
+metadata: {name: fairvpa-low}
+value: 500
+preemptionPolicy: PreemptLowerPriority
+globalDefault: false
+description: "fairvpa services marked low priority for the KEP-5836 mixed-priority arm (Upre-mix)"
